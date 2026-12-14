@@ -85,6 +85,19 @@
   --av-suit-3: #a9845a;
   --av-suit-4: #7a2f36;
   --av-shirt: #f4efe6;
+
+  /* Toplantı odası — tema ne olursa olsun karanlık sinema sahnesi (Kapadokya alacakaranlığı) */
+  --meet-bg-1: #120c0a;
+  --meet-bg-2: #24140f;
+  --meet-glow-1: #c2573a;
+  --meet-glow-2: #6a3a5c;
+  --meet-tile: #1f1612;
+  --meet-tile-2: #2b1d17;
+  --meet-line: rgb(255 240 225 / 0.09);
+  --meet-ink: #f7ede2;
+  --meet-muted: rgb(247 237 226 / 0.6);
+  --meet-speak: #f0a35e;
+  --meet-danger: #e5484d;
   --av-blush: #f08a7a;
   --av-skin-1: #f9dcc6;
   --av-skin-2: #eec09a;

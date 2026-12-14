@@ -8,6 +8,7 @@ import type { ShellData } from "@/server/repo";
 import { useProfile } from "@/stores/profile";
 import { useSettings } from "@/stores/settings";
 import { useWorkspace } from "@/stores/workspace";
+import { MeetProvider } from "@/features/meet/components/meet-provider";
 import { MemberAvatars } from "@/features/team/components/member-avatars";
 import { CommandPalette } from "./command-palette";
 import { MobileNav } from "./mobile-nav";
@@ -50,6 +51,7 @@ export function AppShell({ shell, children }: { shell: ShellData; children: Reac
           <CommandPalette />
           <ReminderModal />
           <AvatarPicker name={shell.viewer.name} />
+          <MeetProvider />
           <Toaster />
         </div>
       </MemberAvatars>

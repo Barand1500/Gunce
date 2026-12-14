@@ -89,3 +89,10 @@ Harici API kullanmayan, **kural tabanlı** içgörü motoru. Örnekler:
 - Ekip listesi; her kişinin profili (`/ekip/[id]`)
 - Günce izi: son 26 haftanın günlük ısı haritası (rapor + tamamlanan görev), seri ve en uzun seri
 - Verimli saatler: haftanın günü × 2 saatlik dilim; rapor ve görev kapanış saatlerinden hesaplanır
+
+## 19. Toplantı odası — `meet`
+- Herkes başlatır, başlatan yönetici olur (sustur, çıkar, kilitle, paylaşım izni, kayıt, herkes için bitir, devret)
+- Ses (gürültü/yankı bastırma), isteğe bağlı kamera (varsayılan avatar modu), ekran paylaşımı + lazer/kalem
+- Davet: uygulama içi çağrı kartı (zil), sohbete bağlantı, e-posta (SMTP bağlanınca), bağlantı kopyala
+- Uçan tepkiler, el kaldırma, toplantı sohbeti, küçük pencere (sayfa değişince sürer), sohbetten hızlı sesli arama
+- Altyapı: WebRTC mesh + Next route handler'larıyla SSE sinyal (`/api/meet`); TURN için `NEXT_PUBLIC_TURN_*`

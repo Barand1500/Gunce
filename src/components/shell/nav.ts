@@ -11,6 +11,7 @@ import {
   Newspaper,
   RadioTower,
   Settings2,
+  Video,
   type LucideIcon,
 } from "lucide-react";
 import type { Role, ScreenKey } from "@/server/types";
@@ -39,6 +40,7 @@ export const NAV: NavItem[] = [
   { href: "/cizelge", desc: "Kim, ne zaman, neyle meşgul.", label: "Çizelge", icon: CalendarRange, screen: "cizelge", group: "work" },
   { href: "/onay", desc: "Sağa onay, sola düzeltme. Bu kadar.", label: "Hızlı onay", short: "Onay", icon: Layers, screen: "onay", group: "work", roles: ["OWNER", "MANAGER"] },
   { href: "/sohbet", desc: "Kısa yaz, hızlı çöz.", label: "Sohbet", icon: MessagesSquare, screen: "sohbet", group: "team", mobile: true },
+  { href: "/toplanti", desc: "Ekranını paylaş, sesini aç, birlikte çöz.", label: "Toplantı", icon: Video, screen: "toplanti", group: "team" },
   { href: "/ekip", desc: "Her gün, bir iz. Kim ne kadar iz bıraktı?", label: "Ekip", icon: Users, screen: "ekip", group: "team" },
   { href: "/canli", desc: "Şu an kim, hangi ekranda?", label: "Canlı takip", short: "Canlı", icon: RadioTower, screen: "canli", group: "team", roles: ["OWNER", "MANAGER"] },
   { href: "/mola", desc: "Biraz nefes al.", label: "Mola odası", short: "Mola", icon: Gamepad2, screen: "mola", group: "team" },

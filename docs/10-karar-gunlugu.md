@@ -23,3 +23,4 @@
 | 2026-12-14 | Sayfa başlıkları kaldırıldı; açıklama üst barda ekmek kırıntısının altında (`nav.ts` → `desc`) | Tekrarı önlemek; mobilde içeriğin başında kısa giriş |
 | 2026-12-14 | 5 hayvan avatarı (Tilki, Tekir, Ayıcık, Baykuş, Panda), toplam 20 | Daha fazla seçenek; yine SVG ve token renkleri |
 | 2026-12-14 | Sohbet grupları, sabitleme ve hazır yanıtlar şimdilik tarayıcıda (localStorage) | Veritabanı Aşama 1'de; arayüz aynı kalacak |
+| 2026-12-14 | Toplantı: WebRTC mesh, sinyal Next route handler + SSE, bellek içi hub | Docker/root yok, tek PM2 süreci; ~8 kişiye kadar yeterli, gerekirse LiveKit'e geçilir |

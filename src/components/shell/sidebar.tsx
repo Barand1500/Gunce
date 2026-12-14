@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import { GunceLogo, GunceMark } from "@/components/brand/gunce-logo";
 import { AvatarStack } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
+import { useMeetStore } from "@/features/meet/store";
 import { useWorkspace } from "@/stores/workspace";
 import { activeNav, NAV_GROUPS, navFor } from "./nav";
 import { useShell } from "./shell-context";
@@ -20,6 +21,11 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
   const online = presence.filter((p) => p.status !== "OFFLINE" && p.userId !== viewer.id);
   const nameOf = (id: string) => users.find((u) => u.id === id)?.name ?? "";
   const canWatch = viewer.role !== "EMPLOYEE";
+  // Toplantı: odadaysan odandaki kişi sayısı, değilsen süren odalardaki toplam kişi
+  const meetCount = useMeetStore((s) =>
+    s.room ? s.room.participants.length : s.rooms.reduce((n, r) => n + r.people.length, 0),
+  );
+  const inMeet = useMeetStore((s) => !!s.room);
 
   return (
     <motion.aside
@@ -104,6 +110,21 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
                           <span className="relative flex size-2">
                             <span className="absolute inset-0 animate-ping rounded-full bg-primary/60" />
                             <span className="relative size-2 rounded-full bg-primary" />
+                          </span>
+                        )}
+                        {item.screen === "toplanti" && meetCount > 0 && (
+                          <span
+                            title={inMeet ? "Toplantıdasın" : "Süren toplantı var"}
+                            className={cn(
+                              "relative flex items-center gap-1 rounded-full bg-[var(--meet-danger)]/12 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--meet-danger)]",
+                              collapsed && "absolute top-0.5 right-1 px-1 py-0",
+                            )}
+                          >
+                            <span className="relative flex size-1.5">
+                              <span className="absolute inset-0 animate-ping rounded-full bg-[var(--meet-danger)]/70" />
+                              <span className="relative size-1.5 rounded-full bg-[var(--meet-danger)]" />
+                            </span>
+                            {meetCount}
                           </span>
                         )}
                         {badge > 0 && (

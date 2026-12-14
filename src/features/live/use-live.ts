@@ -16,6 +16,7 @@ export const DETAILS: Record<ScreenKey, string[]> = {
   canli: ["Ekibi izliyor"],
   onay: ["Raporları onaylıyor"],
   ekip: ["Ekip profillerine bakıyor"],
+  toplanti: ["Toplantıda", "Ekran paylaşıyor"],
   ayarlar: ["Profilini güncelliyor"],
 };
 
@@ -32,10 +33,11 @@ export const AT: Record<ScreenKey, string> = {
   canli: "Canlı takipte",
   onay: "Hızlı onayda",
   ekip: "Ekip sayfasında",
+  toplanti: "Toplantıda",
   ayarlar: "Ayarlarda",
 };
 
-const ROAM: ScreenKey[] = ["panel", "akis", "gorevler", "projeler", "cizelge", "sohbet", "dosyalar", "mola"];
+const ROAM: ScreenKey[] = ["panel", "akis", "gorevler", "projeler", "cizelge", "sohbet", "dosyalar", "mola", "toplanti"];
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 
 /**

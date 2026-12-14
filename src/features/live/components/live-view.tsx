@@ -16,7 +16,7 @@ import type { LiveData } from "@/server/repo";
 import type { Presence, ScreenKey } from "@/server/types";
 import { AT, useLivePresence } from "../use-live";
 
-const ROOMS: ScreenKey[] = ["panel", "akis", "gorevler", "projeler", "cizelge", "sohbet", "dosyalar", "mola", "canli"];
+const ROOMS: ScreenKey[] = ["panel", "akis", "gorevler", "projeler", "cizelge", "sohbet", "dosyalar", "mola", "toplanti", "canli"];
 
 // Her tikte tüm sayfa yeniden çizilir; çizelge ağır olduğu için yalnızca props değişince çizilsin
 const StillTimeline = memo(Timeline);

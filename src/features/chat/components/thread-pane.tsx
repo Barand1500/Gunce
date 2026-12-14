@@ -1,11 +1,14 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { Check, CheckCheck, ChevronLeft } from "lucide-react";
+import { Check, CheckCheck, ChevronLeft, Headphones } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useRef } from "react";
 import { Avatar, AvatarStack } from "@/components/ui/avatar";
 import { dayKey, dayLabel, firstName, formatTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { getEngine } from "@/features/meet/engine";
+import { useMeetStore } from "@/features/meet/store";
 import type { ChatData } from "@/server/repo";
 import type { ChatMessage } from "@/server/types";
 import { isEmojiOnly, statusLine, type ThreadInfo } from "../model";
@@ -23,6 +26,14 @@ export function ThreadPane({ info, data, onBack }: { info: ThreadInfo; data: Cha
   const typingId = useChat((s) => s.typing[thread.id]);
   const setTyping = useChat((s) => s.setTyping);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const router = useRouter();
+  const inMeet = useMeetStore((s) => !!s.room);
+
+  // Hızlı sesli görüşme: konuşmadaki herkesi tek dokunuşla sesli odaya çağırır
+  const huddle = () => {
+    if (!inMeet) void getEngine().create(info.title, thread.memberIds.filter((id) => id !== viewerId), true);
+    router.push("/toplanti");
+  };
   const firstPaint = useRef(true);
   const userOf = (id: string) => data.users.find((u) => u.id === id);
   const last = messages.at(-1);
@@ -115,6 +126,17 @@ export function ThreadPane({ info, data, onBack }: { info: ThreadInfo; data: Cha
             <AvatarStack names={thread.memberIds.map((id) => userOf(id)?.name ?? "")} max={5} size="sm" />
           </div>
         )}
+        <button
+          onClick={huddle}
+          title={inMeet ? "Toplantıya dön" : "Sesli görüşme başlat"}
+          aria-label={inMeet ? "Toplantıya dön" : "Sesli görüşme başlat"}
+          className={cn(
+            "grid size-9 shrink-0 place-items-center rounded-full border border-border text-muted-foreground transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary",
+            inMeet && "border-[var(--meet-danger)]/40 bg-[var(--meet-danger)]/10 text-[var(--meet-danger)]",
+          )}
+        >
+          <Headphones className="size-[18px]" />
+        </button>
       </header>
 
       {/* Mesajlar */}

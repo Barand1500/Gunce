@@ -60,3 +60,9 @@ Durum: ✅ bitti · 🔄 sürüyor · ⏳ sırada
 - Gerçek zamanlı katman (SSE/WebSocket): sohbet, canlı takip, çok oyunculu oyunlar
 - PWA (telefona kurulum), performans ve güvenlik kontrolü
 - CloudPanel deploy, ilk kullanıcıların oluşturulması
+
+## Sıradakiler (kullanıcı onaylı, 2026-12-14)
+1. ✅ **Toplantı odası** — yapıldı; ekran paylaşımı, sesli görüşme, davet/çağırma, yönetici kontrolleri
+2. **Günü kapat** — çizelge + kapanan görevlerden otomatik rapor taslağı
+3. **Görevlere kontrol listesi, yorum ve dosya**
+4. **İşlem geçmişi** — kim neyi ne zaman değiştirdi
