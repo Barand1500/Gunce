@@ -104,6 +104,11 @@
   --av-blush: #f08a7a;
   --mascot-face: #fff9f1; /* rehber Güni: yüz her temada açık */
   --mascot-ink: #2a1d16;
+  --paper: #fffaf1; /* rapor defteri: kâğıt */
+  --paper-ink: #2b2320;
+  --paper-line: #e8dcc8; /* çizgiler */
+  --paper-margin: #e7a593; /* kırmızı kenar çizgisi */
+  --paper-edge: #e6d9c4;
   --av-skin-1: #f9dcc6;
   --av-skin-2: #eec09a;
   --av-skin-3: #cf9467;
@@ -233,6 +238,11 @@
   --av-blush: #f08a7a;
   --mascot-face: #fbf3e8; /* rehber Güni: yüz her temada açık */
   --mascot-ink: #2a1d16;
+  --paper: #221d19;
+  --paper-ink: #f1e8dc;
+  --paper-line: #39302a;
+  --paper-margin: #8a4b3c;
+  --paper-edge: #3a312a;
   --av-skin-1: #f4d3bb;
   --av-skin-2: #e4b48c;
   --av-skin-3: #c4885c;

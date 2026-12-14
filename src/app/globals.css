@@ -28,6 +28,11 @@
   --color-info: var(--info);
   --color-focus: var(--focus);
   --color-focus-foreground: var(--focus-foreground);
+  --color-paper: var(--paper);
+  --color-paper-ink: var(--paper-ink);
+  --color-paper-line: var(--paper-line);
+  --color-paper-margin: var(--paper-margin);
+  --color-paper-edge: var(--paper-edge);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
