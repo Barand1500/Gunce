@@ -1,7 +1,8 @@
 "use client";
 
 import { motion } from "motion/react";
-import { PenLine, X } from "lucide-react";
+import { Layers, PenLine, X } from "lucide-react";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
@@ -57,6 +58,12 @@ export function FeedView({ data }: { data: FeedData }) {
             <h1 className="font-display text-3xl font-semibold tracking-tight lg:text-4xl">Akış</h1>
             <p className="mt-1 text-sm text-muted-foreground">Ekibin günü, tek ekranda.</p>
           </div>
+          <Link
+            href="/onay"
+            className="flex h-10 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-medium transition-colors hover:bg-muted"
+          >
+            <Layers className="size-4 text-primary" /> Hızlı onay
+          </Link>
           <button
             onClick={() => openComposer(true)}
             className="hidden h-10 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-medium shadow-soft transition-colors hover:border-primary hover:text-primary sm:flex"

@@ -144,6 +144,8 @@ export function DashboardView({ data }: { data: DashboardData }) {
   const { stats, now, viewer } = data;
   const toast = useWorkspace((s) => s.toast);
   const reports = useMergedReports(data.latestReports).slice(0, 4);
+  const patches = useWorkspace((s) => s.reportPatches);
+  const pending = Math.max(0, data.pendingReview - Object.values(patches).filter((p) => p.status && p.status !== "SUBMITTED").length);
   const userById = (id: string) => data.users.find((u) => u.id === id)!;
 
   return (
@@ -167,7 +169,18 @@ export function DashboardView({ data }: { data: DashboardData }) {
             {greeting(new Date(now))}, <span className="font-serif font-normal italic">{firstName(viewer.name)}</span>
           </h1>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {pending > 0 && (
+            <Link
+              href="/onay"
+              className="group relative flex h-10 items-center gap-2 overflow-hidden rounded-full pr-4 pl-1.5 text-sm font-medium text-brand-foreground shadow-[0_8px_20px_-8px_var(--primary)]"
+              style={{ background: "linear-gradient(135deg, var(--sunset-2), var(--sunset-1))" }}
+            >
+              <span className="grid size-7 place-items-center rounded-full bg-white/20 font-mono text-xs font-bold">{pending}</span>
+              rapor onay bekliyor
+              <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+            </Link>
+          )}
           <div className="flex -space-x-2">
             {data.today.map(({ user, reportedAt }) => (
               <Avatar
@@ -293,7 +306,7 @@ export function DashboardView({ data }: { data: DashboardData }) {
                 >
                   <Avatar name={user.name} size="sm" ring={reportedAt ? "done" : "pending"} />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{user.name}</p>
+                    <Link href={`/ekip/${user.id}`} className="block truncate text-sm font-medium hover:text-primary">{user.name}</Link>
                     <p className="truncate text-xs text-muted-foreground">{user.title}</p>
                   </div>
                   {reportedAt ? (

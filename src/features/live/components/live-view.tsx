@@ -252,7 +252,7 @@ export function LiveView({ data }: { data: LiveData }) {
                       <span className={cn("absolute right-0 bottom-0 size-3.5 rounded-full ring-[3px] ring-card", STATUS[p.status].dot)} />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium">{u.name}</p>
+                      <Link href={`/ekip/${u.id}`} className="block truncate font-medium hover:text-primary">{u.name}</Link>
                       <p className="truncate text-xs text-muted-foreground">{u.title}</p>
                     </div>
                   </div>

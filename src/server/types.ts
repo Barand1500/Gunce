@@ -114,6 +114,8 @@ export type ScreenKey =
   | "cizelge"
   | "mola"
   | "canli"
+  | "onay"
+  | "ekip"
   | "ayarlar";
 export type PresenceStatus = "ONLINE" | "IDLE" | "OFFLINE";
 export type Presence = {

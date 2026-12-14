@@ -14,6 +14,8 @@ export const DETAILS: Record<ScreenKey, string[]> = {
   dosyalar: ["Dosya yüklüyor", "Tasarım klasörünü açtı", "Eski dosyaları temizliyor"],
   mola: ["Balon patlatıyor", "XOX oynuyor", "Refleks oyununda", "Yemek sıralaması yapıyor"],
   canli: ["Ekibi izliyor"],
+  onay: ["Raporları onaylıyor"],
+  ekip: ["Ekip profillerine bakıyor"],
   ayarlar: ["Profilini güncelliyor"],
 };
 
@@ -28,6 +30,8 @@ export const AT: Record<ScreenKey, string> = {
   dosyalar: "Dosyalarda",
   mola: "Mola odasında",
   canli: "Canlı takipte",
+  onay: "Hızlı onayda",
+  ekip: "Ekip sayfasında",
   ayarlar: "Ayarlarda",
 };
 

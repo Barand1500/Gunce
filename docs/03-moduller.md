@@ -79,3 +79,13 @@ Harici API kullanmayan, **kural tabanlı** içgörü motoru. Örnekler:
 
 ## 16. Profil ve avatar
 - 15 hazır avatar (SVG, renkleri token'lardan); profil menüsünden veya Ayarlar › Profil'den seçilir
+
+## 17. Hızlı onay — `review` (patron, şube müdürü)
+- Bekleyen raporlar kart destesi olarak gelir; mobilde kaydırarak karar verilir
+- Sağa: Onayla · Sola: Düzeltme iste (isteğe bağlı not, hazır notlar) · Yukarı: Sonra bak
+- Geri al, butonlar ve klavye kısayolları (← → ↑, Z); karta dokununca detay
+
+## 18. Ekip ve Günce izi — `team`
+- Ekip listesi; her kişinin profili (`/ekip/[id]`)
+- Günce izi: son 26 haftanın günlük ısı haritası (rapor + tamamlanan görev), seri ve en uzun seri
+- Verimli saatler: haftanın günü × 2 saatlik dilim; rapor ve görev kapanış saatlerinden hesaplanır

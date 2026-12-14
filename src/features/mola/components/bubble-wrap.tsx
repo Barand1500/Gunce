@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { RollingNumber } from "@/components/motion/rolling-number";
 import { cn } from "@/lib/utils";
 import { playChime, playPop } from "../sound";
-import { Confetti } from "./confetti";
+import { Confetti } from "@/components/motion/confetti";
 
 const COLS = 6;
 const ROWS = 4;

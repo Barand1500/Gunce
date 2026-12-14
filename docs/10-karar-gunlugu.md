@@ -18,3 +18,5 @@
 | 2026-12-14 | Avatarlar: hazır SVG set (fotoğraf yükleme yok) | Tutarlı, sevimli görünüm; depolama gerektirmez; renkler token'dan |
 | 2026-12-14 | Canlı takip yalnızca uygulama içi ekranları gösterir | AnyDesk yerine; çalışanın bilgisayarına erişim yok |
 | 2026-12-14 | Sohbet/canlı/oyun gerçek zamanlılığı Aşama 8'de | Şimdilik istemcide simülasyon; arayüz değişmeden bağlanacak |
+| 2026-12-14 | Hızlı onay ayrı sayfa (`/onay`), kaydırmalı kartlar | Akıştaki onay korunur; patron mobilde toplu kontrolü hızlı yapar |
+| 2026-12-14 | Günce izi: hafta sonları seriyi bozmaz | Hafta sonu çalışmayan kişi cezalandırılmasın |

@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { firstName } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { Confetti } from "./confetti";
+import { Confetti } from "@/components/motion/confetti";
 
 type Cell = "X" | "O" | null;
 type Person = { id: string; name: string };

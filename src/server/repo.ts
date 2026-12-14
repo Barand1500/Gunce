@@ -2,6 +2,7 @@ import "server-only";
 import { io } from "next/cache";
 import { computeInsights } from "./assistant";
 import { buildMockData } from "./mock/data";
+import { heatFor } from "./mock/heat";
 import type { User } from "./types";
 
 /**
@@ -93,6 +94,8 @@ export async function getDashboard() {
     insights: computeInsights({ now, team, projects: d.projects, tasks: d.tasks, reports: d.reports }),
     projects: d.projects.filter((p) => p.status === "ACTIVE"),
     latestReports: d.reports.slice(0, 4),
+    /** Hızlı onayda bekleyen rapor sayısı */
+    pendingReview: d.reports.filter((r) => r.status === "SUBMITTED").length,
     /** Yaklaşan / geciken işler (7 gün) */
     upcoming: d.tasks
       .filter((x) => x.status !== "DONE" && x.dueDate && Date.parse(x.dueDate) - t < 7 * DAY)
@@ -178,6 +181,59 @@ export async function getMola() {
   return { now: d.now, viewer, users: d.users, scores: d.scores, presence: d.presence };
 }
 
+/** Hızlı onay: patronun/müdürün onayını bekleyen raporlar (eskiden yeniye). */
+export async function getReview() {
+  const d = await load();
+  const viewer = d.users.find((u) => u.role === "OWNER")!;
+  return {
+    now: d.now,
+    viewer,
+    users: d.users,
+    projects: d.projects,
+    reports: d.reports.filter((r) => r.status === "SUBMITTED" && r.userId !== viewer.id).reverse(),
+  };
+}
+
+function startOfDay(iso: string) {
+  return new Date(iso).setHours(0, 0, 0, 0);
+}
+
+/** Ekip: herkesin son 12 haftalık izi ve serisi. */
+export async function getTeam() {
+  const d = await load();
+  const sod = startOfDay(d.now);
+  const team = d.users.filter((u) => u.branchId === "nev");
+  return {
+    now: d.now,
+    presence: d.presence,
+    members: team.map((u) => {
+      const h = heatFor(u.id, sod);
+      return { user: u, days: h.days.slice(-84), streak: h.streak, total: h.total };
+    }),
+  };
+}
+
+/** Kişi profili: iz haritası, verimli saatler, son raporlar ve görevler. */
+export async function getMember(id: string) {
+  const d = await load();
+  const user = d.users.find((u) => u.id === id);
+  if (!user) return null;
+  const heat = heatFor(user.id, startOfDay(d.now));
+  return {
+    now: d.now,
+    user,
+    users: d.users,
+    projects: d.projects.filter((p) => p.memberIds.includes(id)),
+    heat,
+    presence: d.presence.find((p) => p.userId === id),
+    reports: d.reports.filter((r) => r.userId === id).slice(0, 5),
+    tasks: d.tasks.filter((t) => t.assigneeId === id),
+  };
+}
+
+export type ReviewData = Awaited<ReturnType<typeof getReview>>;
+export type TeamData = Awaited<ReturnType<typeof getTeam>>;
+export type MemberData = NonNullable<Awaited<ReturnType<typeof getMember>>>;
 export type ChatData = Awaited<ReturnType<typeof getChat>>;
 export type LiveData = Awaited<ReturnType<typeof getLive>>;
 export type ScheduleData = Awaited<ReturnType<typeof getSchedule>>;

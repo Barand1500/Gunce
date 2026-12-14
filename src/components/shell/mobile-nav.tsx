@@ -72,7 +72,7 @@ export function MobileNav() {
   };
 
   const ActiveIcon = slots[shown]?.icon;
-  const hideFab = pathname.startsWith("/sohbet");
+  const hideFab = pathname.startsWith("/sohbet") || pathname.startsWith("/onay");
 
   return (
     <>
