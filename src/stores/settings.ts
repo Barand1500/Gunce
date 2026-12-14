@@ -17,6 +17,18 @@ export type AutoReports = { daily: boolean; weekly: boolean };
 export type Storage = { quotaGb: number; fileMb: number; videoMb: number };
 /** Mesai: "HH:MM" saatleri, öğle arası dakika cinsinden, günler Pzt=0 … Paz=6 */
 export type WorkHours = { start: string; end: string; lunchStart: string; lunchMin: number; days: number[] };
+/** Şirket bilgileri. logo: küçültülmüş data URL (TODO(Aşama 3): dosya sunucuya yüklenecek) */
+export type Company = {
+  name: string;
+  slogan: string;
+  logo: string | null;
+  address: string;
+  phone: string;
+  web: string;
+  email: string;
+  taxOffice: string;
+  taxNo: string;
+};
 
 type State = {
   smtp: Smtp;
@@ -25,12 +37,14 @@ type State = {
   storage: Storage;
   work: WorkHours;
   antalya: boolean;
+  company: Company;
   setSmtp: (v: Smtp) => void;
   setReminder: (v: Reminder) => void;
   setReports: (v: AutoReports) => void;
   setStorage: (v: Storage) => void;
   setWork: (v: WorkHours) => void;
   setAntalya: (v: boolean) => void;
+  setCompany: (v: Company) => void;
 };
 
 export const DEFAULT_STORAGE: Storage = { quotaGb: 20, fileMb: 25, videoMb: 100 };
@@ -40,6 +54,30 @@ export const DEFAULT_WORK: WorkHours = {
   lunchStart: "12:30",
   lunchMin: 60,
   days: [0, 1, 2, 3, 4],
+};
+
+export const DEFAULT_COMPANY: Company = {
+  name: "GÜZEL Teknoloji",
+  slogan: "Her gün, bir iz.",
+  logo: null,
+  address: "Nevşehir Merkez",
+  phone: "",
+  web: "guzelteknoloji.com",
+  email: "info@guzelteknoloji.com",
+  taxOffice: "",
+  taxNo: "",
+};
+
+const COMPANY_LABELS: Record<keyof Company, string> = {
+  name: "Şirket adı",
+  slogan: "Slogan",
+  logo: "Logo",
+  address: "Adres",
+  phone: "Telefon",
+  web: "Web sitesi",
+  email: "E-posta",
+  taxOffice: "Vergi dairesi",
+  taxNo: "Vergi no",
 };
 
 export const useSettings = create<State>()(
@@ -63,6 +101,7 @@ export const useSettings = create<State>()(
         storage: DEFAULT_STORAGE,
         work: DEFAULT_WORK,
         antalya: false,
+        company: DEFAULT_COMPANY,
         setSmtp: (smtp) => {
           track("smtp", "E-posta (SMTP)", get().smtp, smtp);
           set({ smtp });
@@ -90,9 +129,34 @@ export const useSettings = create<State>()(
             ]);
           set({ antalya });
         },
+        setCompany: (company) => {
+          const prev = get().company;
+          const changed = (Object.keys(COMPANY_LABELS) as (keyof Company)[]).filter((k) => prev[k] !== company[k]);
+          if (changed.length)
+            audit(
+              "settings.update",
+              { type: "settings", id: "company", name: "Şirket bilgileri" },
+              changed.map((k) =>
+                k === "logo"
+                  ? company.logo
+                    ? "Logo güncellendi"
+                    : "Logo kaldırıldı"
+                  : `${COMPANY_LABELS[k]}: ${prev[k] || "—"} → ${company[k] || "—"}`,
+              ),
+            );
+          set({ company });
+        },
       };
     },
-    { name: "gunce-settings", skipHydration: true },
+    {
+      name: "gunce-settings",
+      skipHydration: true,
+      // Eski kayıtlarda şirket bilgisi yoktu
+      merge: (persisted, current) => {
+        const p = (persisted ?? {}) as Partial<State>;
+        return { ...current, ...p, company: { ...DEFAULT_COMPANY, ...p.company } };
+      },
+    },
   ),
 );
 

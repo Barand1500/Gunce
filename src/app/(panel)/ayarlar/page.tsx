@@ -10,9 +10,9 @@ export default function SettingsPage() {
   return (
     <Suspense
       fallback={
-        <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
-          <Skeleton className="hidden h-96 rounded-2xl lg:block" />
-          <Skeleton className="h-[30rem] rounded-2xl" />
+        <div className="grid gap-10 lg:grid-cols-[210px_1fr] xl:grid-cols-[250px_1fr] xl:gap-16">
+          <Skeleton className="hidden h-72 rounded-2xl lg:block" />
+          <Skeleton className="h-[54rem] rounded-2xl" />
         </div>
       }
     >
