@@ -1,0 +1,270 @@
+import type { Mood } from "@/features/tour/mascot";
+import type { Notification, Presence, Role, ScheduleBlock, Task } from "@/server/types";
+
+/**
+ * Güni'nin "beyni".
+ *
+ * Şimdilik kural tabanlı: sorudaki anahtar kelimelere bakar, cevabı tarayıcıdaki
+ * gerçek veriden (görevler, çizelge, rapor girmeyenler, bildirimler) üretir.
+ *
+ * TODO(Asistan): Gerçek yapay zekâ geldiğinde yalnızca `answer()` değişecek —
+ * örn. `fetch("/api/guni", { method: "POST", body: JSON.stringify({ q, ctx }) })`.
+ * İmza zaten asenkron; arayüz (panel, yazıyor göstergesi, eylem düğmeleri) aynı kalır.
+ */
+
+export type GuniAction =
+  { label: string; href: string } | { label: string; run: "tour" | "focus" } | { label: string; ask: string };
+
+export type GuniReply = { text: string; mood?: Mood; actions?: GuniAction[] };
+
+export type GuniContext = {
+  /** Tarayıcı saati (ms) */
+  now: number;
+  viewer: { id: string; name: string; role: Role };
+  users: { id: string; name: string }[];
+  tasks: Task[];
+  schedule: ScheduleBlock[];
+  missingToday: { id: string; name: string }[];
+  notifications: Notification[];
+  presence: Presence[];
+  focusOthers: string[];
+};
+
+/** Panelde hazır öneriler */
+export const SUGGESTIONS = [
+  "Bugün ne var?",
+  "Geciken işler",
+  "Kim rapor girmedi?",
+  "Bu hafta nasıl gitti?",
+  "Toplantım ne zaman?",
+  "Bana bir espri yap",
+];
+
+const JOKES = [
+  "Yazılımcı neden denize girmez? Çünkü “dalga” geçilmesinden korkar. 🌊",
+  "Bug'ım yok, sürprizli özelliklerim var. 🐞✨",
+  "Kodun çalışıyorsa dokunma; çalışmıyorsa bir çay koy, sonra dokun. 🍵",
+  "“Bir dakika” dedim, toplantı 45 dakika sürdü. Zaman göreceli. ⏳",
+  "Ctrl+Z hayatta da olsaydı, dünkü öğle yemeğini geri alırdım. 🍔",
+  "Kapadokya'da balonlar uçar, bizde de deadline'lar. 🎈",
+  "En sevdiğim egzersiz: commit'ten sonra derin bir nefes. 🧘",
+];
+
+const DAY = 86_400_000;
+const first = (n: string) => n.split(" ")[0];
+const norm = (s: string) =>
+  s
+    .toLocaleLowerCase("tr-TR")
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+const has = (q: string, ...words: string[]) => words.some((w) => q.includes(w));
+const list = (names: string[]) =>
+  names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} ve ${names[names.length - 1]}`;
+const hhmm = (iso: string) =>
+  new Date(iso).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
+const inMin = (ms: number) => {
+  const m = Math.max(1, Math.round(ms / 60_000));
+  return m >= 60 ? `${Math.floor(m / 60)} sa${m % 60 ? ` ${m % 60} dk` : ""}` : `${m} dk`;
+};
+
+export function greeting(ctx: GuniContext): GuniReply {
+  const h = new Date(ctx.now).getHours();
+  const hi = h < 6 ? "İyi geceler" : h < 12 ? "Günaydın" : h < 18 ? "İyi günler" : "İyi akşamlar";
+  const icon = h < 6 ? "🌙" : h < 12 ? "☀️" : h < 18 ? "🌤️" : "🌆";
+  return {
+    mood: "wave",
+    text: `${hi} ${first(ctx.viewer.name)}! ${icon} Ben Güni. Görevlere, çizelgeye ve ekibe göz kulak oluyorum. Ne merak ediyorsun?`,
+  };
+}
+
+/** Kısa "söyleyecek bir şeyim var" ipucu: başlık düğmesindeki nokta için */
+export function hasNews(ctx: GuniContext) {
+  const sod = startOfDay(ctx.now);
+  return (
+    ctx.tasks.some((t) => t.status !== "DONE" && t.dueDate && Date.parse(t.dueDate) < sod) ||
+    ctx.missingToday.length > 0
+  );
+}
+
+function startOfDay(t: number) {
+  const d = new Date(t);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+}
+
+const isMine = (t: Task, id: string) => (t.assigneeIds ?? [t.assigneeId]).includes(id);
+
+export async function answer(raw: string, ctx: GuniContext): Promise<GuniReply> {
+  const q = norm(raw);
+  const lead = ctx.viewer.role !== "EMPLOYEE";
+  const name = (id: string) => first(ctx.users.find((u) => u.id === id)?.name ?? "Biri");
+  const sod = startOfDay(ctx.now);
+  const open = ctx.tasks.filter((t) => t.status !== "DONE");
+  const scope = (ts: Task[]) => {
+    const mine = ts.filter((t) => isMine(t, ctx.viewer.id));
+    return lead && mine.length === 0 ? ts : mine;
+  };
+  const overdue = scope(open).filter((t) => t.dueDate && Date.parse(t.dueDate) < sod);
+  const dueToday = scope(open).filter(
+    (t) => t.dueDate && Date.parse(t.dueDate) >= sod && Date.parse(t.dueDate) < sod + DAY,
+  );
+  const unread = ctx.notifications.filter((n) => !n.read).length;
+
+  // — Selam / teşekkür —
+  if (has(q, "teşekkür", "sağ ol", "sagol", "eyvallah", "tşk")) {
+    return { mood: "wink", text: "Rica ederim! Ne zaman istersen buradayım. 🧡" };
+  }
+  if (/^(merhaba|selam|naber|nasılsın|hey|sa|slm)\b/.test(q)) {
+    return {
+      mood: "wave",
+      text: "Selam! 👋 Bugün harika gidiyorum, seni gördüm daha da iyi oldum. Ne bakalım?",
+      actions: [{ label: "Bugün ne var?", ask: "Bugün ne var?" }],
+    };
+  }
+
+  // — Espri —
+  if (has(q, "espri", "şaka", "fıkra", "güldür", "komik")) {
+    const i = Math.floor((ctx.now / 1000) % JOKES.length);
+    return { mood: "wink", text: JOKES[i], actions: [{ label: "Bir tane daha 😄", ask: "Bir espri daha yap" }] };
+  }
+
+  // — Tur / yardım —
+  if (has(q, "tur", "rehber", "gezdir", "nasıl kullan", "yardım")) {
+    return {
+      mood: "point",
+      text: "Seni Günce'de kısa bir tura çıkarabilirim. Her şeyi tek tek gösteririm, bir dakikanı bile almaz.",
+      actions: [{ label: "Turu başlat 🧭", run: "tour" }],
+    };
+  }
+
+  // — Odak —
+  if (has(q, "odak", "konsantre", "rahatsız etme")) {
+    const others = ctx.focusOthers.map(name);
+    return {
+      mood: "think",
+      text:
+        "Odak modunda bildirimler susar, ekip seni 🎧 ile görür." +
+        (others.length ? ` Şu an ${list(others)} odakta, rahatsız etmeyelim.` : ""),
+      actions: [{ label: "25 dk odaklan", run: "focus" }],
+    };
+  }
+
+  // — Geciken işler —
+  if (has(q, "gecik", "geç kal", "gecikmiş", "geride", "yetiş")) {
+    if (overdue.length === 0) return { mood: "cheer", text: "Geciken iş yok! 🎉 Herkes yetişmiş görünüyor." };
+    const lines = overdue
+      .slice(0, 4)
+      .map((t) => `• ${t.title}${lead ? ` — ${name(t.assigneeId)}` : ""}`)
+      .join("\n");
+    return {
+      mood: "think",
+      text: `${overdue.length} iş gecikmiş:\n${lines}${overdue.length > 4 ? `\n…ve ${overdue.length - 4} tane daha.` : ""}`,
+      actions: [{ label: "Görevlere git", href: "/gorevler" }],
+    };
+  }
+
+  // — Rapor girmeyenler —
+  if (has(q, "rapor", "girmedi", "yazmadı")) {
+    if (ctx.missingToday.length === 0) return { mood: "cheer", text: "Bugün herkes raporunu girmiş. Ekip harika! 🙌" };
+    const names = ctx.missingToday.map((u) => first(u.name));
+    return {
+      mood: "search",
+      text: `Bugün ${list(names)} henüz rapor girmedi. ${lead ? "Bir hatırlatma iyi gelebilir." : "Sen girdin mi? 😉"}`,
+      actions: lead ? [{ label: "Akışa bak", href: "/akis" }] : [{ label: "Raporumu yaz", href: "/akis" }],
+    };
+  }
+
+  // — Toplantı / çizelge —
+  if (has(q, "toplantı", "toplanti", "çizelge", "takvim", "ne zaman", "sıradaki", "plan")) {
+    const mine = ctx.schedule.filter((b) => b.userId === ctx.viewer.id);
+    const pool = lead && mine.length === 0 ? ctx.schedule.filter((b) => b.kind === "MEETING") : mine;
+    const upcoming = pool
+      .filter((b) => Date.parse(b.end) > ctx.now)
+      .sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+    const now = upcoming.find((b) => Date.parse(b.start) <= ctx.now);
+    const next = upcoming.find((b) => Date.parse(b.start) > ctx.now);
+    if (!now && !next) {
+      return {
+        mood: "relax",
+        text: "Bugün için başka plan görünmüyor. Kafa rahat! ☕",
+        actions: [{ label: "Çizelgeye git", href: "/cizelge" }],
+      };
+    }
+    const parts: string[] = [];
+    if (now) parts.push(`Şu an “${now.title}” sürüyor, ${inMin(Date.parse(now.end) - ctx.now)} kaldı.`);
+    if (next)
+      parts.push(
+        `Sıradaki: “${next.title}” saat ${hhmm(next.start)}'de (${inMin(Date.parse(next.start) - ctx.now)} sonra)${lead && mine.length === 0 ? ` · ${name(next.userId)}` : ""}.`,
+      );
+    return { mood: "point", text: parts.join(" "), actions: [{ label: "Çizelgeye git", href: "/cizelge" }] };
+  }
+
+  // — Hafta özeti —
+  if (has(q, "hafta", "nasıl gitti", "performans", "verim")) {
+    const done = ctx.tasks.filter((t) => t.status === "DONE" && t.doneAt && Date.parse(t.doneAt) >= ctx.now - 7 * DAY);
+    const by = new Map<string, number>();
+    for (const t of done) by.set(t.assigneeId, (by.get(t.assigneeId) ?? 0) + 1);
+    const top = [...by.entries()].sort((a, b) => b[1] - a[1])[0];
+    if (done.length === 0)
+      return { mood: "think", text: "Son 7 günde kapanan iş görünmüyor. Belki büyük bir şey pişiyordur? 🍳" };
+    return {
+      mood: "cheer",
+      text: `Son 7 günde ${done.length} iş kapandı. ${top ? `En çok kapatan ${name(top[0])} (${top[1]}). 🏆 ` : ""}Açıkta ${open.length} iş var.`,
+      actions: lead ? [{ label: "Özeti izle ✨", href: "/panel" }] : [{ label: "Görevlerim", href: "/gorevler" }],
+    };
+  }
+
+  // — Kim çevrimiçi —
+  if (has(q, "çevrimiçi", "kim var", "kimler", "online", "ofiste")) {
+    const on = ctx.presence
+      .filter((p) => p.status !== "OFFLINE" && p.userId !== ctx.viewer.id)
+      .map((p) => name(p.userId));
+    return {
+      mood: "happy",
+      text: on.length
+        ? `Şu an ${on.length} kişi çevrimiçi: ${list(on)}.`
+        : "Şu an kimse çevrimiçi değil. Sessiz bir an. 🌙",
+      actions: lead ? [{ label: "Canlı takip", href: "/canli" }] : [{ label: "Sohbete git", href: "/sohbet" }],
+    };
+  }
+
+  // — Bildirimler —
+  if (has(q, "bildirim", "yeni ne", "haber")) {
+    return {
+      mood: unread ? "point" : "sleep",
+      text: unread
+        ? `${unread} okunmamış bildirimin var. Zil simgesinde seni bekliyorlar. 🔔`
+        : "Okunmamış bildirim yok. Her şey sakin. 😴",
+    };
+  }
+
+  // — Bugün —
+  if (has(q, "bugün", "bugun", "ne var", "özet", "durum", "gündem")) {
+    const meetings = (
+      lead ? ctx.schedule.filter((b) => b.kind === "MEETING") : ctx.schedule.filter((b) => b.userId === ctx.viewer.id)
+    ).filter((b) => Date.parse(b.start) > ctx.now).length;
+    const bits = [
+      dueToday.length ? `${dueToday.length} iş bugün teslim` : null,
+      overdue.length ? `${overdue.length} iş gecikmiş` : null,
+      meetings ? `${meetings} ${lead ? "toplantı" : "plan"} daha var` : null,
+      lead && ctx.missingToday.length ? `${ctx.missingToday.length} kişi rapor girmedi` : null,
+      unread ? `${unread} okunmamış bildirim` : null,
+    ].filter(Boolean) as string[];
+    if (bits.length === 0) return { mood: "relax", text: "Bugün sakin görünüyor. Bir çay koy, keyfini çıkar. 🍵" };
+    return {
+      mood: "happy",
+      text: `Bugün özetle: ${bits.join(", ")}.`,
+      actions: [
+        overdue.length ? { label: "Geciken işler", ask: "Geciken işler" } : null,
+        meetings ? { label: "Toplantım ne zaman?", ask: "Toplantım ne zaman?" } : null,
+      ].filter(Boolean) as GuniAction[],
+    };
+  }
+
+  return {
+    mood: "think",
+    text: "Bunu henüz bilmiyorum ama yakında öğreneceğim 🧠 Şimdilik şunları sorabilirsin:",
+    actions: SUGGESTIONS.slice(0, 3).map((s) => ({ label: s, ask: s })),
+  };
+}

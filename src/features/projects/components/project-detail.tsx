@@ -16,6 +16,7 @@ import { taskAssignees } from "@/features/tasks/assignees";
 import { TASK_COLUMNS } from "@/features/tasks/constants";
 import { daysLeft, STATUS } from "./project-card";
 import { AuditMini } from "@/features/audit/components/audit-mini";
+import { GuniEmpty } from "@/features/guni/empty";
 
 export function ProjectDetail({ data }: { data: ProjectData }) {
   const { project: p, now } = data;
@@ -153,9 +154,13 @@ export function ProjectDetail({ data }: { data: ProjectData }) {
             />
             <div className="space-y-5 p-5">
               {!tasks.length && (
-                <p className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
-                  Henüz görev yok. Görevler panosundan bu projeye görev ekleyebilirsin.
-                </p>
+                <GuniEmpty
+                  size="sm"
+                  mood="relax"
+                  title="Henüz görev yok"
+                  text="Görevler panosundan bu projeye görev ekleyebilirsin."
+                  action={{ label: "Panoya git", href: "/gorevler" }}
+                />
               )}
               {TASK_COLUMNS.map((col) => {
                 const list = tasks.filter((t) => t.status === col.id);

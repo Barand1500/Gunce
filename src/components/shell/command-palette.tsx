@@ -1,6 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
+import { GuniEmpty } from "@/features/guni/empty";
 import { Compass, CornerDownLeft, FolderKanban, Headphones, Moon, PenLine, Search, User } from "lucide-react";
 import { startTour } from "@/features/tour/store";
 import { useFocused, useFocusActions } from "@/features/focus/components";
@@ -184,7 +185,14 @@ export function CommandPalette() {
               </kbd>
             </div>
             <div className="max-h-[50vh] overflow-y-auto p-2">
-              {filtered.length === 0 && <p className="py-10 text-center text-sm text-muted-foreground">Sonuç yok</p>}
+              {filtered.length === 0 && (
+                <GuniEmpty
+                  size="sm"
+                  mood="search"
+                  title="Bulamadım"
+                  text="Başka bir kelimeyle dene; sayfa, kişi ya da komut adı yazabilirsin."
+                />
+              )}
               {groups.map((g) => (
                 <div key={g} className="pb-1">
                   <p className="px-3 pt-2 pb-1 font-mono text-[10px] tracking-[0.2em] text-muted-foreground/80 uppercase">

@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowLeft, FolderSearch } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
+import { GuniEmpty } from "@/features/guni/empty";
 import Link from "next/link";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { BoardData } from "@/server/repo";
@@ -29,10 +30,14 @@ export function NotFoundCard({ href, label, text }: { href: string; label: strin
       >
         <ArrowLeft className="size-4" /> {label}
       </Link>
-      <div className="grid place-items-center rounded-3xl border border-dashed border-border bg-card/50 px-6 py-20 text-center">
-        <FolderSearch className="size-10 text-muted-foreground/60" />
-        <p className="mt-4 font-display text-xl font-semibold tracking-tight">Burada bir şey yok</p>
-        <p className="mt-1 text-sm text-muted-foreground">{text}</p>
+      <div className="grid min-h-[50vh] place-items-center">
+        <GuniEmpty
+          size="lg"
+          mood="lost"
+          title="Burada bir şey yok"
+          text={text}
+          action={{ label: `${label} sayfasına dön`, href }}
+        />
       </div>
     </div>
   );

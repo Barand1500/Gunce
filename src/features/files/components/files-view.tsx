@@ -1,7 +1,18 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { Check, CloudUpload, Download, FolderPlus, HardDrive, Search, Settings2, Trash2, Upload, X } from "lucide-react";
+import {
+  Check,
+  CloudUpload,
+  Download,
+  FolderPlus,
+  HardDrive,
+  Search,
+  Settings2,
+  Trash2,
+  Upload,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
@@ -23,6 +34,7 @@ import { locationOf, useAllFiles, useFiles, type UploadedFile } from "../store";
 import { checkFiles, FOLDER_ARTS, toUploaded } from "../upload";
 import { NewFolderDialog } from "./new-folder-dialog";
 import { UploadDialog, type UploadTarget } from "./upload-dialog";
+import { GuniEmpty } from "@/features/guni/empty";
 
 type Category = "image" | "video" | "doc" | "archive";
 
@@ -67,7 +79,12 @@ export function FilesView({ data }: { data: FilesData }) {
   const [where, setWhere] = useState("all");
   const [openId, setOpenId] = useState<string | null>(null);
   const [limit, setLimit] = useState(20);
-  const [upload, setUpload] = useState<{ n: number; open: boolean; files: File[]; target: string }>({ n: 0, open: false, files: [], target: "genel" });
+  const [upload, setUpload] = useState<{ n: number; open: boolean; files: File[]; target: string }>({
+    n: 0,
+    open: false,
+    files: [],
+    target: "genel",
+  });
   const [folderDialog, setFolderDialog] = useState({ n: 0, open: false });
   const [dragging, setDragging] = useState(false);
   const pickRef = useRef<HTMLInputElement>(null);
@@ -92,9 +109,12 @@ export function FilesView({ data }: { data: FilesData }) {
     [data.projects, userFolders],
   );
   const folderName = (key: string) =>
-    key === "genel" ? "Genel" : (folders.find((f) => f.key === key)?.label ?? data.projects.find((p) => `p:${p.id}` === key)?.name ?? "Genel");
+    key === "genel"
+      ? "Genel"
+      : (folders.find((f) => f.key === key)?.label ?? data.projects.find((p) => `p:${p.id}` === key)?.name ?? "Genel");
   const folderSwatch = (key: string) =>
-    folders.find((f) => f.key === key)?.swatch ?? (key.startsWith("p:") ? `var(--chart-${data.projects.find((p) => `p:${p.id}` === key)?.color ?? 1})` : undefined);
+    folders.find((f) => f.key === key)?.swatch ??
+    (key.startsWith("p:") ? `var(--chart-${data.projects.find((p) => `p:${p.id}` === key)?.color ?? 1})` : undefined);
   const userOf = (id: string) => data.users.find((u) => u.id === id);
 
   const usage = useMemo(() => {
@@ -116,11 +136,18 @@ export function FilesView({ data }: { data: FilesData }) {
 
   const opened = files.find((f) => f.id === openId);
 
-  const targets: UploadTarget[] = [{ value: "genel", label: "Klasörsüz (Genel)" }, ...folders.map((f) => ({ value: f.key, label: f.label, swatch: f.swatch }))];
+  const targets: UploadTarget[] = [
+    { value: "genel", label: "Klasörsüz (Genel)" },
+    ...folders.map((f) => ({ value: f.key, label: f.label, swatch: f.swatch })),
+  ];
   const whereOptions: SelectOption[] = [
     { value: "all", label: "Tüm klasörler", hint: String(files.length) },
     { value: "genel", label: "Genel (klasörsüz)", hint: String(files.filter((f) => locationOf(f) === "genel").length) },
-    ...folders.map((f) => ({ value: f.key, label: f.label, hint: String(files.filter((x) => locationOf(x) === f.key).length) })),
+    ...folders.map((f) => ({
+      value: f.key,
+      label: f.label,
+      hint: String(files.filter((x) => locationOf(x) === f.key).length),
+    })),
   ];
 
   /** Denetle → kaydet → bildir. Uymayanlar yüklenmez. */
@@ -133,10 +160,17 @@ export function FilesView({ data }: { data: FilesData }) {
       const place = folderName(target);
       toast(ok.length === 1 ? `“${ok[0].file.name}” → ${place}` : `${ok.length} dosya → ${place}`);
     }
-    if (bad.length) toast(bad.length === 1 ? `“${bad[0].file.name}” yüklenemedi: ${bad[0].error}` : `${bad.length} dosya yüklenemedi (sınır/kota)`, "info");
+    if (bad.length)
+      toast(
+        bad.length === 1
+          ? `“${bad[0].file.name}” yüklenemedi: ${bad[0].error}`
+          : `${bad.length} dosya yüklenemedi (sınır/kota)`,
+        "info",
+      );
   };
 
-  const openUpload = (target = "genel", list: File[] = []) => setUpload((u) => ({ n: u.n + 1, open: true, files: list, target }));
+  const openUpload = (target = "genel", list: File[] = []) =>
+    setUpload((u) => ({ n: u.n + 1, open: true, files: list, target }));
 
   /** Klasördeki + → doğrudan bilgisayardan seç, o klasöre yükle */
   const pickInto = (key: string) => {
@@ -245,7 +279,7 @@ export function FilesView({ data }: { data: FilesData }) {
             Yeni klasör
           </Button>
         </div>
-        <div className="scrollbar-none -mx-4 mt-2 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-4 lg:mx-0 lg:grid lg:grid-cols-[repeat(auto-fill,minmax(20rem,1fr))] lg:justify-items-center lg:gap-x-6 lg:gap-y-4 lg:overflow-visible lg:px-0">
+        <div className="-mx-4 mt-2 flex snap-x snap-mandatory scrollbar-none gap-3 overflow-x-auto px-4 pb-4 lg:mx-0 lg:grid lg:grid-cols-[repeat(auto-fill,minmax(20rem,1fr))] lg:justify-items-center lg:gap-x-6 lg:gap-y-4 lg:overflow-visible lg:px-0">
           {folders.map((fo, i) => {
             const own = files.filter((f) => locationOf(f) === fo.key);
             const latest = own.slice(0, 6).reverse();
@@ -287,7 +321,9 @@ export function FilesView({ data }: { data: FilesData }) {
       {/* Dosyalar */}
       <section ref={listRef} className="scroll-mt-28">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <h2 className="font-display text-lg font-semibold tracking-tight">{where === "all" ? "Son dosyalar" : folderName(where)}</h2>
+          <h2 className="font-display text-lg font-semibold tracking-tight">
+            {where === "all" ? "Son dosyalar" : folderName(where)}
+          </h2>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <Select value={where} onChange={setWhere} options={whereOptions} label="Klasör" className="sm:w-56" />
             <label className="relative flex h-11 items-center rounded-xl border border-input bg-card px-3.5 focus-within:border-primary/50 sm:w-60">
@@ -299,14 +335,18 @@ export function FilesView({ data }: { data: FilesData }) {
                 className="h-full min-w-0 flex-1 bg-transparent px-2.5 text-sm outline-none placeholder:text-muted-foreground"
               />
               {q && (
-                <button onClick={() => setQ("")} aria-label="Aramayı temizle" className="text-muted-foreground hover:text-foreground">
+                <button
+                  onClick={() => setQ("")}
+                  aria-label="Aramayı temizle"
+                  className="text-muted-foreground hover:text-foreground"
+                >
                   <X className="size-4" />
                 </button>
               )}
             </label>
           </div>
         </div>
-        <div className="scrollbar-none mt-3 flex gap-1.5 overflow-x-auto">
+        <div className="mt-3 flex scrollbar-none gap-1.5 overflow-x-auto">
           <Chip active={!cat} onClick={() => setCat(null)}>
             Tümü
           </Chip>
@@ -352,10 +392,18 @@ export function FilesView({ data }: { data: FilesData }) {
                     <div className="grid grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 lg:grid-cols-[2rem_minmax(0,2.4fr)_minmax(0,1.2fr)_minmax(0,1.2fr)_6rem_7rem] lg:gap-4 lg:px-5">
                       <Checkbox checked={isSel} onChange={() => toggle(f.id)} label={`${f.name} seç`} />
                       <button onClick={() => setOpenId(f.id)} className="flex min-w-0 items-center gap-3 text-left">
-                        <FileTypeIcon name={f.name} kind={f.kind} size="sm" className="transition-transform group-hover:-rotate-3" />
+                        <FileTypeIcon
+                          name={f.name}
+                          kind={f.kind}
+                          size="sm"
+                          className="transition-transform group-hover:-rotate-3"
+                        />
                         <span className="min-w-0">
                           <span className="block truncate text-sm font-medium">{f.name}</span>
-                          <span className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-muted-foreground lg:hidden" suppressHydrationWarning>
+                          <span
+                            className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-muted-foreground lg:hidden"
+                            suppressHydrationWarning
+                          >
                             {sw && <span className="size-2 rounded-full" style={{ background: sw }} />}
                             {folderName(loc)} · {formatBytes(f.size)} · {relativeTime(f.createdAt, data.now)}
                           </span>
@@ -372,7 +420,9 @@ export function FilesView({ data }: { data: FilesData }) {
                         {u && <Avatar name={u.name} size="xs" />}
                         <span className="truncate">{u?.name}</span>
                       </span>
-                      <span className="hidden text-right font-mono text-xs text-muted-foreground lg:block">{formatBytes(f.size)}</span>
+                      <span className="hidden text-right font-mono text-xs text-muted-foreground lg:block">
+                        {formatBytes(f.size)}
+                      </span>
                       <span className="text-right text-xs text-muted-foreground" suppressHydrationWarning>
                         <span className="lg:hidden">{u && <Avatar name={u.name} size="xs" />}</span>
                         <span className="hidden lg:inline">{relativeTime(f.createdAt, data.now)}</span>
@@ -392,11 +442,20 @@ export function FilesView({ data }: { data: FilesData }) {
             </button>
           )}
           {shown.length === 0 && (
-            <div className="grid place-items-center gap-3 py-14 text-center">
-              <FileTypeIcon name="bos.txt" size="md" className="opacity-60" />
-              <p className="text-sm text-muted-foreground">
-                {where !== "all" && !q && !cat ? "Bu klasörde henüz dosya yok." : "Bu aramaya uyan dosya yok."}
-              </p>
+            <div className="grid place-items-center pb-10">
+              {where !== "all" && !q && !cat ? (
+                <GuniEmpty
+                  mood="relax"
+                  title="Bu klasör boş"
+                  text="Henüz dosya yok. İlk dosyayı yükle, Güni yerleştirsin."
+                />
+              ) : (
+                <GuniEmpty
+                  mood="search"
+                  title="Bulamadım"
+                  text="Bu aramaya uyan dosya yok. Başka bir kelime ya da tür dene."
+                />
+              )}
               {where !== "all" && (
                 <Button size="sm" variant="outline" onClick={() => openUpload(where)}>
                   <Upload className="size-4" />
@@ -416,9 +475,11 @@ export function FilesView({ data }: { data: FilesData }) {
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 80, opacity: 0 }}
             transition={{ type: "spring", stiffness: 420, damping: 34 }}
-            className="fixed inset-x-4 bottom-28 z-50 mx-auto flex max-w-md items-center gap-3 rounded-2xl border border-border bg-card/95 p-2 pl-4 shadow-soft backdrop-blur-xl lg:bottom-8"
+            className="shadow-soft fixed inset-x-4 bottom-28 z-50 mx-auto flex max-w-md items-center gap-3 rounded-2xl border border-border bg-card/95 p-2 pl-4 backdrop-blur-xl lg:bottom-8"
           >
-            <span className="grid size-7 place-items-center rounded-full bg-primary/12 font-mono text-xs font-semibold text-primary">{selected.size}</span>
+            <span className="grid size-7 place-items-center rounded-full bg-primary/12 font-mono text-xs font-semibold text-primary">
+              {selected.size}
+            </span>
             <span className="flex-1 text-sm">
               seçildi ·{" "}
               <span className="text-muted-foreground">
@@ -428,7 +489,11 @@ export function FilesView({ data }: { data: FilesData }) {
             <Button variant="ghost" size="sm" onClick={() => setSelected(new Set())}>
               Vazgeç
             </Button>
-            <Button size="sm" onClick={deleteSelected} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+            <Button
+              size="sm"
+              onClick={deleteSelected}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
               <Trash2 className="size-4" />
               Sil
             </Button>
@@ -448,7 +513,7 @@ export function FilesView({ data }: { data: FilesData }) {
             <motion.div
               initial={{ scale: 0.94 }}
               animate={{ scale: 1 }}
-              className="grid w-full max-w-lg place-items-center gap-3 rounded-[2rem] border-2 border-dashed border-primary bg-card/90 px-8 py-14 text-center shadow-soft"
+              className="shadow-soft grid w-full max-w-lg place-items-center gap-3 rounded-[2rem] border-2 border-dashed border-primary bg-card/90 px-8 py-14 text-center"
             >
               <CloudUpload className="size-10 text-primary" />
               <p className="font-display text-xl font-semibold tracking-tight">Bırak, yükleyelim</p>
@@ -516,7 +581,11 @@ function Preview({
     <div className="space-y-5 px-5 pt-2 pb-6 lg:pt-6">
       {f.kind === "FILE" ? (
         <div className="grid place-items-center rounded-2xl bg-muted/50 py-10">
-          <motion.div initial={{ rotate: -8, y: 10, opacity: 0 }} animate={{ rotate: 0, y: 0, opacity: 1 }} transition={{ type: "spring", stiffness: 260, damping: 18 }}>
+          <motion.div
+            initial={{ rotate: -8, y: 10, opacity: 0 }}
+            animate={{ rotate: 0, y: 0, opacity: 1 }}
+            transition={{ type: "spring", stiffness: 260, damping: 18 }}
+          >
             <FileTypeIcon name={f.name} kind={f.kind} size="lg" />
           </motion.div>
         </div>
@@ -549,7 +618,13 @@ function Preview({
         <div className="col-span-2 rounded-xl bg-muted/60 p-3">
           <dt className="text-xs text-muted-foreground">Tarih</dt>
           <dd className="mt-1 font-medium" suppressHydrationWarning>
-            {formatDate(f.createdAt, { day: "numeric", month: "long", weekday: "long", hour: "2-digit", minute: "2-digit" })}
+            {formatDate(f.createdAt, {
+              day: "numeric",
+              month: "long",
+              weekday: "long",
+              hour: "2-digit",
+              minute: "2-digit",
+            })}
           </dd>
         </div>
       </dl>
@@ -585,13 +660,17 @@ function StorageCard({
           <div>
             <p className="text-xs text-muted-foreground">Depolama</p>
             <p className="font-display text-xl font-semibold tracking-tight whitespace-nowrap sm:text-2xl">
-              {formatBytes(total)} <span className="text-sm font-normal text-muted-foreground sm:text-base">/ {formatBytes(quota)}</span>
+              {formatBytes(total)}{" "}
+              <span className="text-sm font-normal text-muted-foreground sm:text-base">/ {formatBytes(quota)}</span>
             </p>
             <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
               <span>
                 {count} dosya · %{pct < 1 ? pct.toFixed(1) : Math.round(pct)} dolu
               </span>
-              <Link href="/ayarlar?sekme=depolama" className="inline-flex items-center gap-1 font-medium text-primary hover:underline">
+              <Link
+                href="/ayarlar?sekme=depolama"
+                className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+              >
                 <Settings2 className="size-3" />
                 Kota
               </Link>
@@ -638,7 +717,9 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
       onClick={onClick}
       className={cn(
         "flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium transition-colors",
-        active ? "border-primary/40 bg-primary/10 text-foreground" : "border-border bg-card text-muted-foreground hover:text-foreground",
+        active
+          ? "border-primary/40 bg-primary/10 text-foreground"
+          : "border-border bg-card text-muted-foreground hover:text-foreground",
       )}
     >
       {children}
@@ -655,12 +736,19 @@ function Checkbox({ checked, onChange, label }: { checked: boolean; onChange: ()
       onClick={onChange}
       className={cn(
         "grid size-5 place-items-center rounded-md border transition-colors",
-        checked ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card hover:border-muted-foreground/50",
+        checked
+          ? "border-primary bg-primary text-primary-foreground"
+          : "border-input bg-card hover:border-muted-foreground/50",
       )}
     >
       <AnimatePresence>
         {checked && (
-          <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={{ type: "spring", stiffness: 600, damping: 30 }}>
+          <motion.span
+            initial={{ scale: 0 }}
+            animate={{ scale: 1 }}
+            exit={{ scale: 0 }}
+            transition={{ type: "spring", stiffness: 600, damping: 30 }}
+          >
             <Check className="size-3.5" strokeWidth={3} />
           </motion.span>
         )}

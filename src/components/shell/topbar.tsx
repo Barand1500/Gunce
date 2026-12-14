@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { GunceLogo, GunceMark } from "@/components/brand/gunce-logo";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { FocusPill, FocusPillCompact } from "@/features/focus/components";
+import { GuniButton } from "@/features/guni/assistant";
 import { useLayout } from "@/stores/layout";
 import { activeNav } from "./nav";
 import { NotificationsButton } from "./notifications";
@@ -66,6 +67,7 @@ export function Topbar() {
         </AnimatePresence>
       </div>
       <FocusPill className="relative" />
+      <GuniButton className="relative" />
       <ThemeToggle className="relative" />
       <NotificationsButton className="relative" />
       <ProfileCapsule />
@@ -81,6 +83,7 @@ export function MobileHeader() {
         <GunceLogo size={26} />
       </Link>
       <FocusPillCompact />
+      <GuniButton mobile />
       <ThemeToggle />
       <NotificationsButton />
       <MobileProfileButton />

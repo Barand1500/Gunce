@@ -18,6 +18,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Sheet } from "@/components/ui/sheet";
 import { useFocused } from "@/features/focus/components";
+import { GuniEmpty } from "@/features/guni/empty";
 import { useIsDesktop } from "@/hooks/use-media";
 import { relativeTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -209,21 +210,14 @@ function Panel({ onNavigate, scroll }: { onNavigate: () => void; scroll: boolean
 }
 
 function Empty({ all }: { all: boolean }) {
-  return (
-    <div className="flex flex-col items-center px-6 py-10 text-center">
-      <motion.span
-        initial={{ scale: 0.6, rotate: -12, opacity: 0 }}
-        animate={{ scale: 1, rotate: 0, opacity: 1 }}
-        transition={{ type: "spring", stiffness: 260, damping: 16 }}
-        className="grid size-14 place-items-center rounded-full bg-muted text-2xl"
-      >
-        {all ? "🔕" : "🎉"}
-      </motion.span>
-      <p className="mt-3 text-sm font-medium">{all ? "Hiç bildirim yok" : "Hepsini okudun"}</p>
-      <p className="mt-1 text-xs text-muted-foreground">
-        {all ? "Yeni bir şey olunca burada göreceksin." : "Okunmamış bildirim kalmadı. Kahveni iç ☕"}
-      </p>
-    </div>
+  return all ? (
+    <GuniEmpty
+      mood="sleep"
+      title="Hiç bildirim yok"
+      text="Ortalık sessiz, Güni de kestiriyor. Yeni bir şey olunca uyanır, haber verir."
+    />
+  ) : (
+    <GuniEmpty mood="relax" title="Hepsini okudun" text="Okunmamış bildirim kalmadı. Bir çay koy, keyfini çıkar 🍵" />
   );
 }
 

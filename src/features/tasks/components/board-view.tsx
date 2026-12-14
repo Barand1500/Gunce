@@ -34,6 +34,7 @@ import { TaskForm, type TaskDraft } from "./task-form";
 import { Attachments, Checklist, Comments } from "./task-extras";
 import { AuditMini } from "@/features/audit/components/audit-mini";
 import { recurrenceLabel, upcomingOf, useRecurrence } from "../recurrence";
+import { GuniEmpty } from "@/features/guni/empty";
 
 function DraggableTask({ task, children, onOpen }: { task: Task; children: React.ReactNode; onOpen: () => void }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: task.id });
@@ -72,6 +73,14 @@ function AddTask({ onAdd }: { onAdd: () => void }) {
   );
 }
 
+/** Boş sütunda Güni'nin hâli */
+const EMPTY_COL: Record<TaskStatus, { mood: "relax" | "sleep" | "search" | "think"; title: string; text: string }> = {
+  TODO: { mood: "relax", title: "Yapılacak iş yok", text: "Liste tertemiz. Yeni bir görev ekleyebilirsin." },
+  IN_PROGRESS: { mood: "sleep", title: "Kimse bir şeyle uğraşmıyor", text: "Bir kartı buraya sürükle, iş başlasın." },
+  REVIEW: { mood: "search", title: "İncelenecek bir şey yok", text: "Biten işler incelemeye buraya düşer." },
+  DONE: { mood: "think", title: "Henüz biten yok", text: "İlk tamamlanan iş burada parlayacak." },
+};
+
 function Column({
   id,
   children,
@@ -108,6 +117,15 @@ function Column({
       </div>
       <div ref={setNodeRef} className="flex min-h-32 flex-1 flex-col gap-2.5">
         {children}
+        {count === 0 && !isOver && (
+          <GuniEmpty
+            size="sm"
+            mood={EMPTY_COL[id].mood}
+            title={EMPTY_COL[id].title}
+            text={EMPTY_COL[id].text}
+            className="pointer-events-none opacity-80"
+          />
+        )}
       </div>
       <div className="mt-2">
         <AddTask onAdd={onAdd} />

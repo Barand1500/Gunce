@@ -23,6 +23,7 @@ import { isInternal, latestOf, newId, nowIso, pendingFor, renderText, type Relea
 import { useAllReleases, useReleases } from "../store";
 import { ReleaseBody, ReleaseIntro, ToneSwitch } from "./release-body";
 import { ReleaseDialog } from "./release-dialog";
+import { GuniEmpty } from "@/features/guni/empty";
 
 export type ReleasesData = BoardData & { chat: ChatData };
 
@@ -155,12 +156,12 @@ export function ReleasesView({ data }: { data: ReleasesData }) {
       )}
 
       {sections.length === 0 ? (
-        <Card className="grid place-items-center gap-2 px-6 py-14 text-center">
-          <Rocket className="size-8 text-muted-foreground/60" />
-          <p className="font-display text-lg font-semibold">Henüz sürüm notu yok</p>
-          <p className="max-w-sm text-sm text-muted-foreground">
-            İlk notu yaz; biten görevler kendiliğinden listelenir, sen yalnızca seçersin.
-          </p>
+        <Card className="grid place-items-center px-6">
+          <GuniEmpty
+            mood="think"
+            title="Henüz sürüm notu yok"
+            text="İlk notu yaz; biten görevler kendiliğinden listelenir, sen yalnızca seçersin."
+          />
         </Card>
       ) : (
         <div className="space-y-8">
