@@ -13,7 +13,7 @@ import {
   type DragEndEvent,
 } from "@dnd-kit/core";
 import { AnimatePresence, motion } from "motion/react";
-import { MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, History, MoreHorizontal, Pencil, Plus, Repeat, Trash2 } from "lucide-react";
 import { useId, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge, ColorDot } from "@/components/ui/badge";
@@ -22,12 +22,18 @@ import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { BoardData } from "@/server/repo";
 import type { Task, TaskStatus } from "@/server/types";
+import { useShell } from "@/components/shell/shell-context";
+import { useSettings } from "@/stores/settings";
+import { dateToIso } from "@/components/ui/form-bits";
 import { Button } from "@/components/ui/button";
 import { useMergedProjects, useMergedTasks, useMergedUsers, useWorkspace } from "@/stores/workspace";
 import { isAssigned, taskAssignees } from "../assignees";
 import { PRIORITY, TASK_COLUMNS } from "../constants";
 import { PriorityBars, TaskCard } from "./task-card";
 import { TaskForm, type TaskDraft } from "./task-form";
+import { Attachments, Checklist, Comments } from "./task-extras";
+import { AuditMini } from "@/features/audit/components/audit-mini";
+import { recurrenceLabel, upcomingOf, useRecurrence } from "../recurrence";
 
 function DraggableTask({ task, children, onOpen }: { task: Task; children: React.ReactNode; onOpen: () => void }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: task.id });
@@ -131,6 +137,10 @@ export function BoardView({ data }: { data: BoardData }) {
   const users = useMergedUsers(data.users, (u) => u);
   const projects = useMergedProjects(data.projects, (p) => p);
   const people = users.filter((u) => u.role !== "OWNER");
+  const { viewer } = useShell();
+  const workDays = useSettings((st) => st.work.days);
+  // Vadesi gelen tekrarlayan işlerin yeni örneklerini aç
+  useRecurrence(merged, data.now);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -146,7 +156,10 @@ export function BoardView({ data }: { data: BoardData }) {
   const active = tasks.find((t) => t.id === activeId);
   const opened = merged.find((t) => t.id === openId);
   const assignees = users.filter((u) => merged.some((t) => isAssigned(t, u.id)));
-  const usersOf = (t: Task) => taskAssignees(t).map(userOf).filter((u): u is NonNullable<typeof u> => !!u);
+  const usersOf = (t: Task) =>
+    taskAssignees(t)
+      .map(userOf)
+      .filter((u): u is NonNullable<typeof u> => !!u);
 
   const openTask = (id: string | null) => {
     setOpenId(id);
@@ -155,9 +168,11 @@ export function BoardView({ data }: { data: BoardData }) {
   };
 
   const create = (d: TaskDraft) => {
+    const id = `new-${Date.now().toString(36)}`;
     addTask({
       ...d,
-      id: `new-${Date.now().toString(36)}`,
+      id,
+      seriesId: d.recurrence ? id : undefined,
       createdAt: new Date().toISOString(),
       tags: [],
       progress: d.status === "DONE" ? 100 : 0,
@@ -165,7 +180,10 @@ export function BoardView({ data }: { data: BoardData }) {
     });
     setCreating(null);
     toast(
-      `Görev eklendi · ${taskAssignees(d).map((id) => userOf(id)?.name.split(" ")[0]).filter(Boolean).join(", ")}`,
+      `${d.recurrence ? "Tekrarlayan görev eklendi" : "Görev eklendi"} · ${taskAssignees(d)
+        .map((id) => userOf(id)?.name.split(" ")[0])
+        .filter(Boolean)
+        .join(", ")}`,
     );
   };
 
@@ -257,12 +275,7 @@ export function BoardView({ data }: { data: BoardData }) {
                 <AnimatePresence initial={false}>
                   {list.map((t) => (
                     <DraggableTask key={t.id} task={t} onOpen={() => openTask(t.id)}>
-                      <TaskCard
-                        task={t}
-                        project={projectOf(t.projectId)}
-                        assignees={usersOf(t)}
-                        now={data.now}
-                      />
+                      <TaskCard task={t} project={projectOf(t.projectId)} assignees={usersOf(t)} now={data.now} />
                     </DraggableTask>
                   ))}
                 </AnimatePresence>
@@ -287,13 +300,18 @@ export function BoardView({ data }: { data: BoardData }) {
       <Sheet open={!!opened} onClose={() => openTask(null)} title={editing ? "Görevi düzenle" : "Görev"}>
         {opened && editing && (
           <TaskForm
+            now={data.now}
             initial={opened}
             projects={projects}
             people={people}
             submitLabel="Kaydet"
             onCancel={() => setEditing(false)}
             onSubmit={(d) => {
-              updateTask(opened.id, { ...d, progress: d.status === "DONE" ? 100 : opened.progress });
+              updateTask(opened.id, {
+                ...d,
+                progress: d.status === "DONE" ? 100 : opened.progress,
+                seriesId: opened.seriesId ?? (d.recurrence ? opened.id : undefined),
+              });
               setEditing(false);
               toast("Görev güncellendi");
             }}
@@ -377,6 +395,78 @@ export function BoardView({ data }: { data: BoardData }) {
                 ))}
               </div>
             </div>
+            {opened.recurrence && (
+              <div className="flex items-center gap-3 rounded-2xl border border-info/25 bg-info/8 p-3">
+                <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-info/15 text-info">
+                  <Repeat className="size-4" />
+                </span>
+                <div className="min-w-0 flex-1 leading-tight">
+                  <p className="text-sm font-medium">{recurrenceLabel(opened.recurrence)}</p>
+                  <p className="text-xs text-muted-foreground" suppressHydrationWarning>
+                    {(() => {
+                      const n = upcomingOf(opened, workDays);
+                      return n
+                        ? `Sonraki: ${formatDate(dateToIso(n)!, { day: "numeric", month: "short", weekday: "short" })} · bu görev bitince ya da günü gelince açılır`
+                        : "Bitiş tarihine ulaşıldı, yeni örnek açılmayacak";
+                    })()}
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    // Serinin tüm örneklerinden kuralı kaldır → yeni örnek açılmaz
+                    merged
+                      .filter((t) => t.seriesId && t.seriesId === opened.seriesId)
+                      .forEach((t) => updateTask(t.id, { recurrence: undefined }));
+                    if (!opened.seriesId) updateTask(opened.id, { recurrence: undefined });
+                    toast("Tekrar durduruldu");
+                  }}
+                >
+                  Durdur
+                </Button>
+              </div>
+            )}
+            <Checklist
+              items={opened.checklist ?? []}
+              onChange={(checklist) => {
+                const wasDone = (opened.checklist ?? []).every((c) => c.done);
+                updateTask(opened.id, { checklist });
+                const allDone = checklist.length > 0 && checklist.every((c) => c.done);
+                if (allDone && !wasDone && opened.status !== "DONE")
+                  toast("Tüm maddeler bitti 🎉", "success", {
+                    label: "Tamamlandı yap",
+                    run: () => move(opened.id, "DONE"),
+                  });
+              }}
+            />
+            <Attachments
+              files={opened.files ?? []}
+              uploaderId={viewer.id}
+              onChange={(files) => updateTask(opened.id, { files })}
+            />
+            <Comments
+              comments={opened.comments ?? []}
+              people={users}
+              viewerId={viewer.id}
+              now={data.now}
+              onChange={(comments) => updateTask(opened.id, { comments })}
+            />
+            <details className="group rounded-2xl border border-border" data-task-history>
+              <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-semibold select-none [&::-webkit-details-marker]:hidden">
+                <History className="size-4 text-muted-foreground" />
+                Geçmiş
+                <ChevronDown className="ml-auto size-4 text-muted-foreground transition-transform group-open:rotate-180" />
+              </summary>
+              <AuditMini
+                ids={[opened.id]}
+                now={data.now}
+                limit={20}
+                hideName
+                className="px-4 pb-4"
+                empty="Bu görevde henüz kayıtlı değişiklik yok."
+              />
+            </details>
             <div className="flex items-center justify-between gap-2 border-t border-border pt-4">
               <AnimatePresence mode="wait" initial={false}>
                 {confirmDelete ? (
@@ -426,6 +516,7 @@ export function BoardView({ data }: { data: BoardData }) {
       <Sheet open={!!creating} onClose={() => setCreating(null)} title="Yeni görev">
         {creating && (
           <TaskForm
+            now={data.now}
             initial={{
               status: creating,
               projectId: projectFilter ?? undefined,

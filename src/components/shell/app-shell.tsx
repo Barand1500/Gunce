@@ -5,10 +5,12 @@ import { useEffect, useState } from "react";
 import { AvatarPicker } from "@/components/avatars/avatar-picker";
 import { ReportComposer } from "@/features/reports/components/report-composer";
 import type { ShellData } from "@/server/repo";
+import { useAudit } from "@/stores/audit";
 import { useProfile } from "@/stores/profile";
 import { useSettings } from "@/stores/settings";
 import { useWorkspace } from "@/stores/workspace";
 import { MeetProvider } from "@/features/meet/components/meet-provider";
+import { DayCloseProvider } from "@/features/day-close/day-close-provider";
 import { MemberAvatars } from "@/features/team/components/member-avatars";
 import { CommandPalette } from "./command-palette";
 import { MobileNav } from "./mobile-nav";
@@ -26,7 +28,10 @@ export function AppShell({ shell, children }: { shell: ShellData; children: Reac
     useProfile.persist.rehydrate();
     useWorkspace.persist.rehydrate();
     useSettings.persist.rehydrate();
-  }, []);
+    void Promise.resolve(useAudit.persist.rehydrate()).then(() =>
+      useAudit.getState().setActor(shell.viewer.id, shell.users),
+    );
+  }, [shell.viewer.id, shell.users]);
 
   return (
     <ShellProvider value={shell}>
@@ -52,6 +57,7 @@ export function AppShell({ shell, children }: { shell: ShellData; children: Reac
           <ReminderModal />
           <AvatarPicker name={shell.viewer.name} />
           <MeetProvider />
+          <DayCloseProvider />
           <Toaster />
         </div>
       </MemberAvatars>

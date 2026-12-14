@@ -1,9 +1,11 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { Comment, DailyReport, Project, ReportStatus, Task, TaskStatus, User } from "@/server/types";
+import { taskDiff } from "@/features/audit/diff";
+import { audit, auditLookup, auditRegister, personName, useAudit } from "./audit";
 
 /**
  * İstemci tarafı çalışma alanı durumu.
@@ -55,6 +57,35 @@ type State = {
 
 let toastId = 0;
 
+/* ── İşlem geçmişi yardımcıları: önceki hali store + ad kayıt defterinden çıkarır ── */
+type S = Pick<
+  State,
+  "addedTasks" | "taskPatches" | "taskStatus" | "addedProjects" | "addedMembers" | "memberPatches" | "addedReports"
+>;
+const prevTask = (s: S, id: string): Partial<Task> => {
+  const base = { ...auditLookup<Task>(id), ...s.addedTasks.find((t) => t.id === id), ...s.taskPatches[id] };
+  return { ...base, status: s.taskStatus[id] ?? base.status };
+};
+const projectName = (s: S, id: string) =>
+  s.addedProjects.find((p) => p.id === id)?.name ?? (auditLookup<Project>(id)?.name as string | undefined) ?? "—";
+const memberName = (s: S, id: string) =>
+  s.memberPatches[id]?.name ?? s.addedMembers.find((u) => u.id === id)?.name ?? personName(id);
+const reportEntity = (s: S, id: string) => {
+  const r = s.addedReports.find((x) => x.id === id) ?? auditLookup<DailyReport>(id);
+  const owner = r?.userId ? personName(r.userId) : null;
+  return { type: "report" as const, id, name: owner ? `${owner} raporu` : "Rapor" };
+};
+const taskEntity = (id: string, prev: Partial<Task>) => ({ type: "task" as const, id, name: prev.title ?? "Görev" });
+const STATUS_ACTION = {
+  APPROVED: "report.approve",
+  CHANGES_REQUESTED: "report.changes",
+  SUBMITTED: "report.reopen",
+} as const;
+
+/** Görev eklerinin oturum içi önizleme adresleri (blob:) saklanmaz */
+const stripUrls = <T extends Partial<Task>>(t: T): T =>
+  t.files ? { ...t, files: t.files.map((f) => ({ ...f, url: undefined })) } : t;
+
 export const useWorkspace = create<State>()(
   persist(
     (set, get) => ({
@@ -75,16 +106,26 @@ export const useWorkspace = create<State>()(
 
       setComposer: (composerOpen) => set({ composerOpen }),
       setPalette: (paletteOpen) => set({ paletteOpen }),
-      addReport: (r) => set((s) => ({ addedReports: [r, ...s.addedReports] })),
-      setReportStatus: (id, status) =>
-        set((s) => ({ reportPatches: { ...s.reportPatches, [id]: { ...s.reportPatches[id], status } } })),
-      addComment: (id, c) =>
+      addReport: (r) => {
+        set((s) => ({ addedReports: [r, ...s.addedReports] }));
+        const c = r.content.replace(/\s+/g, " ").trim();
+        audit("report.create", reportEntity(get(), r.id), [c.length > 70 ? `${c.slice(0, 69)}…` : c]);
+      },
+      setReportStatus: (id, status) => {
+        set((s) => ({ reportPatches: { ...s.reportPatches, [id]: { ...s.reportPatches[id], status } } }));
+        audit(STATUS_ACTION[status], reportEntity(get(), id), status === "SUBMITTED" ? ["Karar geri alındı"] : []);
+      },
+      addComment: (id, c) => {
+        audit("report.comment", reportEntity(get(), id), [
+          `“${c.body.length > 60 ? `${c.body.slice(0, 59)}…` : c.body}”`,
+        ]);
         set((s) => ({
           reportPatches: {
             ...s.reportPatches,
             [id]: { ...s.reportPatches[id], comments: [...(s.reportPatches[id]?.comments ?? []), c] },
           },
-        })),
+        }));
+      },
       toggleReaction: (id) =>
         set((s) => ({
           reportPatches: {
@@ -92,22 +133,88 @@ export const useWorkspace = create<State>()(
             [id]: { ...s.reportPatches[id], reacted: !s.reportPatches[id]?.reacted },
           },
         })),
-      moveTask: (id, status) => set((s) => ({ taskStatus: { ...s.taskStatus, [id]: status } })),
-      addTask: (t) => set((s) => ({ addedTasks: [...s.addedTasks, t] })),
-      updateTask: (id, patch) =>
+      moveTask: (id, status) => {
+        const prev = prevTask(get(), id);
+        set((s) => ({ taskStatus: { ...s.taskStatus, [id]: status } }));
+        const diff = taskDiff(prev, { status }, (p) => projectName(get(), p));
+        if (diff) audit(diff.action, taskEntity(id, prev), diff.details);
+      },
+      addTask: (t) => {
+        set((s) => ({ addedTasks: [...s.addedTasks, t] }));
+        const who = (t.assigneeIds ?? [t.assigneeId]).filter(Boolean).map((u) => personName(u).split(" ")[0]);
+        const auto = t.seriesId && t.seriesId !== t.id;
+        audit("task.create", taskEntity(t.id, t), [
+          ...(auto ? ["Tekrarlayan işten yeni örnek"] : []),
+          `Proje: ${projectName(get(), t.projectId)}`,
+          ...(who.length ? [`Atanan: ${who.join(", ")}`] : []),
+        ]);
+      },
+      updateTask: (id, patch) => {
+        const prev = prevTask(get(), id);
+        const diff = taskDiff(prev, patch, (p) => projectName(get(), p));
+        if (diff) audit(diff.action, taskEntity(id, { ...prev, ...patch }), diff.details);
         set((s) => ({
-          taskPatches: { ...s.taskPatches, [id]: { ...s.taskPatches[id], ...patch } },
+          // İstemcide eklenen görev: değişiklik doğrudan kaydın kendisine (alan kaldırma da kalıcı olsun —
+          // JSON "undefined" alanları atar, yama olarak tutulursa eski değer geri gelirdi)
+          ...(s.addedTasks.some((t) => t.id === id)
+            ? { addedTasks: s.addedTasks.map((t) => (t.id === id ? { ...t, ...patch } : t)) }
+            : { taskPatches: { ...s.taskPatches, [id]: { ...s.taskPatches[id], ...patch } } }),
           // Durum ayrı tutuluyor (sürükle-bırak); düzenleme ekranından gelirse onu da güncelle
           taskStatus: patch.status ? { ...s.taskStatus, [id]: patch.status } : s.taskStatus,
-        })),
-      deleteTask: (id) => set((s) => ({ deletedTaskIds: [...new Set([...s.deletedTaskIds, id])] })),
-      restoreTask: (id) => set((s) => ({ deletedTaskIds: s.deletedTaskIds.filter((x) => x !== id) })),
-      addProject: (p) => set((s) => ({ addedProjects: [...s.addedProjects, p] })),
-      addMember: (u) => set((s) => ({ addedMembers: [...s.addedMembers, u] })),
-      updateMember: (id, patch) =>
-        set((s) => ({ memberPatches: { ...s.memberPatches, [id]: { ...s.memberPatches[id], ...patch } } })),
-      removeMember: (id) => set((s) => ({ removedMemberIds: [...new Set([...s.removedMemberIds, id])] })),
-      restoreMember: (id) => set((s) => ({ removedMemberIds: s.removedMemberIds.filter((x) => x !== id) })),
+        }));
+      },
+      deleteTask: (id) => {
+        audit("task.delete", taskEntity(id, prevTask(get(), id)));
+        set((s) => ({ deletedTaskIds: [...new Set([...s.deletedTaskIds, id])] }));
+      },
+      restoreTask: (id) => {
+        set((s) => ({ deletedTaskIds: s.deletedTaskIds.filter((x) => x !== id) }));
+        audit("task.restore", taskEntity(id, prevTask(get(), id)), ["Silme geri alındı"]);
+      },
+      addProject: (p) => {
+        set((s) => ({ addedProjects: [...s.addedProjects, p] }));
+        audit("project.create", { type: "project", id: p.id, name: p.name }, [
+          `Ekip: ${p.memberIds.map((u) => personName(u).split(" ")[0]).join(", ") || "—"}`,
+        ]);
+      },
+      addMember: (u) => {
+        set((s) => ({ addedMembers: [...s.addedMembers, u] }));
+        useAudit.setState((a) => ({ people: { ...a.people, [u.id]: u.name } }));
+        audit("member.create", { type: "member", id: u.id, name: u.name }, [
+          `${u.title} · ${u.role === "MANAGER" ? "Şube Müdürü" : "Çalışan"}`,
+          u.email,
+        ]);
+      },
+      updateMember: (id, patch) => {
+        const before = {
+          ...auditLookup<User>(id),
+          ...get().addedMembers.find((u) => u.id === id),
+          ...get().memberPatches[id],
+        };
+        const LABEL: Partial<Record<keyof User, string>> = {
+          name: "Ad",
+          email: "E-posta",
+          title: "Unvan",
+          role: "Rol",
+          branchId: "Şube",
+          avatar: "Avatar",
+        };
+        const details = (Object.keys(patch) as (keyof User)[])
+          .filter((k) => LABEL[k] && patch[k] !== before[k])
+          .map((k) =>
+            k === "avatar" ? "Avatar değişti" : `${LABEL[k]}: ${String(before[k] ?? "—")} → ${String(patch[k] ?? "—")}`,
+          );
+        set((s) => ({ memberPatches: { ...s.memberPatches, [id]: { ...s.memberPatches[id], ...patch } } }));
+        if (details.length) audit("member.update", { type: "member", id, name: memberName(get(), id) }, details);
+      },
+      removeMember: (id) => {
+        audit("member.remove", { type: "member", id, name: memberName(get(), id) }, ["Ekipten çıkarıldı"]);
+        set((s) => ({ removedMemberIds: [...new Set([...s.removedMemberIds, id])] }));
+      },
+      restoreMember: (id) => {
+        set((s) => ({ removedMemberIds: s.removedMemberIds.filter((x) => x !== id) }));
+        audit("member.restore", { type: "member", id, name: memberName(get(), id) }, ["Çıkarma geri alındı"]);
+      },
       setAvatarPicker: (avatarPickerOpen) => set({ avatarPickerOpen }),
       toast: (text, tone = "success", action) => {
         const id = ++toastId;
@@ -122,14 +229,20 @@ export const useWorkspace = create<State>()(
       skipHydration: true,
       // Yalnızca kalıcı veriler (paneller, bildirimler saklanmaz)
       partialize: (s) => ({
-        addedTasks: s.addedTasks,
+        addedTasks: s.addedTasks.map(stripUrls),
         taskStatus: s.taskStatus,
-        taskPatches: s.taskPatches,
+        taskPatches: Object.fromEntries(Object.entries(s.taskPatches).map(([k, v]) => [k, stripUrls(v)])),
         deletedTaskIds: s.deletedTaskIds,
         addedProjects: s.addedProjects,
         addedMembers: s.addedMembers,
         memberPatches: s.memberPatches,
         removedMemberIds: s.removedMemberIds,
+        // Raporlar ve onaylar da yenilemede kaybolmasın (oturumluk önizleme adresleri saklanmaz)
+        addedReports: s.addedReports.map((r) => ({
+          ...r,
+          attachments: r.attachments.map((a) => (a.url?.startsWith("blob:") ? { ...a, url: undefined } : a)),
+        })),
+        reportPatches: s.reportPatches,
       }),
     },
   ),
@@ -139,6 +252,7 @@ export const useWorkspace = create<State>()(
 export function useMergedReports(server: DailyReport[]) {
   const added = useWorkspace((s) => s.addedReports);
   const patches = useWorkspace((s) => s.reportPatches);
+  useEffect(() => auditRegister(server), [server]);
   return [...added, ...server].map((r) => {
     const p = patches[r.id];
     if (!p) return { ...r, reacted: false };
@@ -160,6 +274,7 @@ export function useMergedTasks(server: Task[]) {
   const status = useWorkspace((s) => s.taskStatus);
   const patches = useWorkspace((s) => s.taskPatches);
   const deleted = useWorkspace((s) => s.deletedTaskIds);
+  useEffect(() => auditRegister(server), [server]);
   return [...server, ...added]
     .filter((t) => !deleted.includes(t.id))
     .map((t) => ({ ...t, ...patches[t.id], status: status[t.id] ?? patches[t.id]?.status ?? t.status }));
@@ -168,6 +283,7 @@ export function useMergedTasks(server: Task[]) {
 /** Sunucudaki projeler + istemcide oluşturulanlar. */
 export function useMergedProjects<P extends Project>(server: P[], extend: (p: Project) => P) {
   const added = useWorkspace((s) => s.addedProjects);
+  useEffect(() => auditRegister(server), [server]);
   return [...server, ...added.filter((a) => !server.some((p) => p.id === a.id)).map(extend)];
 }
 
@@ -176,6 +292,7 @@ export function useMergedUsers<U extends Pick<User, "id" | "name">>(server: U[],
   const added = useWorkspace((s) => s.addedMembers);
   const patches = useWorkspace((s) => s.memberPatches);
   const removed = useWorkspace((s) => s.removedMemberIds);
+  useEffect(() => auditRegister(server), [server]);
   return [...server, ...added.map(extend)]
     .filter((u) => !removed.includes(u.id))
     .map((u) => (patches[u.id] ? { ...u, ...patches[u.id] } : u));

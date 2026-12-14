@@ -63,6 +63,7 @@ Durum: ✅ bitti · 🔄 sürüyor · ⏳ sırada
 
 ## Sıradakiler (kullanıcı onaylı, 2026-12-14)
 1. ✅ **Toplantı odası** — yapıldı; ekran paylaşımı, sesli görüşme, davet/çağırma, yönetici kontrolleri
-2. **Günü kapat** — çizelge + kapanan görevlerden otomatik rapor taslağı
-3. **Görevlere kontrol listesi, yorum ve dosya**
-4. **İşlem geçmişi** — kim neyi ne zaman değiştirdi
+2. ✅ **Günü kapat** — çizelge + kapanan görevlerden otomatik rapor taslağı
+3. ✅ **Görevlere kontrol listesi, yorum ve dosya** + tekrarlayan işler
+4. ✅ **İşlem geçmişi** — kim neyi ne zaman değiştirdi
+5. **Kullanıcı girişleri** — sıradaki: gerçek giriş, roller, MySQL (ilk şifre arayüzü hazır)

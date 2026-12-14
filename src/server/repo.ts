@@ -45,6 +45,8 @@ export async function getShellData() {
     presence: d.presence,
     /** Sohbette okunmamış mesaj sayısı (patron için) */
     unreadChat: d.messages.filter((m) => !m.readBy.includes(viewer.id)).length,
+    /** "Günü kapat" taslağı için: bugünkü çizelge blokları ve görevler */
+    dayClose: { schedule: d.schedule, tasks: d.tasks },
   };
 }
 

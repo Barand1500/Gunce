@@ -15,6 +15,7 @@ import { ease } from "@/theme/motion";
 import { taskAssignees } from "@/features/tasks/assignees";
 import { TASK_COLUMNS } from "@/features/tasks/constants";
 import { daysLeft, STATUS } from "./project-card";
+import { AuditMini } from "@/features/audit/components/audit-mini";
 
 export function ProjectDetail({ data }: { data: ProjectData }) {
   const { project: p, now } = data;
@@ -139,58 +140,69 @@ export function ProjectDetail({ data }: { data: ProjectData }) {
       </motion.div>
 
       <div className="grid gap-5 lg:grid-cols-12">
-        {/* Görevler */}
-        <Card className="lg:col-span-5">
-          <CardHeader
-            title="Görevler"
-            action={
-              <Link href="/gorevler" className="text-xs font-medium text-primary hover:underline">
-                Panoya git
-              </Link>
-            }
-          />
-          <div className="space-y-5 p-5">
-            {!tasks.length && (
-              <p className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
-                Henüz görev yok. Görevler panosundan bu projeye görev ekleyebilirsin.
-              </p>
-            )}
-            {TASK_COLUMNS.map((col) => {
-              const list = tasks.filter((t) => t.status === col.id);
-              if (!list.length) return null;
-              return (
-                <div key={col.id}>
-                  <p className="mb-2 flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                    <col.icon className={cn("size-3.5", col.iconClass)} />
-                    {col.label}
-                    <span className="font-mono">{list.length}</span>
-                  </p>
-                  <ul className="space-y-1.5">
-                    {list.map((t) => {
-                      const team = taskAssignees(t)
-                        .map((id) => users.find((u) => u.id === id))
-                        .filter((u): u is NonNullable<typeof u> => !!u);
-                      return (
-                        <li key={t.id} className="flex items-center gap-3 rounded-xl border border-border px-3 py-2.5">
-                          <span
-                            className={cn(
-                              "flex-1 text-sm",
-                              t.status === "DONE" && "text-muted-foreground line-through",
-                            )}
+        <div className="space-y-5 lg:col-span-5">
+          {/* Görevler */}
+          <Card>
+            <CardHeader
+              title="Görevler"
+              action={
+                <Link href="/gorevler" className="text-xs font-medium text-primary hover:underline">
+                  Panoya git
+                </Link>
+              }
+            />
+            <div className="space-y-5 p-5">
+              {!tasks.length && (
+                <p className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
+                  Henüz görev yok. Görevler panosundan bu projeye görev ekleyebilirsin.
+                </p>
+              )}
+              {TASK_COLUMNS.map((col) => {
+                const list = tasks.filter((t) => t.status === col.id);
+                if (!list.length) return null;
+                return (
+                  <div key={col.id}>
+                    <p className="mb-2 flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                      <col.icon className={cn("size-3.5", col.iconClass)} />
+                      {col.label}
+                      <span className="font-mono">{list.length}</span>
+                    </p>
+                    <ul className="space-y-1.5">
+                      {list.map((t) => {
+                        const team = taskAssignees(t)
+                          .map((id) => users.find((u) => u.id === id))
+                          .filter((u): u is NonNullable<typeof u> => !!u);
+                        return (
+                          <li
+                            key={t.id}
+                            className="flex items-center gap-3 rounded-xl border border-border px-3 py-2.5"
                           >
-                            {t.title}
-                          </span>
-                          {team.length === 1 && <Avatar name={team[0].name} size="xs" />}
-                          {team.length > 1 && <AvatarStack names={team.map((u) => u.name)} max={3} size="xs" />}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              );
-            })}
-          </div>
-        </Card>
+                            <span
+                              className={cn(
+                                "flex-1 text-sm",
+                                t.status === "DONE" && "text-muted-foreground line-through",
+                              )}
+                            >
+                              {t.title}
+                            </span>
+                            {team.length === 1 && <Avatar name={team[0].name} size="xs" />}
+                            {team.length > 1 && <AvatarStack names={team.map((u) => u.name)} max={3} size="xs" />}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                );
+              })}
+            </div>
+          </Card>
+
+          {/* İşlem geçmişinden: proje ve görevlerindeki son değişiklikler */}
+          <Card>
+            <CardHeader title="Son değişiklikler" />
+            <AuditMini ids={[p.id, ...tasks.map((t) => t.id)]} now={now} className="p-5" />
+          </Card>
+        </div>
 
         {/* Zaman akışı */}
         <Card className="lg:col-span-7">

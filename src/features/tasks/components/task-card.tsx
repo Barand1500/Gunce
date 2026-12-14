@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, Flag } from "lucide-react";
+import { CalendarDays, Flag, ListChecks, MessageCircle, Paperclip, Repeat } from "lucide-react";
 import { Scribble } from "@/components/motion/scribble";
 import { Avatar, AvatarStack } from "@/components/ui/avatar";
 import { ColorDot } from "@/components/ui/badge";
@@ -8,6 +8,8 @@ import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Project, Task, User } from "@/server/types";
 import { PRIORITY } from "../constants";
+import { taskProgress } from "../progress";
+import { recurrenceLabel } from "../recurrence";
 
 export function PriorityBars({ priority }: { priority: Task["priority"] }) {
   const p = PRIORITY[priority];
@@ -100,7 +102,11 @@ export function TaskCard({
   className?: string;
 }) {
   const due = dueInfo(t, now);
-  const progress = t.status === "DONE" ? 100 : (t.progress ?? 0);
+  const progress = taskProgress(t);
+  const checks = t.checklist ?? [];
+  const checksDone = checks.filter((c) => c.done).length;
+  const comments = t.comments?.length ?? 0;
+  const files = t.files?.length ?? 0;
 
   return (
     <div
@@ -118,11 +124,37 @@ export function TaskCard({
             <span className="truncate">{project.name}</span>
           </span>
         )}
+        {t.recurrence && (
+          <span
+            className="inline-flex items-center gap-1 rounded-md bg-info/12 px-1.5 py-0.5 text-[11px] font-medium text-info"
+            title={recurrenceLabel(t.recurrence)}
+          >
+            <Repeat className="size-3" />
+            <span className="max-w-28 truncate">{recurrenceLabel(t.recurrence)}</span>
+          </span>
+        )}
       </div>
       <p className="mt-2.5 text-sm leading-snug font-semibold">
         <Scribble done={t.status === "DONE"}>{t.title}</Scribble>
       </p>
       {t.description && <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{t.description}</p>}
+      {checks.length > 0 && (
+        <div className="mt-2.5 flex items-center gap-2" title={`Kontrol listesi: ${checksDone}/${checks.length}`}>
+          <ListChecks className={cn("size-3.5", checksDone === checks.length ? "text-success" : "text-muted-foreground")} />
+          <span className="h-1 flex-1 overflow-hidden rounded-full bg-muted">
+            <span
+              className={cn(
+                "block h-full rounded-full transition-[width] duration-500",
+                checksDone === checks.length ? "bg-success" : "bg-primary/70",
+              )}
+              style={{ width: `${(checksDone / checks.length) * 100}%` }}
+            />
+          </span>
+          <span className="font-mono text-[11px] text-muted-foreground">
+            {checksDone}/{checks.length}
+          </span>
+        </div>
+      )}
       <div className="mt-3 flex items-center gap-3 border-t border-border/70 pt-3 text-[11px]">
         {due ? (
           <span className={cn("flex items-center gap-1", due.className)} suppressHydrationWarning>
@@ -136,6 +168,18 @@ export function TaskCard({
           <Ring value={progress} />
           {progress}%
         </span>
+        {comments > 0 && (
+          <span className="flex items-center gap-0.5 text-muted-foreground" title={`${comments} yorum`}>
+            <MessageCircle className="size-3.5" />
+            {comments}
+          </span>
+        )}
+        {files > 0 && (
+          <span className="flex items-center gap-0.5 text-muted-foreground" title={`${files} ek`}>
+            <Paperclip className="size-3.5" />
+            {files}
+          </span>
+        )}
         <span className="flex-1" />
         {assignees.length === 1 && <Avatar name={assignees[0].name} size="sm" className="size-7" />}
         {assignees.length > 1 && (

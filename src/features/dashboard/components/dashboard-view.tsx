@@ -26,6 +26,7 @@ import { ease } from "@/theme/motion";
 import { ProjectCard } from "@/features/projects/components/project-card";
 import { InsightsCard } from "./insights-card";
 import { UpcomingCard } from "./upcoming-card";
+import { DayCloseEntry } from "@/features/day-close/day-close-provider";
 import { WeeklyChart } from "./weekly-chart";
 
 const rise = (i: number) => ({
@@ -199,6 +200,9 @@ export function DashboardView({ data }: { data: DashboardData }) {
           </span>
         </div>
       </motion.header>
+
+      {/* Çalışan için: Günü kapat (patron görmez) */}
+      <DayCloseEntry />
 
       {/* Asistan + istatistikler */}
       <div className="grid gap-4 lg:grid-cols-12 lg:gap-5">

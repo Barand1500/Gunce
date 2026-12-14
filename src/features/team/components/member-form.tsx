@@ -1,15 +1,47 @@
 "use client";
 
+import { Check, Copy, Eye, EyeOff, KeyRound, Mail, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { AvatarGrid } from "@/components/avatars/avatar-picker";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Label, Segmented, TextInput } from "@/components/ui/form-bits";
 import type { Role, User } from "@/server/types";
+import { cn } from "@/lib/utils";
 
 export type MemberDraft = Pick<User, "name" | "email" | "title" | "role" | "branchId" | "avatar">;
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** İlk giriş bilgisi — yalnızca ekleme sırasında; tarayıcıda saklanmaz (Aşama 1'de sunucuda hash'lenir) */
+export type InitialCredentials = { mode: "manual" | "email"; password: string; mustChange: boolean };
+
+/** Okunaklı rastgele şifre: karışabilecek karakterler (0/O, 1/l/I) yok */
+function generatePassword() {
+  const sets = ["ABCDEFGHJKMNPQRSTUVWXYZ", "abcdefghjkmnpqrstuvwxyz", "23456789", "!@#$%*?"];
+  const all = sets.join("");
+  const rnd = new Uint32Array(14);
+  crypto.getRandomValues(rnd);
+  const chars = sets.map((set, i) => set[rnd[i] % set.length]);
+  for (let i = sets.length; i < 14; i++) chars.push(all[rnd[i] % all.length]);
+  // Karıştır
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = rnd[i] % (i + 1);
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return chars.join("");
+}
+
+function strength(p: string) {
+  let n = 0;
+  if (p.length >= 8) n++;
+  if (p.length >= 12) n++;
+  if (/[A-Z]/.test(p) && /[a-z]/.test(p)) n++;
+  if (/\d/.test(p)) n++;
+  if (/[^A-Za-z0-9]/.test(p)) n++;
+  return Math.min(4, n);
+}
+const STRENGTH = ["Çok zayıf", "Zayıf", "Orta", "İyi", "Güçlü"];
 
 /** Kişi ekleme / düzenleme formu */
 export function MemberForm({
@@ -18,13 +50,16 @@ export function MemberForm({
   submitLabel,
   onSubmit,
   onCancel,
+  withPassword,
 }: {
   initial?: Partial<MemberDraft>;
   /** Başka kişilerin e-postaları (tekrar engellenir) */
   takenEmails: string[];
   submitLabel: string;
-  onSubmit: (d: MemberDraft) => void;
+  onSubmit: (d: MemberDraft, credentials?: InitialCredentials) => void;
   onCancel: () => void;
+  /** Yeni kişi eklerken ilk şifre bölümü gösterilir */
+  withPassword?: boolean;
 }) {
   const [name, setName] = useState(initial?.name ?? "");
   const [email, setEmail] = useState(initial?.email ?? "");
@@ -33,14 +68,31 @@ export function MemberForm({
   const [branchId, setBranchId] = useState(initial?.branchId ?? "nev");
   const [avatar, setAvatar] = useState(initial?.avatar);
   const [tried, setTried] = useState(false);
+  const [pwMode, setPwMode] = useState<InitialCredentials["mode"]>("manual");
+  const [password, setPassword] = useState("");
+  const [showPw, setShowPw] = useState(false);
+  const [mustChange, setMustChange] = useState(true);
+  const [copied, setCopied] = useState(false);
 
   const mail = email.trim().toLocaleLowerCase("tr");
   const errors = {
     name: name.trim().split(/\s+/).length < 2,
     email: !EMAIL.test(mail) ? "Geçerli bir e-posta yaz" : takenEmails.includes(mail) ? "Bu e-posta zaten kayıtlı" : "",
     title: !title.trim(),
+    password: withPassword && pwMode === "manual" && password.length < 8,
   };
-  const invalid = errors.name || !!errors.email || errors.title;
+  const invalid = errors.name || !!errors.email || errors.title || errors.password;
+  const score = strength(password);
+
+  const regenerate = () => {
+    setPassword(generatePassword());
+    setShowPw(true);
+    setCopied(false);
+  };
+  const choose = (m: InitialCredentials["mode"]) => {
+    setPwMode(m);
+    if (m === "email" && !password) regenerate();
+  };
 
   return (
     <form
@@ -48,7 +100,10 @@ export function MemberForm({
         e.preventDefault();
         setTried(true);
         if (invalid) return;
-        onSubmit({ name: name.trim().replace(/\s+/g, " "), email: mail, title: title.trim(), role, branchId, avatar });
+        const draft = { name: name.trim().replace(/\s+/g, " "), email: mail, title: title.trim(), role, branchId, avatar };
+        if (!withPassword) return onSubmit(draft);
+        const pw = pwMode === "email" ? password || generatePassword() : password;
+        onSubmit(draft, { mode: pwMode, password: pw, mustChange });
       }}
       className="space-y-4 px-5 pb-6"
     >
@@ -123,6 +178,103 @@ export function MemberForm({
           />
         </div>
       </div>
+
+      {withPassword && (
+        <div className="space-y-3 rounded-2xl border border-input bg-card/70 p-4">
+          <div className="flex items-center gap-2">
+            <KeyRound className="size-4 text-primary" />
+            <p className="text-sm font-semibold">İlk giriş şifresi</p>
+          </div>
+          <Segmented
+            value={pwMode}
+            onChange={choose}
+            options={[
+              { value: "manual", label: "Ben belirleyeyim" },
+              { value: "email", label: "Rastgele, e-postayla gönder" },
+            ]}
+          />
+
+          <div>
+            <Label className={tried && errors.password ? "text-destructive" : undefined}>
+              {tried && errors.password ? "En az 8 karakter olmalı" : pwMode === "email" ? "Oluşturulan şifre" : "Şifre"}
+            </Label>
+            <div className="flex gap-2">
+              <div className="relative flex-1">
+                <TextInput
+                  type={showPw ? "text" : "password"}
+                  value={password}
+                  readOnly={pwMode === "email"}
+                  autoComplete="new-password"
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="En az 8 karakter"
+                  className={cn("pr-10 font-mono", tried && errors.password && "border-destructive")}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPw((v) => !v)}
+                  aria-label={showPw ? "Şifreyi gizle" : "Şifreyi göster"}
+                  className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                >
+                  {showPw ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                </button>
+              </div>
+              <Button type="button" variant="outline" onClick={regenerate} aria-label="Rastgele oluştur" title="Rastgele oluştur">
+                <RefreshCw className="size-4" />
+              </Button>
+              {password && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  aria-label="Kopyala"
+                  title="Kopyala"
+                  onClick={() => {
+                    void navigator.clipboard?.writeText(password);
+                    setCopied(true);
+                  }}
+                >
+                  {copied ? <Check className="size-4 text-success" /> : <Copy className="size-4" />}
+                </Button>
+              )}
+            </div>
+            {password && (
+              <div className="mt-2 flex items-center gap-2">
+                <div className="flex flex-1 gap-1">
+                  {[0, 1, 2, 3].map((i) => (
+                    <span
+                      key={i}
+                      className={cn(
+                        "h-1 flex-1 rounded-full bg-muted transition-colors",
+                        i < score && (score <= 1 ? "bg-destructive" : score === 2 ? "bg-warning" : "bg-success"),
+                      )}
+                    />
+                  ))}
+                </div>
+                <span className="text-[11px] text-muted-foreground">{STRENGTH[score]}</span>
+              </div>
+            )}
+          </div>
+
+          {pwMode === "email" && (
+            <p className="flex items-start gap-2 rounded-xl bg-muted/60 p-2.5 text-xs text-muted-foreground">
+              <Mail className="mt-0.5 size-3.5 shrink-0" />
+              <span>
+                Giriş bağlantısı ve şifre <b className="text-foreground">{mail || "kişinin e-postasına"}</b> gönderilecek. E-posta
+                ayarı (SMTP) bağlanana kadar sıraya alınır; şifreyi kopyalayıp elden de iletebilirsin.
+              </span>
+            </p>
+          )}
+
+          <label className="flex cursor-pointer items-center gap-2.5 text-sm">
+            <input
+              type="checkbox"
+              checked={mustChange}
+              onChange={(e) => setMustChange(e.target.checked)}
+              className="size-4 accent-[var(--primary)]"
+            />
+            İlk girişte şifresini değiştirsin
+          </label>
+        </div>
+      )}
 
       <div>
         <Label>Avatar</Label>

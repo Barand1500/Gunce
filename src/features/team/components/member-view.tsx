@@ -2,6 +2,7 @@
 
 import { motion } from "motion/react";
 import {
+  History,
   ArrowLeft,
   CalendarCheck,
   Clock,
@@ -20,6 +21,7 @@ import { useShell } from "@/components/shell/shell-context";
 import { Sheet } from "@/components/ui/sheet";
 import { useMergedProjects, useMergedTasks, useWorkspace } from "@/stores/workspace";
 import { MemberForm } from "./member-form";
+import { AuditMini } from "@/features/audit/components/audit-mini";
 import { SCREENS } from "@/components/shell/nav";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge, ColorDot } from "@/components/ui/badge";
@@ -110,7 +112,7 @@ export function MemberView({ data }: { data: MemberData }) {
       <Card className="relative overflow-hidden p-5 lg:p-7">
         <div
           aria-hidden
-          className="absolute inset-x-0 top-0 h-24 opacity-90"
+          className="absolute inset-x-0 top-0 h-40 [mask-image:linear-gradient(to_bottom,black_35%,transparent)] opacity-90"
           style={{
             background:
               "linear-gradient(120deg, color-mix(in srgb, var(--sunset-1) 35%, transparent), color-mix(in srgb, var(--sunset-3) 25%, transparent))",
@@ -217,7 +219,11 @@ export function MemberView({ data }: { data: MemberData }) {
           <div className="px-5 pb-5">
             <YearHeat days={heat.days} mobileMonths={3} />
             <div className="mt-5 grid grid-cols-3 gap-2 text-center">
-              <Fact label="En iyi ay" value={heat.total ? facts.bestMonth : "—"} sub={heat.total ? `${facts.bestTotal} iz` : undefined} />
+              <Fact
+                label="En iyi ay"
+                value={heat.total ? facts.bestMonth : "—"}
+                sub={heat.total ? `${facts.bestTotal} iz` : undefined}
+              />
               <Fact label="En yoğun gün" value={heat.total ? facts.busiestDay : "—"} />
               <Fact label="Aktif gün ortalaması" value={`${facts.avg} iz`} />
             </div>
@@ -290,6 +296,18 @@ export function MemberView({ data }: { data: MemberData }) {
               ))}
             </div>
           </div>
+        </Card>
+
+        {/* İşlem geçmişinden: bu kişinin yaptıkları ve kişi kaydındaki değişiklikler */}
+        <Card className="lg:col-span-12">
+          <CardHeader title="Son değişiklikler" icon={History} />
+          <AuditMini
+            ids={[user.id]}
+            actorId={user.id}
+            now={data.now}
+            className="px-5 pb-5"
+            empty="Bu kişiyle ilgili kayıtlı değişiklik yok."
+          />
         </Card>
       </div>
       <Sheet open={editing} onClose={() => setEditing(false)} title="Kişiyi düzenle">

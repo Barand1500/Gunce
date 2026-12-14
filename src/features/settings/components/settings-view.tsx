@@ -7,6 +7,7 @@ import {
   Check,
   Clock,
   HardDrive,
+  History,
   KeyRound,
   Mail,
   MailCheck,
@@ -26,6 +27,8 @@ import { Field } from "@/components/ui/input";
 import { Select, type SelectOption } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { TimeSelect } from "@/components/ui/time-select";
+import { useShell } from "@/components/shell/shell-context";
+import { AuditLog } from "@/features/audit/components/audit-log";
 import { useAllFiles, useFiles } from "@/features/files/store";
 import { formatBytes } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -48,6 +51,7 @@ const TABS = [
   { id: "raporlar", label: "Otomatik raporlar", desc: "Günlük ve haftalık özet", icon: Newspaper },
   { id: "depolama", label: "Depolama", desc: "Kota, sınırlar, temizlik", icon: HardDrive },
   { id: "subeler", label: "Şubeler", desc: "Nevşehir ve Antalya", icon: Building2 },
+  { id: "gecmis", label: "İşlem geçmişi", desc: "Kim, neyi, ne zaman değiştirdi", icon: History, owner: true },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 
@@ -61,8 +65,11 @@ export function SettingsView({ files, projects, now }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const fromUrl = params.get("sekme");
-  const tab: TabId = TABS.some((t) => t.id === fromUrl) ? (fromUrl as TabId) : "profil";
-  const current = TABS.find((t) => t.id === tab)!;
+  // İşlem geçmişi yalnızca patrona görünür
+  const isOwner = useShell().viewer.role === "OWNER";
+  const tabs = TABS.filter((t) => !("owner" in t) || isOwner);
+  const tab: TabId = tabs.some((t) => t.id === fromUrl) ? (fromUrl as TabId) : "profil";
+  const current = tabs.find((t) => t.id === tab)!;
 
   // Mobil şeritte seçili sekme görünür olsun
   useEffect(() => {
@@ -83,7 +90,7 @@ export function SettingsView({ files, projects, now }: Props) {
           data-tab-strip
           className="flex scrollbar-none gap-1.5 overflow-x-auto"
         >
-          {TABS.map((t) => {
+          {tabs.map((t) => {
             const on = t.id === tab;
             return (
               <button
@@ -120,7 +127,7 @@ export function SettingsView({ files, projects, now }: Props) {
             aria-label="Ayar bölümleri"
             className="shadow-soft sticky top-28 space-y-1 rounded-2xl border border-border bg-card/60 p-2"
           >
-            {TABS.map((t) => {
+            {tabs.map((t) => {
               const on = t.id === tab;
               return (
                 <button
@@ -186,6 +193,7 @@ export function SettingsView({ files, projects, now }: Props) {
               {tab === "raporlar" && <ReportsTab />}
               {tab === "depolama" && <StorageTab files={files} projects={projects} now={now} />}
               {tab === "subeler" && <BranchesTab />}
+              {tab === "gecmis" && isOwner && <AuditLog now={now} />}
             </motion.div>
           </AnimatePresence>
         </Card>

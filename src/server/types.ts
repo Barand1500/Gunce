@@ -59,8 +59,50 @@ export type Task = {
   tags: string[];
   /** Kısa açıklama */
   description?: string;
-  /** İlerleme yüzdesi (0–100) */
+  /** İlerleme yüzdesi (0–100) — kontrol listesi varsa ondan hesaplanır */
   progress?: number;
+  /** Kontrol listesi (alt maddeler) */
+  checklist?: TaskCheckItem[];
+  /** Görev yorumları */
+  comments?: TaskComment[];
+  /** Görev ekleri */
+  files?: TaskFile[];
+  /** Tekrarlayan iş kuralı (serideki her örnekte bulunur; durdurulunca kalkar) */
+  recurrence?: Recurrence;
+  /** Tekrarlayan serinin kimliği (ilk görevin id'si) */
+  seriesId?: string;
+};
+
+export type TaskCheckItem = { id: string; text: string; done: boolean };
+export type TaskComment = {
+  id: string;
+  authorId: string;
+  text: string;
+  /** @bahsedilen kişiler */
+  mentions?: string[];
+  createdAt: string;
+  editedAt?: string;
+};
+export type TaskFile = {
+  id: string;
+  name: string;
+  size: number;
+  kind: AttachmentKind;
+  uploaderId: string;
+  createdAt: string;
+  /** Oturum içi önizleme (blob:) — saklanmaz */
+  url?: string;
+};
+/**
+ * Tekrar kuralı. Günler Pzt=0 … Paz=6.
+ * daily: çalışma günleri (Ayarlar › Çalışma saatleri) · weekly: seçili günler · monthly: ayın günü ya da son iş günü
+ */
+export type Recurrence = {
+  freq: "daily" | "weekly" | "monthly";
+  days?: number[];
+  monthDay?: number | "last";
+  /** Bu tarihten sonra yeni örnek açılmaz ("YYYY-MM-DD") */
+  until?: string;
 };
 
 export type AttachmentKind = "IMAGE" | "VIDEO" | "FILE";

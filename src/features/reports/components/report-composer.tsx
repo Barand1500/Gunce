@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { ImagePlus, Paperclip, Send, Video, X } from "lucide-react";
+import { ImagePlus, Paperclip, Send, Sunset, Video, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { useShell } from "@/components/shell/shell-context";
 import { Avatar } from "@/components/ui/avatar";
@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import type { Attachment } from "@/server/types";
 import { useWorkspace } from "@/stores/workspace";
 import { AttachmentPreview } from "./attachment-preview";
+import { useDayDraft } from "@/features/day-close/use-day-draft";
 
 // TODO(Aşama 7): Patron → Ayarlar → Depolama ekranından okunacak
 const LIMIT_MB = { IMAGE: 10, VIDEO: 100, FILE: 25 };
@@ -34,6 +35,16 @@ export function ReportComposer() {
   const [picked, setPicked] = useState<string[]>([]);
   const [files, setFiles] = useState<Attachment[]>([]);
   const [dragging, setDragging] = useState(false);
+  // "Günümden doldur": çizelge + görevlerden kural tabanlı taslak
+  const { draft } = useDayDraft();
+  const fillFromDay = () => {
+    if (!draft.lines.length) {
+      toast("Bugün için çizelgede ya da görevlerde kayıt yok", "info");
+      return;
+    }
+    setText((cur) => (cur.trim() ? `${cur.trim()}\n${draft.text}` : draft.text));
+    setPicked((cur) => [...new Set([...cur, ...draft.projectIds.filter((id) => projects.some((p) => p.id === id))])]);
+  };
   const fileRef = useRef<HTMLInputElement>(null);
 
   const addFiles = (list: FileList | File[]) => {
@@ -191,7 +202,10 @@ export function ReportComposer() {
           <Button variant="ghost" size="icon" onClick={() => fileRef.current?.click()} aria-label="Dosya ekle">
             <Paperclip className="size-5!" />
           </Button>
-          <span className="ml-1 hidden text-xs text-muted-foreground sm:inline">Sürükle, bırak ya da yapıştır</span>
+          <Button variant="ghost" size="sm" onClick={fillFromDay} className="ml-1 gap-1.5 rounded-full text-primary hover:text-primary">
+            <Sunset />
+            Günümden doldur
+          </Button>
           <div className="flex-1" />
           <Button onClick={submit} disabled={!text.trim()} className="px-5">
             <Send />

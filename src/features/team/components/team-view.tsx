@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { useWorkspace } from "@/stores/workspace";
 import { emptyDays } from "../empty-heat";
-import { MemberForm, type MemberDraft } from "./member-form";
+import { MemberForm, type InitialCredentials, type MemberDraft } from "./member-form";
 import { Avatar } from "@/components/ui/avatar";
 import { Card } from "@/components/ui/card";
 import type { TeamData } from "@/server/repo";
@@ -57,11 +57,17 @@ export function TeamView({ data }: { data: TeamData }) {
   const monthAll = members.reduce((a, m) => a + thisMonth(m.days), 0);
   const top = [...members].sort((a, b) => b.streak - a.streak)[0];
 
-  const create = (d: MemberDraft) => {
+  const create = (d: MemberDraft, cred?: InitialCredentials) => {
     const id = `u-${Date.now().toString(36)}`;
+    // Şifre tarayıcıda saklanmaz; Aşama 1'de sunucuya hash'lenerek kaydedilecek
     addMember({ ...d, id });
     setAdding(false);
-    toast(`${d.name.split(" ")[0]} ekibe katıldı 🎉`);
+    const first = d.name.split(" ")[0];
+    toast(
+      cred?.mode === "email"
+        ? `${first} ekibe katıldı 🎉 Giriş bilgileri e-posta kuyruğunda`
+        : `${first} ekibe katıldı 🎉 İlk şifresiyle giriş yapabilir`,
+    );
     router.push(`/ekip/${id}`);
   };
   const takenEmails = members.map((m) => m.user.email.toLocaleLowerCase("tr"));
@@ -167,6 +173,7 @@ export function TeamView({ data }: { data: TeamData }) {
           <MemberForm
             takenEmails={takenEmails}
             submitLabel="Ekibe ekle"
+            withPassword
             onSubmit={create}
             onCancel={() => setAdding(false)}
           />

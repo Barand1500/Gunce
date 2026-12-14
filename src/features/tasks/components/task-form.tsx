@@ -1,6 +1,6 @@
 "use client";
 
-import { Crown, X } from "lucide-react";
+import { Crown, Repeat, X } from "lucide-react";
 import { useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -16,14 +16,20 @@ import {
 } from "@/components/ui/form-bits";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import type { Priority, Project, Task, TaskStatus, User } from "@/server/types";
+import type { Priority, Project, Recurrence, Task, TaskStatus, User } from "@/server/types";
+import { useSettings } from "@/stores/settings";
+import { formatDate } from "@/lib/format";
 import { PRIORITY, TASK_COLUMNS } from "../constants";
+import { WEEKDAYS, firstOccurrence, recurrenceLabel } from "../recurrence";
 import { PriorityBars } from "./task-card";
 
 export type TaskDraft = Pick<
   Task,
-  "title" | "projectId" | "assigneeId" | "assigneeIds" | "priority" | "status" | "dueDate" | "description"
+  "title" | "projectId" | "assigneeId" | "assigneeIds" | "priority" | "status" | "dueDate" | "description" | "recurrence"
 >;
+
+type Freq = "none" | Recurrence["freq"];
+const MONTH_DAYS = Array.from({ length: 28 }, (_, i) => String(i + 1));
 
 const PRIORITIES: Priority[] = ["LOW", "MEDIUM", "HIGH", "URGENT"];
 
@@ -35,8 +41,11 @@ export function TaskForm({
   submitLabel,
   onSubmit,
   onCancel,
+  now,
 }: {
   initial: Partial<TaskDraft>;
+  /** Bugün (sunucu saati) — tekrarın ilk gününü hesaplamak için */
+  now?: string;
   projects: Pick<Project, "id" | "name" | "status">[];
   people: Pick<User, "id" | "name" | "title">[];
   submitLabel: string;
@@ -55,6 +64,28 @@ export function TaskForm({
   const [status, setStatus] = useState<TaskStatus>(initial.status ?? "TODO");
   const [due, setDue] = useState(isoToDate(initial.dueDate));
   const [tried, setTried] = useState(false);
+  const work = useSettings((st) => st.work.days);
+  const r0 = initial.recurrence;
+  const [freq, setFreq] = useState<Freq>(r0?.freq ?? "none");
+  const [days, setDays] = useState<number[]>(r0?.days ?? []);
+  const [monthDay, setMonthDay] = useState<string>(r0?.monthDay ? String(r0.monthDay) : "1");
+  const [until, setUntil] = useState(r0?.until ?? "");
+  const today = isoToDate(now ?? initial.dueDate) || due;
+  /** Haftalık için gün seçilmediyse teslim gününün (ya da bugünün) haftanın günü */
+  const defaultDay = () => {
+    const d = new Date(`${due || today}T12:00:00`);
+    return (d.getDay() + 6) % 7;
+  };
+  const rule: Recurrence | undefined =
+    freq === "none"
+      ? undefined
+      : {
+          freq,
+          days: freq === "weekly" ? (days.length ? days : [defaultDay()]) : undefined,
+          monthDay: freq === "monthly" ? (monthDay === "last" ? "last" : Number(monthDay)) : undefined,
+          until: until || undefined,
+        };
+  const firstDay = rule && today ? (due || firstOccurrence(rule, today, work)) : "";
 
   const errors = { title: !title.trim(), assignee: assignees.length === 0, project: !projectId };
   const invalid = Object.values(errors).some(Boolean);
@@ -73,7 +104,9 @@ export function TaskForm({
           assigneeIds: assignees,
           priority,
           status,
-          dueDate: dateToIso(due),
+          // Tekrarlayan işte teslim günü boşsa kuralın ilk günü
+          dueDate: dateToIso(due || firstDay),
+          recurrence: rule,
         });
       }}
       className="space-y-4 px-5 pb-6"
@@ -120,6 +153,71 @@ export function TaskForm({
           <Label>Teslim tarihi</Label>
           <DateInput value={due} onChange={setDue} placeholder="Teslim tarihi seç" />
         </div>
+      </div>
+
+      {/* Tekrarla */}
+      <div className="rounded-2xl border border-border bg-muted/30 p-3.5">
+        <Label className="flex items-center gap-1.5">
+          <Repeat className="size-3.5" /> Tekrarla
+        </Label>
+        <Segmented
+          value={freq}
+          onChange={setFreq}
+          options={[
+            { value: "none", label: "Yok" },
+            { value: "daily", label: "Her gün" },
+            { value: "weekly", label: "Haftalık" },
+            { value: "monthly", label: "Aylık" },
+          ]}
+        />
+        {freq === "weekly" && (
+          <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Tekrar günleri">
+            {WEEKDAYS.map((d, i) => {
+              const on = rule?.days?.includes(i);
+              return (
+                <button
+                  key={d}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => {
+                    const cur = rule?.days ?? [];
+                    const next = cur.includes(i) ? cur.filter((x) => x !== i) : [...cur, i];
+                    setDays(next.length ? next : cur);
+                  }}
+                  className={cn(
+                    "h-9 min-w-11 rounded-full border px-3 text-xs font-medium transition-colors",
+                    on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {d}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {freq === "monthly" && (
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <Select
+              label="Ayın günü"
+              value={monthDay}
+              onChange={setMonthDay}
+              options={[
+                ...MONTH_DAYS.map((d) => ({ value: d, label: `Ayın ${d}. günü` })),
+                { value: "last", label: "Son iş günü" },
+              ]}
+            />
+          </div>
+        )}
+        {rule && (
+          <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto] sm:items-center">
+            <p className="text-xs text-muted-foreground" suppressHydrationWarning>
+              <span className="font-medium text-foreground">{recurrenceLabel(rule)}</span>
+              {firstDay && ` · ilk: ${formatDate(dateToIso(firstDay)!, { day: "numeric", month: "short", weekday: "short" })}`}
+              {" · sıradaki örnek kendiliğinden açılır"}
+            </p>
+            <DateInput value={until} onChange={setUntil} min={firstDay || undefined} placeholder="Bitiş: hiç" className="sm:w-48" />
+          </div>
+        )}
       </div>
 
       <div>

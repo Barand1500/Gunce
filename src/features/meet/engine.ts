@@ -5,6 +5,7 @@ import type { ClientMessage, Participant, PointerMsg, RoomSnapshot, ServerEvent,
 import { colorFor } from "./protocol";
 import { useLevels, useMeetStore, type PeerStats, type Quality, type Summary } from "./store";
 import { DemoDriver } from "./demo";
+import { audit, personName } from "@/stores/audit";
 
 /**
  * Toplantı motoru — tarayıcıda tek örnek (singleton).
@@ -124,7 +125,10 @@ class MeetEngine {
       case "chat": {
         this.counters.messages++;
         const s = get();
-        set({ chat: [...s.chat, ev.line].slice(-200), chatUnread: s.panel === "chat" || ev.line.sid === s.sid ? 0 : s.chatUnread + 1 });
+        set({
+          chat: [...s.chat, ev.line].slice(-200),
+          chatUnread: s.panel === "chat" || ev.line.sid === s.sid ? 0 : s.chatUnread + 1,
+        });
         break;
       }
       case "pointer":
@@ -190,6 +194,11 @@ class MeetEngine {
       return null;
     }
     this.onJoined();
+    if (!this.demo)
+      audit("meet.start", { type: "meet", id: res.roomId ?? "oda", name: title || "Toplantı" }, [
+        ...(huddle ? ["Hızlı sesli arama"] : []),
+        ...(invite.length ? [`Çağrılan: ${invite.map((u) => personName(u).split(" ")[0]).join(", ")}`] : []),
+      ]);
     return res.roomId ?? null;
   }
 
@@ -199,7 +208,13 @@ class MeetEngine {
     set({ joining: true, error: null });
     await this.prepareLocal();
     const s = get();
-    const res = await this.post({ type: "join", roomId, streams: this.streamIds(), camera: !!this.camTrack, muted: !s.micOn });
+    const res = await this.post({
+      type: "join",
+      roomId,
+      streams: this.streamIds(),
+      camera: !!this.camTrack,
+      muted: !s.micOn,
+    });
     set({ joining: false });
     if (!res.ok) {
       set({ error: res.error ?? "Katılınamadı" });
@@ -218,7 +233,14 @@ class MeetEngine {
     await this.prepareLocal();
     const s = get();
     this.demo = new DemoDriver(this, this.users);
-    this.demo.start(title, { sid: s.sid, userId: s.me!.userId, name: s.me!.name, streams: this.streamIds(), camera: !!this.camTrack, muted: !s.micOn });
+    this.demo.start(title, {
+      sid: s.sid,
+      userId: s.me!.userId,
+      name: s.me!.name,
+      streams: this.streamIds(),
+      camera: !!this.camTrack,
+      muted: !s.micOn,
+    });
     set({ joining: false, demo: true });
     this.onJoined();
   }
@@ -226,7 +248,17 @@ class MeetEngine {
   private onJoined() {
     this.counters = { messages: 0, reactions: 0 };
     this.seen.clear();
-    set({ joinedAt: Date.now(), chat: [], chatUnread: 0, strokes: [], pointers: {}, reactions: [], summary: null, hand: false, incoming: null });
+    set({
+      joinedAt: Date.now(),
+      chat: [],
+      chatUnread: 0,
+      strokes: [],
+      pointers: {},
+      reactions: [],
+      summary: null,
+      hand: false,
+      incoming: null,
+    });
     this.startLevels();
     if (!this.demo) this.startStats();
   }
@@ -241,6 +273,9 @@ class MeetEngine {
 
   async endForAll() {
     if (this.recorder) this.stopRecording(false);
+    const room = get().room;
+    if (room && !this.demo)
+      audit("meet.end", { type: "meet", id: room.id, name: room.title || "Toplantı" }, ["Herkes için bitirildi"]);
     await this.post({ type: "host", action: "end" });
     if (this.demo) this.teardown("ended");
   }
@@ -271,7 +306,17 @@ class MeetEngine {
     for (const a of this.analysers.values()) a.src.disconnect();
     this.analysers.clear();
     useLevels.setState({ levels: {} });
-    set({ room: null, demo: false, remote: {}, stats: {}, quality: "unknown", sharing: false, hand: false, recording: false, panel: null });
+    set({
+      room: null,
+      demo: false,
+      remote: {},
+      stats: {},
+      quality: "unknown",
+      sharing: false,
+      hand: false,
+      recording: false,
+      panel: null,
+    });
   }
 
   /* ───────── Bekleme ekranı önizlemesi ───────── */
@@ -305,7 +350,12 @@ class MeetEngine {
     if (!this.micTrack) {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, deviceId: s.deviceIds.mic ? { exact: s.deviceIds.mic } : undefined },
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+            deviceId: s.deviceIds.mic ? { exact: s.deviceIds.mic } : undefined,
+          },
         });
         this.setMicTrack(stream.getAudioTracks()[0]);
       } catch {
@@ -342,7 +392,8 @@ class MeetEngine {
 
   ensureCtx() {
     if (!this.ctx) {
-      const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const Ctx =
+        window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       this.ctx = new Ctx();
     }
     if (this.ctx.state === "suspended") void this.ctx.resume();
@@ -364,7 +415,12 @@ class MeetEngine {
     if (on) {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 24 }, deviceId: s.deviceIds.cam ? { exact: s.deviceIds.cam } : undefined },
+          video: {
+            width: { ideal: 640 },
+            height: { ideal: 360 },
+            frameRate: { ideal: 24 },
+            deviceId: s.deviceIds.cam ? { exact: s.deviceIds.cam } : undefined,
+          },
         });
         const track = stream.getVideoTracks()[0];
         if (this.camTrack) {
@@ -407,7 +463,10 @@ class MeetEngine {
       return;
     }
     try {
-      const stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 15 } }, audio: false });
+      const stream = await navigator.mediaDevices.getDisplayMedia({
+        video: { frameRate: { ideal: 15 } },
+        audio: false,
+      });
       const track = stream.getVideoTracks()[0];
       track.contentHint = "detail";
       track.onended = () => void this.stopShare();
@@ -463,7 +522,14 @@ class MeetEngine {
     set((s) => ({ deviceIds: { ...s.deviceIds, [kind]: deviceId } }));
     if (kind === "mic" && this.micTrack) {
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: deviceId }, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            deviceId: { exact: deviceId },
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
+        });
         this.setMicTrack(stream.getAudioTracks()[0]);
       } catch {
         toast("Mikrofon değiştirilemedi");
@@ -484,7 +550,15 @@ class MeetEngine {
     const existing = this.peers.get(sid);
     if (existing) return existing;
     const pc = new RTCPeerConnection({ iceServers: ICE });
-    const peer: Peer = { sid, pc, polite: get().sid > sid, makingOffer: false, ignoreOffer: false, queue: Promise.resolve(), senders: {} };
+    const peer: Peer = {
+      sid,
+      pc,
+      polite: get().sid > sid,
+      makingOffer: false,
+      ignoreOffer: false,
+      queue: Promise.resolve(),
+      senders: {},
+    };
     this.peers.set(sid, peer);
 
     pc.onnegotiationneeded = async () => {
@@ -624,7 +698,9 @@ class MeetEngine {
       if (this.demo) Object.assign(levels, this.demo.levels());
       // Sessizken boş yere yeniden çizme
       const prev = useLevels.getState().levels;
-      const changed = Object.keys(levels).some((k) => Math.abs((prev[k] ?? 0) - levels[k]) > 0.03) || Object.keys(prev).length !== Object.keys(levels).length;
+      const changed =
+        Object.keys(levels).some((k) => Math.abs((prev[k] ?? 0) - levels[k]) > 0.03) ||
+        Object.keys(prev).length !== Object.keys(levels).length;
       if (changed) useLevels.setState({ levels });
     }, 90);
   }
@@ -643,7 +719,8 @@ class MeetEngine {
           let received = 0;
           let bytes = 0;
           report.forEach((r) => {
-            if (r.type === "candidate-pair" && r.nominated && r.currentRoundTripTime !== undefined) rtt = r.currentRoundTripTime;
+            if (r.type === "candidate-pair" && r.nominated && r.currentRoundTripTime !== undefined)
+              rtt = r.currentRoundTripTime;
             if (r.type === "inbound-rtp") {
               lost += r.packetsLost ?? 0;
               received += r.packetsReceived ?? 0;
@@ -652,7 +729,13 @@ class MeetEngine {
           });
           const loss = received + lost > 0 ? (lost / (received + lost)) * 100 : 0;
           const connected = p.pc.connectionState === "connected";
-          const quality: Quality = !connected ? "unknown" : (rtt ?? 0) < 0.2 && loss < 2 ? "good" : (rtt ?? 0) < 0.45 && loss < 8 ? "fair" : "poor";
+          const quality: Quality = !connected
+            ? "unknown"
+            : (rtt ?? 0) < 0.2 && loss < 2
+              ? "good"
+              : (rtt ?? 0) < 0.45 && loss < 8
+                ? "fair"
+                : "poor";
           stats[sid] = { rtt, loss, bytes, quality };
         } catch {}
       }
@@ -696,7 +779,8 @@ class MeetEngine {
   }
 
   onPointer(from: string, msg: PointerMsg) {
-    if (msg.kind === "move") set((s) => ({ pointers: { ...s.pointers, [from]: { x: msg.x, y: msg.y, at: Date.now() } } }));
+    if (msg.kind === "move")
+      set((s) => ({ pointers: { ...s.pointers, [from]: { x: msg.x, y: msg.y, at: Date.now() } } }));
     if (msg.kind === "stroke") this.applyStroke(from, msg);
     if (msg.kind === "clear") set({ strokes: [] });
   }
@@ -745,7 +829,9 @@ class MeetEngine {
       video = stream?.getVideoTracks()[0];
     }
     const out = new MediaStream([...(video ? [video] : []), ...dest.stream.getAudioTracks()]);
-    const types = video ? ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"] : ["audio/webm;codecs=opus", "audio/webm"];
+    const types = video
+      ? ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"]
+      : ["audio/webm;codecs=opus", "audio/webm"];
     const mimeType = types.find((t) => MediaRecorder.isTypeSupported(t));
     try {
       const rec = new MediaRecorder(out, mimeType ? { mimeType } : undefined);
