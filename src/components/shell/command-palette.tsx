@@ -1,7 +1,9 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { CornerDownLeft, FolderKanban, Moon, PenLine, Search, User } from "lucide-react";
+import { CornerDownLeft, FolderKanban, Headphones, Moon, PenLine, Search, User } from "lucide-react";
+import { useFocused, useFocusActions } from "@/features/focus/components";
+import { FOCUS_OPTIONS } from "@/features/focus/store";
 import { useTheme } from "next-themes";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -26,6 +28,8 @@ export function CommandPalette() {
   const open = useWorkspace((s) => s.paletteOpen);
   const setOpen = useWorkspace((s) => s.setPalette);
   const setComposer = useWorkspace((s) => s.setComposer);
+  const focused = useFocused();
+  const focus = useFocusActions();
   const [q, setQ] = useState("");
   const [idx, setIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -58,11 +62,21 @@ export function CommandPalette() {
         icon: Moon,
         run: () => setTheme(resolvedTheme === "dark" ? "light" : "dark"),
       },
+      ...(focused
+        ? [{ id: "focus-stop", group: "Eylemler", label: "Odağı bitir", hint: "Bildirimler geri gelsin", icon: Headphones, run: focus.stop }]
+        : FOCUS_OPTIONS.map((o) => ({
+            id: `focus-${o.minutes ?? "inf"}`,
+            group: "Eylemler",
+            label: o.minutes == null ? "Odaklan · ben kapatana kadar" : `Odaklan · ${o.label}`,
+            hint: "Odak modu, sessiz",
+            icon: Headphones,
+            run: () => focus.start(o.minutes),
+          }))),
       ...NAV.map((n) => ({ id: n.href, group: "Sayfalar", label: n.label, icon: n.icon, run: go(n.href) })),
       ...projects.map((p) => ({ id: p.id, group: "Projeler", label: p.name, icon: FolderKanban, run: go(`/projeler/${p.id}`) })),
       ...users.map((u) => ({ id: u.id, group: "Kişiler", label: u.name, hint: u.title, icon: User, run: go(`/akis?kisi=${u.id}`) })),
     ];
-  }, [projects, users, router, resolvedTheme, setTheme, setComposer]);
+  }, [projects, users, router, resolvedTheme, setTheme, setComposer, focused, focus]);
 
   const filtered = useMemo(() => {
     const n = norm(q.trim());

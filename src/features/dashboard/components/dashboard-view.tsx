@@ -28,6 +28,7 @@ import { InsightsCard } from "./insights-card";
 import { UpcomingCard } from "./upcoming-card";
 import { DayCloseEntry } from "@/features/day-close/day-close-provider";
 import { WeeklyChart } from "./weekly-chart";
+import { RecapCard } from "@/features/recap/components/recap-card";
 
 const rise = (i: number) => ({
   initial: { opacity: 0, y: 18 },
@@ -200,6 +201,9 @@ export function DashboardView({ data }: { data: DashboardData }) {
           </span>
         </div>
       </motion.header>
+
+      {/* Patron / yönetici için: Özetiniz hazır */}
+      <RecapCard data={data} />
 
       {/* Çalışan için: Günü kapat (patron görmez) */}
       <DayCloseEntry />

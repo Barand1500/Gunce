@@ -5,6 +5,7 @@ import {
   Folder,
   FolderKanban,
   ListChecks,
+  Rocket,
   Settings,
   Users,
   Video,
@@ -45,6 +46,10 @@ export const VERB: Record<AuditAction, string> = {
   "settings.update": "ayarı değiştirdi",
   "meet.start": "toplantı başlattı",
   "meet.end": "toplantıyı bitirdi",
+  "release.create": "sürüm notu yazdı",
+  "release.delete": "sürüm notunu sildi",
+  "release.restore": "sürüm notunu geri getirdi",
+  "release.share": "sürüm notunu sohbete gönderdi",
 };
 
 /** Filtre grupları (klasör, dosya grubuna girer) */
@@ -59,6 +64,7 @@ export const GROUP_OF: Record<AuditEntityType, AuditGroup> = {
   folder: "file",
   settings: "settings",
   meet: "meet",
+  release: "project",
 };
 export const GROUPS: { id: AuditGroup; label: string }[] = [
   { id: "task", label: "Görev" },
@@ -81,6 +87,7 @@ export const ICON: Record<AuditEntityType, LucideIcon> = {
   folder: Folder,
   settings: Settings,
   meet: Video,
+  release: Rocket,
 };
 
 /** Silme/çıkarma kırmızı, onay yeşil, düzeltme sarı, diğerleri nötr */

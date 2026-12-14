@@ -8,9 +8,11 @@ import { GunceLogo, GunceMark } from "@/components/brand/gunce-logo";
 import { AvatarStack } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { useMeetStore } from "@/features/meet/store";
+import { useFocus } from "@/features/focus/store";
 import { useWorkspace } from "@/stores/workspace";
 import { activeNav, NAV_GROUPS, navFor } from "./nav";
 import { useShell } from "./shell-context";
+import { SidebarWidget } from "./sidebar-widget";
 
 export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const pathname = usePathname();
@@ -20,6 +22,9 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
   const items = navFor(viewer.role);
   const online = presence.filter((p) => p.status !== "OFFLINE" && p.userId !== viewer.id);
   const nameOf = (id: string) => users.find((u) => u.id === id)?.name ?? "";
+  const focusOthers = useFocus((s) => s.others);
+  const focused = useFocus((s) => !!s.mine);
+  const focusNames = online.filter((p) => focusOthers[p.userId]).map((p) => nameOf(p.userId));
   const canWatch = viewer.role !== "EMPLOYEE";
   // Toplantı: odadaysan odandaki kişi sayısı, değilsen süren odalardaki toplam kişi
   const meetCount = useMeetStore((s) =>
@@ -33,7 +38,7 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
       animate={{ width: collapsed ? 88 : 272 }}
       transition={{ type: "spring", stiffness: 380, damping: 38 }}
     >
-      <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-soft">
+      <div className="shadow-soft flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card">
         {/* Logo */}
         <div className={cn("flex h-16 shrink-0 items-center px-4", collapsed ? "justify-center" : "justify-between")}>
           <Link href="/panel" aria-label="Günce">
@@ -72,7 +77,9 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
             return (
               <div key={g.id} className={cn(g.label ? "mt-3 first:mt-1" : "mt-0.5")}>
                 {g.label && !collapsed && (
-                  <p className="px-3 pb-1.5 font-mono text-[10px] tracking-[0.2em] text-muted-foreground/70 uppercase">{g.label}</p>
+                  <p className="px-3 pb-1.5 font-mono text-[10px] tracking-[0.2em] text-muted-foreground/70 uppercase">
+                    {g.label}
+                  </p>
                 )}
                 {g.label && collapsed && <div className="mx-auto mb-2 h-px w-6 bg-border" />}
                 <div className="space-y-0.5">
@@ -130,7 +137,8 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
                         {badge > 0 && (
                           <span
                             className={cn(
-                              "relative grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 font-mono text-[10px] font-semibold text-primary-foreground",
+                              "relative grid h-5 min-w-5 place-items-center rounded-full px-1.5 font-mono text-[10px] font-semibold",
+                              focused ? "bg-muted text-muted-foreground" : "bg-primary text-primary-foreground",
                               collapsed && "absolute top-0.5 right-1.5 h-4 min-w-4 px-1",
                             )}
                           >
@@ -169,19 +177,27 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
               </Link>
             </>
           ) : (
-            <Link
-              href={canWatch ? "/canli" : "/sohbet"}
-              className="group flex items-center gap-3 rounded-xl p-2 transition-colors hover:bg-muted/60"
-            >
-              <AvatarStack names={online.map((p) => nameOf(p.userId))} max={3} size="xs" />
-              <span className="min-w-0 flex-1 leading-tight">
-                <span className="flex items-center gap-1.5 text-sm font-medium whitespace-nowrap">
-                  <span className="size-1.5 rounded-full bg-success" />
-                  {online.length} kişi çevrimiçi
+            <SidebarWidget>
+              <Link
+                href={canWatch ? "/canli" : "/sohbet"}
+                className="group flex h-full items-center gap-3 rounded-xl p-2 transition-colors hover:bg-muted/60"
+              >
+                <AvatarStack names={online.map((p) => nameOf(p.userId))} max={3} size="xs" marked={focusNames} />
+                <span className="min-w-0 flex-1 leading-tight">
+                  <span className="flex items-center gap-1.5 text-sm font-medium whitespace-nowrap">
+                    <span className="size-1.5 rounded-full bg-success" />
+                    {online.length} kişi çevrimiçi
+                  </span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {focusNames.length > 0
+                      ? `🎧 ${focusNames.length} kişi odakta`
+                      : canWatch
+                        ? "Canlı takibe git"
+                        : "Sohbete katıl"}
+                  </span>
                 </span>
-                <span className="text-xs text-muted-foreground">{canWatch ? "Canlı takibe git" : "Sohbete katıl"}</span>
-              </span>
-            </Link>
+              </Link>
+            </SidebarWidget>
           )}
         </div>
       </div>

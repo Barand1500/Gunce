@@ -1,10 +1,11 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { AtSign, Bell, BellRing, CheckCircle2, ListChecks, RotateCcw } from "lucide-react";
+import { AtSign, Bell, BellOff, BellRing, CheckCircle2, Headphones, ListChecks, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Sheet } from "@/components/ui/sheet";
+import { useFocused } from "@/features/focus/components";
 import { useIsDesktop } from "@/hooks/use-media";
 import { relativeTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -59,10 +60,20 @@ function List({ items, now, onNavigate }: { items: Notification[]; now: string; 
   );
 }
 
+function FocusNote() {
+  return (
+    <p className="mx-4 mb-2 flex items-center gap-2 rounded-xl bg-focus/10 px-3 py-2 text-xs text-muted-foreground">
+      <Headphones className="size-3.5 text-focus" />
+      Odaktasın · bildirimler sessizce birikiyor
+    </p>
+  );
+}
+
 export function NotificationsButton({ className }: { className?: string }) {
   const { notifications, unread, now } = useShell();
   const [open, setOpen] = useState(false);
   const desktop = useIsDesktop();
+  const focused = useFocused();
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -82,9 +93,14 @@ export function NotificationsButton({ className }: { className?: string }) {
           className,
         )}
       >
-        <Bell className="size-[18px]" />
+        {focused ? <BellOff className="size-[18px] text-muted-foreground" /> : <Bell className="size-[18px]" />}
         {unread > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 grid min-w-[18px] place-items-center rounded-full bg-primary px-1 font-mono text-[10px] leading-[18px] font-semibold text-primary-foreground ring-2 ring-background">
+          <span
+            className={cn(
+              "absolute -top-0.5 -right-0.5 grid min-w-[18px] place-items-center rounded-full px-1 font-mono text-[10px] leading-[18px] font-semibold ring-2 ring-background",
+              focused ? "bg-muted text-muted-foreground" : "bg-primary text-primary-foreground",
+            )}
+          >
             {unread}
           </span>
         )}
@@ -104,12 +120,14 @@ export function NotificationsButton({ className }: { className?: string }) {
                 <p className="font-display font-semibold">Bildirimler</p>
                 <span className="text-xs text-muted-foreground">{unread} yeni</span>
               </div>
+              {focused && <FocusNote />}
               <List items={notifications} now={now} onNavigate={() => setOpen(false)} />
             </motion.div>
           )}
         </AnimatePresence>
       ) : (
         <Sheet open={open} onClose={() => setOpen(false)} title="Bildirimler">
+          {focused && <FocusNote />}
           <List items={notifications} now={now} onNavigate={() => setOpen(false)} />
         </Sheet>
       )}

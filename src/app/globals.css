@@ -26,6 +26,8 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-info: var(--info);
+  --color-focus: var(--focus);
+  --color-focus-foreground: var(--focus-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);

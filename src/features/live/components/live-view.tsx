@@ -9,6 +9,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Timeline } from "@/features/schedule/components/timeline";
 import { DAY_END, DAY_START, KINDS } from "@/features/schedule/kinds";
+import { FocusBadge, FocusTag } from "@/features/focus/components";
 import { useNow } from "@/hooks/use-now";
 import { clockHours, firstName, formatDuration, relativeTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -62,6 +63,7 @@ function RoomAvatar({ name, p }: { name: string; p: Presence }) {
           )}
         />
       </motion.div>
+      <FocusBadge userId={p.userId} className="-top-1.5 -right-1.5 bottom-auto" />
       <span className="pointer-events-none absolute -bottom-5 left-1/2 -translate-x-1/2 text-[10px] font-medium whitespace-nowrap text-muted-foreground">
         {firstName(name)}
       </span>
@@ -304,6 +306,7 @@ export function LiveView({ data }: { data: LiveData }) {
                           STATUS[p.status].dot,
                         )}
                       />
+                      <FocusBadge userId={u.id} size="md" className="-top-1 -right-1 bottom-auto" />
                     </div>
                     <div className="min-w-0 flex-1">
                       <Link href={`/ekip/${u.id}`} className="block truncate font-medium hover:text-primary">
@@ -311,6 +314,7 @@ export function LiveView({ data }: { data: LiveData }) {
                       </Link>
                       <p className="truncate text-xs text-muted-foreground">{u.title}</p>
                     </div>
+                    <FocusTag userId={u.id} className="shrink-0" />
                   </div>
                   <AnimatePresence mode="wait" initial={false}>
                     <motion.div

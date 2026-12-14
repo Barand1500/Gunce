@@ -8,6 +8,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useMounted } from "@/components/brand/intro";
 import { Avatar } from "@/components/ui/avatar";
+import { FocusBadge, FocusPicker } from "@/features/focus/components";
 import { Sheet } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { useWorkspace } from "@/stores/workspace";
@@ -67,6 +68,12 @@ function MenuBody({ onNavigate }: { onNavigate: () => void }) {
           );
         })}
       </div>
+
+      <p className="flex items-center justify-between px-4 pt-4 pb-1.5 text-xs text-muted-foreground">
+        Odak modu
+        <span className="text-[11px] text-muted-foreground/70">kafamı kaldırmıyorum 🎧</span>
+      </p>
+      <FocusPicker onDone={onNavigate} />
 
       <p className="px-4 pt-4 pb-1.5 text-xs text-muted-foreground">Tema</p>
       <div className="mx-2 grid grid-cols-3 gap-1 rounded-xl bg-muted/60 p-1">
@@ -151,7 +158,10 @@ export function ProfileCapsule() {
           open ? "border-primary/40 bg-card" : "border-border hover:bg-card",
         )}
       >
-        <Avatar name={viewer.name} size="md" className="size-9" />
+        <span className="relative">
+          <Avatar name={viewer.name} size="md" className="size-9" />
+          <FocusBadge userId={viewer.id} size="xs" />
+        </span>
         <span className="min-w-0 flex-1 leading-tight">
           <span className="block truncate text-sm font-medium">{viewer.name}</span>
           <span className="block truncate text-xs text-muted-foreground">{ROLE_LABEL[viewer.role]}</span>
@@ -186,8 +196,9 @@ export function MobileProfileButton() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button onClick={() => setOpen(true)} aria-label="Profil menüsü" className="rounded-full">
+      <button onClick={() => setOpen(true)} aria-label="Profil menüsü" className="relative rounded-full">
         <Avatar name={viewer.name} size="md" className="size-10 ring-2 ring-card" />
+        <FocusBadge userId={viewer.id} size="xs" />
       </button>
       <Sheet open={open} onClose={() => setOpen(false)}>
         <div className="flex items-center gap-3 px-5 pt-2 pb-3">

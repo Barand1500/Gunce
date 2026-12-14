@@ -8,6 +8,7 @@ import { useEffect, useRef } from "react";
 import { useShell } from "@/components/shell/shell-context";
 import { Avatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
+import { useFocused } from "@/features/focus/components";
 import { useWorkspace } from "@/stores/workspace";
 import { getEngine } from "../engine";
 import { resolveIdentity, sessionSid } from "../identity";
@@ -51,6 +52,12 @@ export function MeetProvider() {
 function IncomingCall() {
   const incoming = useMeetStore((s) => s.incoming);
   const router = useRouter();
+  // Odak modunda zil çalmaz; kart sessizce belirir
+  const focused = useFocused();
+  const quiet = useRef(focused);
+  useEffect(() => {
+    quiet.current = focused;
+  }, [focused]);
 
   // Zil sesi (Web Audio, dosya yok) + 30 sn sonra cevapsız
   useEffect(() => {
@@ -75,8 +82,9 @@ function IncomingCall() {
         o.stop(t + d + 0.35);
       });
     };
-    ring();
-    const id = setInterval(ring, 2200);
+    const tryRing = () => !quiet.current && ring();
+    tryRing();
+    const id = setInterval(tryRing, 2200);
     const roomId = incoming.roomId;
     const timeout = setTimeout(() => {
       getEngine().decline(roomId, true);
@@ -111,7 +119,7 @@ function IncomingCall() {
         >
           <div className="flex items-center gap-3.5">
             <div className="relative shrink-0">
-              {[0, 1].map((i) => (
+              {!focused && [0, 1].map((i) => (
                 <motion.span
                   key={i}
                   className="absolute inset-0 rounded-full bg-[var(--meet-speak)]"
@@ -122,7 +130,14 @@ function IncomingCall() {
               <Avatar name={incoming.from.name} size="lg" className="relative ring-2 ring-white/20" />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-medium tracking-wide text-[var(--meet-muted)] uppercase">{incoming.huddle ? "Sesli arama" : "Toplantı çağrısı"}</p>
+              <p className="flex items-center gap-1.5 text-xs font-medium tracking-wide text-[var(--meet-muted)] uppercase">
+                {incoming.huddle ? "Sesli arama" : "Toplantı çağrısı"}
+                {focused && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-1.5 py-0.5 text-[10px] normal-case">
+                    <Headphones className="size-3" /> sessiz · odaktasın
+                  </span>
+                )}
+              </p>
               <p className="mt-0.5 text-sm leading-snug">
                 <span className="font-semibold">{incoming.from.name.split(" ")[0]}</span> seni <span className="font-semibold">“{incoming.title}”</span> {incoming.huddle ? "görüşmesine" : "toplantısına"} çağırıyor
               </p>

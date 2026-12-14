@@ -7,6 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Sheet } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { useFocused } from "@/features/focus/components";
 import { useWorkspace } from "@/stores/workspace";
 import { activeNav, navFor, type NavItem } from "./nav";
 import { useShell } from "./shell-context";
@@ -25,6 +26,7 @@ export function MobileNav() {
   const pathname = usePathname();
   const router = useRouter();
   const { viewer, unreadChat } = useShell();
+  const focused = useFocused();
   const openComposer = useWorkspace((s) => s.setComposer);
   const [moreOpen, setMoreOpen] = useState(false);
   const barRef = useRef<HTMLDivElement>(null);
@@ -114,7 +116,12 @@ export function MobileNav() {
                   <motion.span animate={{ opacity: active ? 0 : 1, y: active ? -8 : 0 }} className="relative text-muted-foreground">
                     <s.icon className="size-[21px]" strokeWidth={1.9} />
                     {badge > 0 && (
-                      <span className="absolute -top-1.5 -right-2 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 font-mono text-[9px] font-bold text-primary-foreground">
+                      <span
+                        className={cn(
+                          "absolute -top-1.5 -right-2 grid h-4 min-w-4 place-items-center rounded-full px-1 font-mono text-[9px] font-bold",
+                          focused ? "bg-muted-foreground/25 text-foreground" : "bg-primary text-primary-foreground",
+                        )}
+                      >
                         {badge}
                       </span>
                     )}

@@ -9,6 +9,8 @@ import { dayKey, dayLabel, firstName, formatTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { getEngine } from "@/features/meet/engine";
 import { useMeetStore } from "@/features/meet/store";
+import { FocusBadge, FocusHint, FocusTag } from "@/features/focus/components";
+import { useFocus } from "@/features/focus/store";
 import type { ChatData } from "@/server/repo";
 import type { ChatMessage } from "@/server/types";
 import { isEmojiOnly, statusLine, type ThreadInfo } from "../model";
@@ -28,6 +30,7 @@ export function ThreadPane({ info, data, onBack }: { info: ThreadInfo; data: Cha
   const scrollRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const inMeet = useMeetStore((s) => !!s.room);
+  const focusOthers = useFocus((s) => s.others);
 
   // Hızlı sesli görüşme: konuşmadaki herkesi tek dokunuşla sesli odaya çağırır
   const huddle = () => {
@@ -68,7 +71,11 @@ export function ThreadPane({ info, data, onBack }: { info: ThreadInfo; data: Cha
     });
 
     // Örnek yanıt: DM'de karşı taraf, grupta çevrimiçi biri
-    const online = data.presence.filter((p) => p.status === "ONLINE" && p.userId !== viewerId && thread.memberIds.includes(p.userId));
+    // Odaktaki kişi hemen yanıt vermez (mesaj sessizce iletilir)
+    const online = data.presence.filter(
+      (p) => p.status === "ONLINE" && p.userId !== viewerId && thread.memberIds.includes(p.userId) && !focusOthers[p.userId],
+    );
+    if (other && focusOthers[other.id]) return;
     const replier = other?.id ?? online[Math.floor(Math.random() * online.length)]?.userId;
     if (!replier || (thread.kind === "GROUP" && Math.random() < 0.4)) return;
     window.setTimeout(() => setTyping(thread.id, replier), 700);
@@ -101,9 +108,13 @@ export function ThreadPane({ info, data, onBack }: { info: ThreadInfo; data: Cha
         <div className="relative">
           {other ? <Avatar name={other.name} size="md" /> : <GroupMark emoji={thread.emoji} color={thread.color} className="size-10 text-xl" />}
           {presence && <PresenceDot status={presence.status} />}
+          {other && <FocusBadge userId={other.id} className="-top-0.5 bottom-auto" />}
         </div>
         <div className="min-w-0 flex-1">
-          <p className="truncate font-display text-base font-semibold tracking-tight">{info.title}</p>
+          <p className="flex items-center gap-2 font-display text-base font-semibold tracking-tight">
+            <span className="truncate">{info.title}</span>
+            {other && <FocusTag userId={other.id} className="shrink-0 font-sans tracking-normal" />}
+          </p>
           <AnimatePresence mode="wait" initial={false}>
             <motion.p
               key={typer ? "typing" : "status"}
@@ -201,6 +212,7 @@ export function ThreadPane({ info, data, onBack }: { info: ThreadInfo; data: Cha
         </div>
       </div>
 
+      {other && <FocusHint userId={other.id} name={other.name} className="shrink-0 px-3 pt-2 lg:px-6" />}
       <Composer onSend={onSend} placeholder={other ? `${firstName(other.name)} kişisine yaz…` : "Gruba yaz…"} />
     </div>
   );

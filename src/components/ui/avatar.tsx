@@ -1,5 +1,6 @@
 "use client";
 
+import { Headphones } from "lucide-react";
 import { AvatarArt } from "@/components/avatars/avatar-art";
 import { useAvatarId } from "@/components/avatars/avatar-registry";
 import { avatarById } from "@/components/avatars/presets";
@@ -65,14 +66,34 @@ export function Avatar({
   );
 }
 
-export function AvatarStack({ names, max = 4, size = "sm" }: { names: string[]; max?: number; size?: keyof typeof AVATAR_SIZES }) {
+export function AvatarStack({
+  names,
+  max = 4,
+  size = "sm",
+  marked,
+}: {
+  names: string[];
+  max?: number;
+  size?: keyof typeof AVATAR_SIZES;
+  /** Köşesinde küçük işaret gösterilecek kişiler (örn. odakta 🎧) */
+  marked?: string[];
+}) {
   const shown = names.slice(0, max);
   const rest = names.length - shown.length;
   return (
     <div className={cn("flex", size === "xs" ? "-space-x-1.5" : "-space-x-2")}>
-      {shown.map((n) => (
-        <Avatar key={n} name={n} size={size} className="ring-2 ring-card" />
-      ))}
+      {shown.map((n) =>
+        marked?.includes(n) ? (
+          <span key={n} className="relative inline-flex">
+            <Avatar name={n} size={size} className="ring-2 ring-card" />
+            <span title="Odakta" className="absolute -right-0.5 -bottom-0.5 grid size-3 place-items-center rounded-full bg-focus text-focus-foreground ring-2 ring-card">
+              <Headphones className="size-[7px]" strokeWidth={3} />
+            </span>
+          </span>
+        ) : (
+          <Avatar key={n} name={n} size={size} className="ring-2 ring-card" />
+        ),
+      )}
       {rest > 0 && (
         <span className={cn("grid place-items-center rounded-full bg-muted font-medium text-muted-foreground ring-2 ring-card", AVATAR_SIZES[size])}>
           +{rest}

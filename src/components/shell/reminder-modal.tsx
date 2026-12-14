@@ -5,6 +5,7 @@ import { BellRing, PenLine, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { useFocused } from "@/features/focus/components";
 import { firstName } from "@/lib/format";
 import { useWorkspace } from "@/stores/workspace";
 import { ease } from "@/theme/motion";
@@ -24,7 +25,9 @@ export function ReminderModal() {
   const openComposer = useWorkspace((s) => s.setComposer);
   const [open, setOpen] = useState(false);
   const isLead = viewer.role !== "EMPLOYEE";
-  const relevant = isLead ? missingToday.length > 0 : !viewerReportedToday;
+  // Odak modundayken hatırlatma beklesin; odak bitince belirir
+  const focused = useFocused();
+  const relevant = (isLead ? missingToday.length > 0 : !viewerReportedToday) && !focused;
 
   useEffect(() => {
     if (!relevant) return;

@@ -8,6 +8,7 @@ import { dayLabel, firstName, formatTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { ChatData } from "@/server/repo";
 import type { PresenceStatus } from "@/server/types";
+import { FocusBadge } from "@/features/focus/components";
 import type { ThreadInfo } from "../model";
 import { GROUP_COLORS, useChat } from "../store";
 import { NewGroupSheet } from "./new-group";
@@ -217,6 +218,7 @@ export function ThreadList({
                 <span className="relative">
                   {i.other ? <Avatar name={i.other.name} size="lg" /> : <GroupMark emoji={i.thread.emoji} color={i.thread.color} className="size-12 text-2xl" />}
                   {i.presence && <PresenceDot status={i.presence.status} className="size-3.5" />}
+                  {i.other && <FocusBadge userId={i.other.id} className="-top-0.5 bottom-auto" />}
                 </span>
                 <span className="relative min-w-0 flex-1">
                   <span className="flex items-center gap-2">

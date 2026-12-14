@@ -17,6 +17,7 @@ export const DETAILS: Record<ScreenKey, string[]> = {
   onay: ["Raporları onaylıyor"],
   ekip: ["Ekip profillerine bakıyor"],
   toplanti: ["Toplantıda", "Ekran paylaşıyor"],
+  surumler: ["Sürüm notu hazırlıyor", "Sürüm notlarına bakıyor"],
   ayarlar: ["Profilini güncelliyor"],
 };
 
@@ -34,6 +35,7 @@ export const AT: Record<ScreenKey, string> = {
   onay: "Hızlı onayda",
   ekip: "Ekip sayfasında",
   toplanti: "Toplantıda",
+  surumler: "Sürüm notlarında",
   ayarlar: "Ayarlarda",
 };
 

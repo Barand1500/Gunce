@@ -164,6 +164,7 @@ export type ScreenKey =
   | "onay"
   | "ekip"
   | "toplanti"
+  | "surumler"
   | "ayarlar";
 export type PresenceStatus = "ONLINE" | "IDLE" | "OFFLINE";
 export type Presence = {

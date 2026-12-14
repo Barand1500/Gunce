@@ -12,6 +12,7 @@ import { useWorkspace } from "@/stores/workspace";
 import { emptyDays } from "../empty-heat";
 import { MemberForm, type InitialCredentials, type MemberDraft } from "./member-form";
 import { Avatar } from "@/components/ui/avatar";
+import { FocusBadge, FocusTag } from "@/features/focus/components";
 import { Card } from "@/components/ui/card";
 import type { TeamData } from "@/server/repo";
 import { cn } from "@/lib/utils";
@@ -114,6 +115,7 @@ export function TeamView({ data }: { data: TeamData }) {
                   <div className="flex items-center gap-3">
                     <div className="relative">
                       <Avatar name={m.user.name} size="lg" />
+                      <FocusBadge userId={m.user.id} size="md" className="-top-1 -right-1 bottom-auto" />
                       {p && (
                         <span
                           title={STATUS[p.status]}
@@ -130,6 +132,7 @@ export function TeamView({ data }: { data: TeamData }) {
                         <ArrowUpRight className="size-3.5 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
                       </p>
                       <p className="truncate text-xs text-muted-foreground">{m.user.title}</p>
+                      <FocusTag userId={m.user.id} className="mt-1" />
                     </div>
                     {"isNew" in m && (
                       <span className="flex items-center gap-1 rounded-full bg-success/12 px-2.5 py-1 text-xs font-semibold text-success">

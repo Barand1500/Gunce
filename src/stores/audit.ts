@@ -11,7 +11,7 @@ import { persist } from "zustand/middleware";
  */
 
 export type AuditEntityType =
-  "task" | "project" | "member" | "report" | "schedule" | "file" | "folder" | "settings" | "meet";
+  "task" | "project" | "member" | "report" | "schedule" | "file" | "folder" | "settings" | "meet" | "release";
 
 export type AuditAction =
   | "task.create"
@@ -43,7 +43,11 @@ export type AuditAction =
   | "folder.create"
   | "settings.update"
   | "meet.start"
-  | "meet.end";
+  | "meet.end"
+  | "release.create"
+  | "release.delete"
+  | "release.restore"
+  | "release.share";
 
 export type AuditEntry = {
   id: string;
