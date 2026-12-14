@@ -41,14 +41,44 @@ export const SUGGESTIONS = [
 ];
 
 const JOKES = [
-  "Yazılımcı neden denize girmez? Çünkü “dalga” geçilmesinden korkar. 🌊",
-  "Bug'ım yok, sürprizli özelliklerim var. 🐞✨",
-  "Kodun çalışıyorsa dokunma; çalışmıyorsa bir çay koy, sonra dokun. 🍵",
-  "“Bir dakika” dedim, toplantı 45 dakika sürdü. Zaman göreceli. ⏳",
-  "Ctrl+Z hayatta da olsaydı, dünkü öğle yemeğini geri alırdım. 🍔",
-  "Kapadokya'da balonlar uçar, bizde de deadline'lar. 🎈",
-  "En sevdiğim egzersiz: commit'ten sonra derin bir nefes. 🧘",
+  "— Abi bir bakar mısın, çalışmıyor.\n— Ne yaptın?\n— Hiçbir şey.\n— …\n— Bir de her şeyi güncelledim. 🙃",
+  "Müşteri: “Ufak bir değişiklik olacak.”\nYazılımcı, üç haftalık planı sessizce çöpe atar. 🗑️",
+  "— Benim bilgisayarımda çalışıyordu.\n— Tamam, müşteriye senin bilgisayarını kargolayalım o zaman. 📦",
+  "Patron: “Bu iş ne kadar sürer?”\nYazılımcı: “İki gün.”\nTercümesi: iki hafta, bir gizemli hata, üç demlik çay. 🫖",
+  "“Bunu kim yazdı ya?” diye sinirlendim, geçmişe baktım.\nBen yazmışım. Geçen salı. 🪞",
+  "Kod yorumu: “Bunu sonra düzelteceğim.”\nTarih: 2019. 🕰️",
+  "Cuma 17:55'te canlıya çıkmak cesaret değil, macera tutkusudur. 🎢",
+  "Tasarımcı: “Bu buton biraz daha mutlu olabilir mi?”\nKöşeleri 2 piksel yuvarladık. Buton şu an çok mutlu. 😊",
+  "Müşteri “logo biraz daha büyük olsun” dedi, büyüttük.\nŞimdi “biraz”ın kaç piksel olduğunu araştırıyoruz. 🔍",
+  "Kapadokya'da balon turu: sabah 5'te kalkarsın, gökyüzünü izlersin.\nBizde canlıya çıkış: gece 2'de kalkarsın, logları izlersin. 🎈",
+  "Antalya'da 30 derece, Nevşehir'de kar.\nOrtak noktaları: ikisinde de “bir dakika” 15 dakika sürüyor. ⏱️",
+  "Sunucu: “Disk doldu.”\nEkip: “4 GB'lık son_son_FINAL_v3.mp4'ü kim yükledi?”\nHerkes aynı anda pencereden dışarı bakıyor. 🎬",
+  "Toplantı bitti, kimse ne karar verildiğini hatırlamıyor.\nNeyse ki yarın bunu konuşmak için bir toplantı var. 📅",
+  "İnternet kesilince ofis bir anda kütüphaneye döndü.\nİnsanlar birbiriyle konuşmaya başladı. Ürkütücüydü. 📶",
+  "Hata mesajı: “Bilinmeyen bir hata oluştu.”\nTeşekkürler, çok aydınlatıcı oldu. 💡",
+  "Hiç hatası olmayan yazılım da var tabii:\nhenüz yazılmamış olanı. ✍️",
+  "Önce çalışsın, sonra güzel olsun, sonra hızlı olsun dedik.\nŞu an hâlâ “önce” kısmındayız. 🐢",
+  "Mesai bitmeden 5 dakika önce bulunan hata,\nsabaha bırakılınca gece boyunca kendi kendine büyür. 🌱",
+  "Şifre kuralları: en az 8 karakter, bir büyük harf, bir rakam, bir sembol\nve küçük bir kalp kırıklığı. 🔐",
+  "Excel'den gelen müşteri listesi: 4.000 satır, 3 farklı tarih biçimi\nve bir hücrede sadece “bkz. yukarı”. 📊",
+  "— Çay var mı?\n— Demleniyor.\n— Ne zaman hazır olur?\n— Yazılım tahminiyle mi, gerçek hayatla mı? 🍵",
+  "Bir yazılımcının en büyük yalanı: “Bu son commit.”\nİkincisi: “Tamam, bu sefer gerçekten son.” 🫠",
+  "Ben bir asistanım, yorulmam.\nAma sen yarım saattir aynı satıra bakıyorsan, mola odası seni çağırıyor. 🎮",
+  "Çalışmayan kodu kimse görmeden düzelttim.\nKutlayamıyorum da, çünkü kimse bozulduğunu bilmiyordu. 🥲",
 ];
+
+/** Aynı espri, hepsi bitmeden tekrar gelmesin */
+let jokeBag: number[] = [];
+function nextJoke() {
+  if (!jokeBag.length) {
+    jokeBag = JOKES.map((_, i) => i);
+    for (let i = jokeBag.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [jokeBag[i], jokeBag[j]] = [jokeBag[j], jokeBag[i]];
+    }
+  }
+  return JOKES[jokeBag.pop()!];
+}
 
 const DAY = 86_400_000;
 const first = (n: string) => n.split(" ")[0];
@@ -125,8 +155,7 @@ export async function answer(raw: string, ctx: GuniContext): Promise<GuniReply> 
 
   // — Espri —
   if (has(q, "espri", "şaka", "fıkra", "güldür", "komik")) {
-    const i = Math.floor((ctx.now / 1000) % JOKES.length);
-    return { mood: "wink", text: JOKES[i], actions: [{ label: "Bir tane daha 😄", ask: "Bir espri daha yap" }] };
+    return { mood: "wink", text: nextJoke(), actions: [{ label: "Bir tane daha 😄", ask: "Bir espri daha yap" }] };
   }
 
   // — Tur / yardım —
