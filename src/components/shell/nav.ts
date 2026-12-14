@@ -50,7 +50,7 @@ export const NAV: NavItem[] = [
 
 export const NAV_GROUPS: { id: NavItem["group"]; label: string }[] = [
   { id: "work", label: "Çalışma" },
-  { id: "team", label: "Ekip" },
+  { id: "team", label: "Birlikte" },
   { id: "archive", label: "Arşiv" },
   { id: "system", label: "" },
 ];
