@@ -4,23 +4,20 @@ import { AnimatePresence, motion } from "motion/react";
 import {
   ChevronDown,
   Compass,
+  Headphones,
   LogOut,
-  Monitor,
-  Moon,
   PanelLeft,
-  PanelLeftDashed,
   PanelLeftClose,
+  PanelLeftDashed,
   Search,
   Smile,
-  Sun,
 } from "lucide-react";
-import { useTheme } from "next-themes";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { useMounted } from "@/components/brand/intro";
 import { Avatar } from "@/components/ui/avatar";
-import { FocusBadge, FocusPicker } from "@/features/focus/components";
+import { FocusBadge, useFocusActions, useTick } from "@/features/focus/components";
+import { clock, FOCUS_OPTIONS, useFocus } from "@/features/focus/store";
 import { startTour } from "@/features/tour/store";
 import { Sheet } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
@@ -31,84 +28,139 @@ import { useShell } from "./shell-context";
 
 export const ROLE_LABEL = { OWNER: "Patron", MANAGER: "Şube Müdürü", EMPLOYEE: "Çalışan" } as const;
 
-const MENUS: { id: MenuMode; label: string; icon: typeof Sun }[] = [
-  { id: "full", label: "Tam", icon: PanelLeft },
-  { id: "mini", label: "Dar", icon: PanelLeftClose },
-  { id: "hidden", label: "Gizli", icon: PanelLeftDashed },
-];
+const MENU_NEXT: Record<MenuMode, MenuMode> = { full: "mini", mini: "hidden", hidden: "full" };
+const MENU_INFO: Record<MenuMode, { label: string; icon: typeof PanelLeft }> = {
+  full: { label: "Tam", icon: PanelLeft },
+  mini: { label: "Dar", icon: PanelLeftClose },
+  hidden: { label: "Gizli", icon: PanelLeftDashed },
+};
 
-/** Masaüstü: sol menünün görünümü (Tema seçicisiyle aynı düzen) */
-function MenuModePicker() {
-  const menu = useLayout((s) => s.menu);
-  const setMenu = useLayout((s) => s.setMenu);
+/** Kontrol merkezi kutucuğu: simge + ad + küçük alt yazı */
+function Tile({
+  icon,
+  label,
+  sub,
+  active,
+  onClick,
+  className,
+  title,
+}: {
+  icon: React.ReactNode;
+  label: React.ReactNode;
+  sub?: React.ReactNode;
+  active?: boolean;
+  onClick: () => void;
+  className?: string;
+  title?: string;
+}) {
   return (
-    <div className="hidden lg:block">
-      <p className="flex items-center px-4 pt-4 pb-1.5 text-xs text-muted-foreground">
-        Sol menü
-        <kbd className="ml-auto rounded border border-border bg-card px-1 font-mono text-[10px]">Ctrl B</kbd>
-      </p>
-      <div className="mx-2 grid grid-cols-3 gap-1 rounded-xl bg-muted/60 p-1">
-        {MENUS.map((m) => {
-          const active = menu === m.id;
-          return (
-            <button
-              key={m.id}
-              onClick={() => setMenu(m.id)}
-              className={cn(
-                "relative flex h-9 items-center justify-center gap-1.5 rounded-lg transition-colors",
-                active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {active && (
-                <motion.span
-                  layoutId="menu-seg"
-                  className="shadow-soft absolute inset-0 rounded-lg border border-border bg-card"
-                  transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                />
-              )}
-              <m.icon className="relative size-3.5" />
-              <span className="relative">{m.label}</span>
-            </button>
-          );
-        })}
-      </div>
-    </div>
+    <motion.button
+      whileTap={{ scale: 0.94 }}
+      onClick={onClick}
+      title={title}
+      className={cn(
+        "flex h-[4.25rem] flex-col items-center justify-center gap-1 rounded-2xl transition-colors",
+        active ? "bg-primary/12 text-primary" : "bg-muted/60 text-foreground/80 hover:bg-muted hover:text-foreground",
+        className,
+      )}
+    >
+      {icon}
+      <span className="text-[11.5px] leading-none font-medium tabular-nums">{label}</span>
+      {sub && <span className="text-[10px] leading-none opacity-70">{sub}</span>}
+    </motion.button>
   );
 }
 
-const THEMES = [
-  { id: "light", label: "Açık", icon: Sun },
-  { id: "dark", label: "Koyu", icon: Moon },
-  { id: "system", label: "Sistem", icon: Monitor },
-] as const;
+/** Odak kutucuğu: dokun → başlat / bitir. Alttaki süreye dokununca süre değişir. */
+function FocusTile({ onDone }: { onDone: () => void }) {
+  const mine = useFocus((s) => s.mine);
+  const now = useTick(1000);
+  const { start, stop } = useFocusActions();
+  const [opt, setOpt] = useState(0);
+  const o = FOCUS_OPTIONS[opt];
+
+  if (mine) {
+    const left = now == null ? "··:··" : mine.until == null ? clock(now - mine.startedAt) : clock(mine.until - now);
+    return (
+      <Tile
+        active
+        title="Odağı bitir"
+        onClick={stop}
+        icon={
+          <span className="relative flex size-4 items-center justify-center">
+            <span className="absolute size-3 animate-ping rounded-full bg-primary/40" />
+            <Headphones className="relative size-4" />
+          </span>
+        }
+        label={left}
+        sub="Bitir"
+      />
+    );
+  }
+  return (
+    <Tile
+      title={`${o.hint} · başlat`}
+      onClick={() => {
+        start(o.minutes);
+        onDone();
+      }}
+      icon={<Headphones className="size-4" />}
+      label="Odak"
+      sub={
+        <span
+          role="button"
+          tabIndex={0}
+          title="Süreyi değiştir"
+          onClick={(e) => {
+            e.stopPropagation();
+            setOpt((i) => (i + 1) % FOCUS_OPTIONS.length);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              e.stopPropagation();
+              setOpt((i) => (i + 1) % FOCUS_OPTIONS.length);
+            }
+          }}
+          className="rounded-full border border-current/20 px-1.5 py-px"
+        >
+          {o.label} ↻
+        </span>
+      }
+    />
+  );
+}
 
 /** Menünün içeriği — masaüstünde kapsülün içinde, mobilde alt panelde. */
 function MenuBody({ onNavigate }: { onNavigate: () => void }) {
   const { viewer } = useShell();
   const pathname = usePathname();
   const current = activeNav(pathname);
-  const { theme, setTheme } = useTheme();
-  const mounted = useMounted();
   const setPalette = useWorkspace((s) => s.setPalette);
   const setPicker = useWorkspace((s) => s.setAvatarPicker);
+  const menu = useLayout((s) => s.menu);
+  const setMenu = useLayout((s) => s.setMenu);
   const pages = navFor(viewer.role).filter((n) => n.group !== "system");
+  const MenuIcon = MENU_INFO[menu].icon;
 
   return (
-    <div className="text-sm">
+    <div className="px-2 text-sm">
       <button
         onClick={() => {
           onNavigate();
           setPalette(true);
         }}
-        className="mx-2 mt-1 flex h-10 w-[calc(100%-1rem)] items-center gap-2.5 rounded-xl bg-muted/70 px-3 text-muted-foreground transition-colors hover:text-foreground"
+        className="flex h-10 w-full items-center gap-2.5 rounded-xl bg-muted/60 px-3 text-muted-foreground transition-colors hover:text-foreground"
       >
         <Search className="size-4" />
         <span className="flex-1 text-left">Ara veya git…</span>
-        <kbd className="rounded-md border border-border bg-card px-1.5 py-0.5 font-mono text-[10px]">Ctrl K</kbd>
+        <kbd className="hidden rounded-md border border-border bg-card px-1.5 py-0.5 font-mono text-[10px] lg:inline">
+          Ctrl K
+        </kbd>
       </button>
 
-      <p className="px-4 pt-4 pb-1.5 text-xs text-muted-foreground">Sayfalar</p>
-      <div className="grid grid-cols-2 gap-0.5 px-2">
+      {/* Sayfalar: uygulama başlatıcı */}
+      <div className="mt-2 grid grid-cols-4 gap-0.5 lg:grid-cols-5">
         {pages.map((p) => {
           const active = current?.href === p.href;
           return (
@@ -116,81 +168,84 @@ function MenuBody({ onNavigate }: { onNavigate: () => void }) {
               key={p.href}
               href={p.href}
               onClick={onNavigate}
+              title={p.label}
               className={cn(
-                "flex h-10 items-center gap-2.5 rounded-xl px-3 transition-colors",
-                active
-                  ? "bg-muted font-medium text-foreground"
-                  : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                "group flex flex-col items-center gap-1 rounded-xl py-2 transition-colors",
+                active ? "text-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
               )}
             >
-              <p.icon className={cn("size-4", active && "text-primary")} />
-              {p.short ?? p.label}
+              <span
+                className={cn(
+                  "grid size-9 place-items-center rounded-xl transition-transform group-hover:-translate-y-0.5",
+                  active ? "bg-primary text-primary-foreground shadow-[0_6px_14px_-6px_var(--primary)]" : "bg-muted/70",
+                )}
+              >
+                <p.icon className="size-[17px]" />
+              </span>
+              <span className={cn("max-w-full truncate px-0.5 text-[11px] leading-none", active && "font-semibold")}>
+                {p.short ?? p.label}
+              </span>
             </Link>
           );
         })}
       </div>
 
-      <FocusPicker onDone={onNavigate} />
-
-      <MenuModePicker />
-
-      <p className="px-4 pt-4 pb-1.5 text-xs text-muted-foreground">Tema</p>
-      <div className="mx-2 grid grid-cols-3 gap-1 rounded-xl bg-muted/60 p-1">
-        {THEMES.map((t) => {
-          const active = mounted && theme === t.id;
-          return (
-            <button
-              key={t.id}
-              onClick={() => setTheme(t.id)}
-              className={cn(
-                "relative flex h-9 items-center justify-center gap-1.5 rounded-lg transition-colors",
-                active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {active && (
-                <motion.span
-                  layoutId="theme-seg"
-                  className="shadow-soft absolute inset-0 rounded-lg border border-border bg-card"
-                  transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                />
-              )}
-              <t.icon className="relative size-3.5" />
-              <span className="relative">{t.label}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="mt-3 border-t border-border p-2">
-        <button
+      {/* Hızlı düğmeler */}
+      <div className="mt-2 grid grid-cols-3 gap-1.5 border-t border-border pt-2.5 pb-1.5 lg:grid-cols-4">
+        <FocusTile onDone={onNavigate} />
+        <Tile
+          className="hidden lg:flex"
+          title="Sol menü (Ctrl B) · dokun: değiştir"
+          onClick={() => setMenu(MENU_NEXT[menu])}
+          icon={
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.span
+                key={menu}
+                initial={{ opacity: 0, rotate: -20 }}
+                animate={{ opacity: 1, rotate: 0 }}
+                exit={{ opacity: 0, rotate: 20 }}
+                transition={{ duration: 0.15 }}
+              >
+                <MenuIcon className="size-4" />
+              </motion.span>
+            </AnimatePresence>
+          }
+          label="Menü"
+          sub={MENU_INFO[menu].label}
+        />
+        <Tile
+          title="Güni ile turu başlat"
           onClick={() => {
             onNavigate();
             startTour();
           }}
-          className="flex h-10 w-full items-center gap-2.5 rounded-xl px-3 text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
-        >
-          <Compass className="size-4" />
-          Rehberi başlat
-        </button>
-        <button
+          icon={<Compass className="size-4" />}
+          label="Rehber"
+        />
+        <Tile
+          title="Avatarını değiştir"
           onClick={() => {
             onNavigate();
             setPicker(true);
           }}
-          className="flex h-10 w-full items-center gap-2.5 rounded-xl px-3 text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
-        >
-          <Smile className="size-4" />
-          Avatarını değiştir
-        </button>
-        <Link
-          href="/giris"
-          className="flex h-10 w-full items-center gap-2.5 rounded-xl px-3 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
-        >
-          <LogOut className="size-4" />
-          Çıkış yap
-        </Link>
+          icon={<Smile className="size-4" />}
+          label="Avatar"
+        />
       </div>
     </div>
+  );
+}
+
+function LogoutButton() {
+  return (
+    <Link
+      href="/giris"
+      title="Çıkış yap"
+      className="flex h-8 items-center gap-1.5 rounded-full px-2.5 text-xs text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+    >
+      <LogOut className="size-3.5" />
+      Çıkış
+    </Link>
   );
 }
 
@@ -251,8 +306,9 @@ export function ProfileCapsule() {
             transition={{ type: "spring", stiffness: 460, damping: 34 }}
             className="absolute top-[calc(100%+0.5rem)] right-0 z-50 w-[22rem] origin-top-right overflow-hidden rounded-[22px] border border-border bg-card pb-1 shadow-[0_30px_70px_-20px_rgb(var(--shadow-color)/0.4)]"
           >
-            <div className="px-4 pt-3.5 pb-2">
-              <p className="truncate text-xs text-muted-foreground">{viewer.email}</p>
+            <div className="flex items-center gap-2 pt-2.5 pr-2 pb-2 pl-4">
+              <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{viewer.email}</p>
+              <LogoutButton />
             </div>
             <MenuBody onNavigate={() => setOpen(false)} />
           </motion.div>
@@ -280,12 +336,13 @@ export function MobileProfileButton() {
       <Sheet open={open} onClose={() => setOpen(false)}>
         <div className="flex items-center gap-3 px-5 pt-2 pb-3">
           <Avatar name={viewer.name} size="lg" />
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <p className="font-display text-lg font-semibold tracking-tight">{viewer.name}</p>
             <p className="text-sm text-muted-foreground">
               {ROLE_LABEL[viewer.role]} · {viewer.title}
             </p>
           </div>
+          <LogoutButton />
         </div>
         <div className="pb-4">
           <MenuBody onNavigate={() => setOpen(false)} />

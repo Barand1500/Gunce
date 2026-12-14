@@ -106,7 +106,7 @@ export const STEPS: TourStep[] = [
   {
     id: "profile",
     title: "Profil menüsü",
-    text: "Avatarını seç, temayı değiştir, odak moduna geç. Odaktayken bildirimler susar, ekip seni 🎧 ile görür.",
+    text: "Tüm sayfalar ve hızlı düğmeler burada: odak modu, menü görünümü, avatar. Odaktayken bildirimler susar, ekip seni 🎧 ile görür.",
     mood: "happy",
     desktop: ["profile"],
     mobile: ["profile"],
