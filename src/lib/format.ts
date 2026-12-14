@@ -55,3 +55,22 @@ export function initials(name: string) {
 export function firstName(name: string) {
   return name.split(" ")[0];
 }
+
+/** İstanbul saatine göre günün saati, ondalıklı (10:30 → 10.5) */
+export function clockHours(iso: string) {
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: TIME_ZONE, hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(
+    new Date(iso),
+  );
+  const h = Number(parts.find((p) => p.type === "hour")?.value ?? 0) % 24;
+  const m = Number(parts.find((p) => p.type === "minute")?.value ?? 0);
+  return h + m / 60;
+}
+
+/** "1 sa 20 dk" / "45 dk" */
+export function formatDuration(ms: number) {
+  const mins = Math.max(0, Math.round(ms / 60_000));
+  if (mins < 60) return `${mins} dk`;
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return m ? `${h} sa ${m} dk` : `${h} sa`;
+}

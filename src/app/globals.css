@@ -40,6 +40,16 @@
   --color-sunset-4: var(--sunset-4);
   --color-glass: var(--glass);
   --color-brand-foreground: var(--brand-foreground);
+  --color-file-doc: var(--file-doc);
+  --color-file-pdf: var(--file-pdf);
+  --color-file-sheet: var(--file-sheet);
+  --color-file-slide: var(--file-slide);
+  --color-file-archive: var(--file-archive);
+  --color-file-image: var(--file-image);
+  --color-file-video: var(--file-video);
+  --color-file-code: var(--file-code);
+  --color-file-data: var(--file-data);
+  --color-file-text: var(--file-text);
 
   --radius-sm: calc(var(--radius) - 6px);
   --radius-md: calc(var(--radius) - 3px);

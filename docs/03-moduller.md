@@ -54,3 +54,28 @@ Harici API kullanmayan, **kural tabanlı** içgörü motoru. Örnekler:
 - **Otomatik raporlar:** günlük/haftalık özet e-postası, alıcılar.
 - **Depolama:** dosya başına limit, video limiti, toplam kota, kullanım göstergesi;
   tarihe/türe göre **toplu temizleme** (resim/video silme).
+
+## 11. Sohbet — `chat`
+- Patron ↔ çalışan birebir ve ekip grubu yazışması (WhatsApp benzeri)
+- Okundu bilgisi, hazır yanıtlar, görsel ekleme
+- Gerçek zamanlı iletim: Aşama 8'de SSE/WebSocket
+
+## 12. Canlı takip — `live` (patron, şube müdürü)
+- Kim Günce'nin hangi ekranında, ne yapıyor (yalnızca uygulama içi; bilgisayara erişim yok)
+- Ofis haritası (avatarlar ekranlar arasında geçer), son hareketler, günün çizelgesi
+- Şu an simülasyon; gerçekte her sayfa geçişi sunucuya bildirilecek
+
+## 13. Çizelge — `schedule`
+- Kişi × saat zaman çizelgesi (odak, toplantı, inceleme, mola, destek)
+- Masaüstünde yakınlaştırılabilir ızgara, mobilde kişi başı ajanda
+
+## 14. Dosyalar — `files`
+- Proje klasörleri (cam klasör), tüm yüklemeler, dosya türü simgeleri
+- Depolama kullanımı, çoklu seçip silme
+
+## 15. Mola odası — `mola`
+- Balon patlatma, XOX düellosu, refleks, öğle yemeği sıralaması
+- Skor tabloları; çok oyunculu mod sunucuda gerçek zamanlı bağlantıyla
+
+## 16. Profil ve avatar
+- 15 hazır avatar (SVG, renkleri token'lardan); profil menüsünden veya Ayarlar › Profil'den seçilir

@@ -15,3 +15,6 @@
 | 2026-12-14 | Veritabanı sunucuya geçişte; o zamana kadar örnek veri | Önce arayüz; yerelde MySQL kurulmayacak |
 | 2026-12-14 | Kanban için @dnd-kit, istemci durumu için zustand | Hafif, erişilebilir (klavye/dokunmatik), React 19 uyumlu |
 | 2026-12-14 | Sunucu saat dilimi Europe/Istanbul (`TZ`) | "Bugün" hesapları gece yarısına göre yapılıyor |
+| 2026-12-14 | Avatarlar: hazır SVG set (fotoğraf yükleme yok) | Tutarlı, sevimli görünüm; depolama gerektirmez; renkler token'dan |
+| 2026-12-14 | Canlı takip yalnızca uygulama içi ekranları gösterir | AnyDesk yerine; çalışanın bilgisayarına erişim yok |
+| 2026-12-14 | Sohbet/canlı/oyun gerçek zamanlılığı Aşama 8'de | Şimdilik istemcide simülasyon; arayüz değişmeden bağlanacak |

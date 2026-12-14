@@ -1,0 +1,255 @@
+"use client";
+
+import { AnimatePresence, motion } from "motion/react";
+import { Check, CheckCheck, ChevronLeft } from "lucide-react";
+import { Fragment, useEffect, useRef } from "react";
+import { Avatar, AvatarStack } from "@/components/ui/avatar";
+import { dayKey, dayLabel, firstName, formatTime } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import type { ChatData } from "@/server/repo";
+import type { ChatMessage } from "@/server/types";
+import { isEmojiOnly, statusLine, type ThreadInfo } from "../model";
+import { AUTO_REPLIES, useChat } from "../store";
+import { Composer, type Draft } from "./composer";
+import { GroupMark, PresenceDot } from "./thread-list";
+
+const sunset = { background: "linear-gradient(135deg, var(--sunset-2), var(--sunset-1))" };
+
+export function ThreadPane({ info, data, onBack }: { info: ThreadInfo; data: ChatData; onBack?: () => void }) {
+  const { thread, messages, other, presence } = info;
+  const viewerId = data.viewer.id;
+  const send = useChat((s) => s.send);
+  const markRead = useChat((s) => s.markRead);
+  const typingId = useChat((s) => s.typing[thread.id]);
+  const setTyping = useChat((s) => s.setTyping);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const firstPaint = useRef(true);
+  const userOf = (id: string) => data.users.find((u) => u.id === id);
+  const last = messages.at(-1);
+
+  // Açık konuşma okundu sayılır
+  useEffect(() => {
+    if (last) markRead(thread.id, last.createdAt);
+  }, [thread.id, last, markRead]);
+
+  // Yeni mesajda en alta kay
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: firstPaint.current ? "auto" : "smooth" });
+    firstPaint.current = false;
+  }, [messages.length, typingId, thread.id]);
+
+  useEffect(() => {
+    firstPaint.current = true;
+  }, [thread.id]);
+
+  const onSend = (d: Draft) => {
+    const at = new Date();
+    send({
+      id: `local-${at.getTime()}`,
+      threadId: thread.id,
+      authorId: viewerId,
+      body: d.body,
+      createdAt: at.toISOString(),
+      readBy: [viewerId],
+      attachment: d.image ? { id: `att-${at.getTime()}`, kind: "IMAGE", name: d.image.name, size: d.image.size, url: d.image.url } : undefined,
+    });
+
+    // Örnek yanıt: DM'de karşı taraf, grupta çevrimiçi biri
+    const online = data.presence.filter((p) => p.status === "ONLINE" && p.userId !== viewerId && thread.memberIds.includes(p.userId));
+    const replier = other?.id ?? online[Math.floor(Math.random() * online.length)]?.userId;
+    if (!replier || (thread.kind === "GROUP" && Math.random() < 0.4)) return;
+    window.setTimeout(() => setTyping(thread.id, replier), 700);
+    window.setTimeout(() => {
+      setTyping(thread.id, undefined);
+      const t = new Date();
+      send({
+        id: `local-${t.getTime()}-r`,
+        threadId: thread.id,
+        authorId: replier,
+        body: AUTO_REPLIES[Math.floor(Math.random() * AUTO_REPLIES.length)],
+        createdAt: t.toISOString(),
+        readBy: thread.memberIds,
+      });
+    }, 2100);
+  };
+
+  const online = data.presence.filter((p) => p.status !== "OFFLINE" && thread.memberIds.includes(p.userId)).length;
+  const typer = typingId ? userOf(typingId) : undefined;
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      {/* Başlık */}
+      <header className="flex shrink-0 items-center gap-3 border-b border-border px-3 py-3 lg:px-5">
+        {onBack && (
+          <button onClick={onBack} aria-label="Geri" className="-ml-1 grid size-9 place-items-center rounded-full hover:bg-muted lg:hidden">
+            <ChevronLeft className="size-5" />
+          </button>
+        )}
+        <div className="relative">
+          {other ? <Avatar name={other.name} size="md" /> : <GroupMark className="size-10" />}
+          {presence && <PresenceDot status={presence.status} />}
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-display text-base font-semibold tracking-tight">{info.title}</p>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.p
+              key={typer ? "typing" : "status"}
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.18 }}
+              className={cn("truncate text-xs", typer ? "font-medium text-primary" : "text-muted-foreground")}
+            >
+              {typer
+                ? `${thread.kind === "GROUP" ? firstName(typer.name) + " " : ""}yazıyor…`
+                : other
+                  ? statusLine(presence, data.now)
+                  : `${thread.memberIds.length} üye · ${online} çevrimiçi`}
+            </motion.p>
+          </AnimatePresence>
+        </div>
+        {thread.kind === "GROUP" && (
+          <div className="hidden sm:block">
+            <AvatarStack names={thread.memberIds.map((id) => userOf(id)?.name ?? "")} max={5} size="sm" />
+          </div>
+        )}
+      </header>
+
+      {/* Mesajlar */}
+      <div
+        ref={scrollRef}
+        className="min-h-0 flex-1 overflow-y-auto px-3 py-4 lg:px-6"
+        style={{ backgroundImage: "radial-gradient(color-mix(in srgb, var(--foreground) 7%, transparent) 1px, transparent 1.2px)", backgroundSize: "22px 22px" }}
+      >
+        <div className="mx-auto flex max-w-3xl flex-col gap-0.5">
+          {messages.map((m, i) => {
+            const prev = messages[i - 1];
+            const newDay = !prev || dayKey(prev.createdAt) !== dayKey(m.createdAt);
+            const firstOfRun =
+              newDay || prev.authorId !== m.authorId || Date.parse(m.createdAt) - Date.parse(prev.createdAt) > 5 * 60_000;
+            const later = messages.slice(i + 1).some((x) => x.authorId !== viewerId);
+            return (
+              <Fragment key={m.id}>
+                {newDay && (
+                  <div className="sticky top-0 z-10 my-3 flex justify-center">
+                    <span className="rounded-full border border-border bg-card/90 px-3 py-1 text-[11px] font-medium text-muted-foreground shadow-soft backdrop-blur-md" suppressHydrationWarning>
+                      {dayLabel(m.createdAt, data.now)}
+                    </span>
+                  </div>
+                )}
+                <Bubble
+                  m={m}
+                  mine={m.authorId === viewerId}
+                  firstOfRun={firstOfRun}
+                  group={thread.kind === "GROUP"}
+                  authorName={userOf(m.authorId)?.name ?? ""}
+                  read={m.authorId === viewerId && (later || thread.memberIds.every((id) => m.readBy.includes(id)))}
+                  animate={m.id.startsWith("local-")}
+                />
+              </Fragment>
+            );
+          })}
+
+          <AnimatePresence>
+            {typer && (
+              <motion.div
+                key="typing"
+                initial={{ opacity: 0, y: 10, scale: 0.9 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.9 }}
+                transition={{ type: "spring", stiffness: 500, damping: 32 }}
+                className={cn("mt-2 flex items-end gap-2", thread.kind === "GROUP" && "pl-0")}
+              >
+                {thread.kind === "GROUP" && <Avatar name={typer.name} size="sm" />}
+                <div className="flex items-center gap-1 rounded-2xl rounded-bl-md bg-muted px-4 py-3">
+                  {[0, 1, 2].map((d) => (
+                    <motion.span
+                      key={d}
+                      className="size-1.5 rounded-full bg-muted-foreground"
+                      animate={{ y: [0, -4, 0], opacity: [0.4, 1, 0.4] }}
+                      transition={{ duration: 0.9, repeat: Infinity, delay: d * 0.15 }}
+                    />
+                  ))}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      </div>
+
+      <Composer onSend={onSend} placeholder={other ? `${firstName(other.name)} kişisine yaz…` : "Gruba yaz…"} />
+    </div>
+  );
+}
+
+function Bubble({
+  m,
+  mine,
+  firstOfRun,
+  group,
+  authorName,
+  read,
+  animate,
+}: {
+  m: ChatMessage;
+  mine: boolean;
+  firstOfRun: boolean;
+  group: boolean;
+  authorName: string;
+  read: boolean;
+  animate: boolean;
+}) {
+  const emoji = !m.attachment && isEmojiOnly(m.body);
+  const showAuthor = group && !mine && firstOfRun;
+
+  return (
+    <motion.div
+      initial={animate ? { opacity: 0, y: 14, scale: 0.92 } : false}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{ type: "spring", stiffness: 520, damping: 32 }}
+      style={{ transformOrigin: mine ? "bottom right" : "bottom left" }}
+      className={cn("flex items-end gap-2", mine ? "justify-end" : "justify-start", firstOfRun && "mt-2.5")}
+    >
+      {group && !mine && (showAuthor ? <Avatar name={authorName} size="sm" className="mb-0.5" /> : <span className="w-8 shrink-0" />)}
+      <div
+        className={cn(
+          "relative max-w-[80%] text-sm leading-relaxed lg:max-w-[68%]",
+          emoji
+            ? "px-1 text-4xl leading-tight"
+            : cn(
+                "rounded-2xl px-3.5 py-2 shadow-[0_1px_1px_rgb(var(--shadow-color)/0.06)]",
+                mine ? "text-brand-foreground" : "bg-muted text-foreground",
+                firstOfRun && (mine ? "rounded-tr-md" : "rounded-tl-md"),
+              ),
+          m.attachment && "p-1.5",
+        )}
+        style={mine && !emoji ? sunset : undefined}
+      >
+        {showAuthor && <p className="mb-0.5 text-xs font-semibold text-primary">{firstName(authorName)}</p>}
+        {m.attachment?.url && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={m.attachment.url} alt={m.attachment.name} className="max-h-64 w-full rounded-xl object-cover" />
+        )}
+        <span className={cn("whitespace-pre-wrap break-words", m.attachment && m.body && "block px-2 pt-1.5")}>{m.body}</span>
+        <span
+          className={cn(
+            "float-right ml-2.5 inline-flex translate-y-1.5 items-center gap-0.5 text-[10px] tabular-nums",
+            emoji ? "text-xs text-muted-foreground" : mine ? "text-brand-foreground/75" : "text-muted-foreground",
+            m.attachment && "mr-1.5 mb-1",
+          )}
+          suppressHydrationWarning
+        >
+          {formatTime(m.createdAt)}
+          {mine &&
+            (read ? (
+              <CheckCheck className={cn("size-3.5", emoji ? "text-info" : "text-brand-foreground")} strokeWidth={2.4} />
+            ) : (
+              <Check className="size-3.5" />
+            ))}
+        </span>
+      </div>
+    </motion.div>
+  );
+}

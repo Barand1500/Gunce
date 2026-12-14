@@ -1,6 +1,7 @@
 "use client";
 
-import { CalendarClock } from "lucide-react";
+import { CalendarDays, Flag } from "lucide-react";
+import { Scribble } from "@/components/motion/scribble";
 import { Avatar } from "@/components/ui/avatar";
 import { ColorDot } from "@/components/ui/badge";
 import { formatDate } from "@/lib/format";
@@ -19,6 +20,56 @@ export function PriorityBars({ priority }: { priority: Task["priority"] }) {
   );
 }
 
+/** Öncelik etiketi: bayrak + ad, öncelik renginde yumuşak zemin. */
+const PRIORITY_CHIP: Record<Task["priority"], string> = {
+  LOW: "bg-muted text-muted-foreground",
+  MEDIUM: "bg-info/12 text-info",
+  HIGH: "bg-warning/15 text-warning",
+  URGENT: "bg-destructive/12 text-destructive",
+};
+
+export function PriorityChip({ priority }: { priority: Task["priority"] }) {
+  return (
+    <span className={cn("inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium", PRIORITY_CHIP[priority])}>
+      <Flag className="size-3" />
+      {PRIORITY[priority].label}
+    </span>
+  );
+}
+
+/** Küçük ilerleme halkası */
+function Ring({ value }: { value: number }) {
+  const r = 5.5;
+  const c = 2 * Math.PI * r;
+  return (
+    <svg viewBox="0 0 14 14" className="size-3.5 -rotate-90">
+      <circle cx="7" cy="7" r={r} fill="none" strokeWidth="2" className="stroke-muted" />
+      <circle
+        cx="7"
+        cy="7"
+        r={r}
+        fill="none"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeDasharray={c}
+        strokeDashoffset={c * (1 - value / 100)}
+        className={cn("transition-[stroke-dashoffset] duration-700", value >= 100 ? "stroke-success" : "stroke-foreground/70")}
+      />
+    </svg>
+  );
+}
+
+const DAY = 86_400_000;
+
+function dueInfo(t: Task, now: string) {
+  if (!t.dueDate || t.status === "DONE") return null;
+  const key = (iso: string) => formatDate(iso, { year: "numeric", month: "2-digit", day: "2-digit" });
+  if (key(t.dueDate) === key(now)) return { label: "Bugün", className: "text-warning font-medium" };
+  if (key(t.dueDate) === key(new Date(Date.parse(now) + DAY).toISOString())) return { label: "Yarın", className: "text-warning font-medium" };
+  if (Date.parse(t.dueDate) < Date.parse(now)) return { label: "Gecikti", className: "text-destructive font-semibold" };
+  return { label: formatDate(t.dueDate), className: "text-muted-foreground" };
+}
+
 export function TaskCard({
   task: t,
   project,
@@ -34,50 +85,45 @@ export function TaskCard({
   dragging?: boolean;
   className?: string;
 }) {
-  const overdue = t.status !== "DONE" && t.dueDate && Date.parse(t.dueDate) < Date.parse(now);
-  const dueToday = t.dueDate && formatDate(t.dueDate, { dateStyle: "short" }) === formatDate(now, { dateStyle: "short" });
+  const due = dueInfo(t, now);
+  const progress = t.status === "DONE" ? 100 : (t.progress ?? 0);
 
   return (
     <div
       className={cn(
-        "rounded-xl border border-border bg-card p-3.5 shadow-soft transition-[box-shadow,transform] duration-200",
+        "rounded-xl border border-border bg-card p-3.5 shadow-[0_1px_2px_rgb(var(--shadow-color)/0.05)] transition-[box-shadow,transform,border-color] duration-200 hover:border-muted-foreground/25",
         dragging && "rotate-[2.5deg] shadow-[0_24px_50px_-12px_rgb(var(--shadow-color)/0.35)] ring-2 ring-primary/40",
         className,
       )}
     >
-      <div className="flex items-start gap-2">
-        <p className={cn("flex-1 text-sm leading-snug font-medium", t.status === "DONE" && "text-muted-foreground line-through")}>{t.title}</p>
-        <PriorityBars priority={t.priority} />
+      <div className="flex flex-wrap items-center gap-1.5">
+        <PriorityChip priority={t.priority} />
+        {project && (
+          <span className="inline-flex max-w-full items-center gap-1.5 rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+            <ColorDot color={project.color} className="size-1.5" />
+            <span className="truncate">{project.name}</span>
+          </span>
+        )}
       </div>
-      {project && (
-        <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
-          <ColorDot color={project.color} />
-          {project.name}
-        </p>
-      )}
-      <div className="mt-3 flex items-center justify-between gap-2">
-        <div className="flex flex-wrap gap-1">
-          {t.tags.map((tag) => (
-            <span key={tag} className="rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-              {tag}
-            </span>
-          ))}
-        </div>
-        <div className="flex items-center gap-2">
-          {t.dueDate && t.status !== "DONE" && (
-            <span
-              className={cn(
-                "flex items-center gap-1 text-[11px]",
-                overdue ? "font-semibold text-destructive" : dueToday ? "font-medium text-warning" : "text-muted-foreground",
-              )}
-              suppressHydrationWarning
-            >
-              <CalendarClock className="size-3" />
-              {overdue ? "Gecikti" : dueToday ? "Bugün" : formatDate(t.dueDate)}
-            </span>
-          )}
-          {assignee && <Avatar name={assignee.name} size="xs" />}
-        </div>
+      <p className="mt-2.5 text-sm leading-snug font-semibold">
+        <Scribble done={t.status === "DONE"}>{t.title}</Scribble>
+      </p>
+      {t.description && <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{t.description}</p>}
+      <div className="mt-3 flex items-center gap-3 border-t border-border/70 pt-3 text-[11px]">
+        {due ? (
+          <span className={cn("flex items-center gap-1", due.className)} suppressHydrationWarning>
+            <CalendarDays className="size-3.5" />
+            {due.label}
+          </span>
+        ) : t.status === "DONE" ? (
+          <span className="text-success">Bitti</span>
+        ) : null}
+        <span className="flex items-center gap-1 font-mono text-muted-foreground">
+          <Ring value={progress} />
+          {progress}%
+        </span>
+        <span className="flex-1" />
+        {assignee && <Avatar name={assignee.name} size="sm" className="size-7" />}
       </div>
     </div>
   );

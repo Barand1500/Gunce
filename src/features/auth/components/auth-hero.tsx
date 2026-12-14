@@ -5,7 +5,7 @@ import { useRef } from "react";
 import { GunceLogo } from "@/components/brand/gunce-logo";
 import { useIntroReady, useMounted } from "@/components/brand/intro";
 import { Aurora } from "@/components/motion/aurora";
-import { CityRoute } from "@/components/motion/city-route";
+import { Cappadocia } from "@/components/motion/cappadocia";
 import { RollingNumber } from "@/components/motion/rolling-number";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { cn, todayParts } from "@/lib/utils";
@@ -82,13 +82,14 @@ export function DesktopHero() {
         {ready && <GunceLogo size={34} animated tone="light" />}
       </div>
 
-      <div className="relative">
+      {ready && <Cappadocia className="absolute inset-x-0 bottom-0 h-[52%] w-full" delay={0.5} />}
+
+      <div className="relative -mt-16">
         <TodayStamp delay={0.3} />
-        {ready && <CityRoute className="mt-8 w-full max-w-md" delay={0.6} />}
       </div>
 
       <motion.p
-        className="relative font-serif text-3xl italic"
+        className="relative font-serif text-3xl italic drop-shadow-[0_2px_12px_rgb(0_0_0/0.25)]"
         initial={{ opacity: 0, y: 10 }}
         animate={ready ? { opacity: 0.92, y: 0 } : {}}
         transition={{ duration: 0.9, delay: 1.2, ease: ease.out }}
@@ -105,7 +106,7 @@ export function MobileHero() {
 
   return (
     <div
-      className="grain relative flex h-[44dvh] min-h-[300px] flex-col justify-between overflow-hidden px-6 pt-[max(env(safe-area-inset-top),1.25rem)] pb-14 text-brand-foreground lg:hidden"
+      className="grain relative flex h-[46dvh] min-h-[320px] flex-col justify-start gap-5 overflow-hidden px-6 pt-[max(env(safe-area-inset-top),1.25rem)] pb-14 text-brand-foreground lg:hidden"
       style={sunsetBg}
     >
       <Aurora intensity={0.8} />
@@ -113,9 +114,9 @@ export function MobileHero() {
         {ready ? <GunceLogo size={28} animated tone="light" /> : <div className="h-7" />}
         <ThemeToggle className="border-white/20 bg-white/10 text-brand-foreground hover:bg-white/20" />
       </div>
-      <div className="relative flex items-end justify-between gap-4">
+      {ready && <Cappadocia compact className="absolute inset-x-0 bottom-0 h-[58%] w-full" delay={0.3} />}
+      <div className="relative">
         <TodayStamp compact delay={0.2} />
-        {ready && <CityRoute className="-mr-4 -mb-4 w-40 opacity-90" delay={0.4} />}
       </div>
     </div>
   );

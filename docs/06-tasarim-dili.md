@@ -68,3 +68,19 @@ npx shadcn@latest add "<21st.dev bileşen linki>"
 
 Eklenen bileşen otomatik olarak `tokens.css` renklerini kullanır. Bileşen içinde sabit
 renk varsa token'a çevrilmelidir.
+
+## Avatarlar
+- `src/components/avatars/presets.ts` — 15 karakter (Kahve, Zeytin, Simit, Nar, Fındık, Lokum, Badem, Pamuk, Bal, Tarçın, Karamel, Limon, Çay, İncir, Kayısı)
+- Çizim `avatar-art.tsx` içinde; ten/saç/zemin renkleri `--av-*` token'larından
+- Yeni avatar eklemek: `AVATARS` dizisine bir satır (saç modeli, gözler, ağız, aksesuarlar)
+
+## Diğer token grupları
+- `--sky-*`, `--sun`, `--moon` → gece/gündüz düğmesi
+- `--file-*` → dosya türü rozetleri (PDF, XLS, ZIP…)
+
+## İmza animasyonlar
+- Giriş: Kapadokya sahnesi (peribacaları, balonlar, batan güneş)
+- Gece/gündüz düğmesi: gece perdesi kayar, ay doğar
+- Mobil alt menü: sürüklenebilir "boncuk"
+- Tamamlanan iş: elle karalanmış üstü çizili yazı (`Scribble`)
+- Profil kapsülü: tıklanınca menüye dönüşür

@@ -1,7 +1,7 @@
 "use client";
 
 import { create } from "zustand";
-import type { Comment, DailyReport, ReportStatus, TaskStatus } from "@/server/types";
+import type { Comment, DailyReport, ReportStatus, Task, TaskStatus } from "@/server/types";
 
 /**
  * İstemci tarafı çalışma alanı durumu.
@@ -20,6 +20,8 @@ type State = {
   addedReports: DailyReport[];
   reportPatches: Record<string, ReportPatch>;
   taskStatus: Record<string, TaskStatus>;
+  addedTasks: Task[];
+  avatarPickerOpen: boolean;
   toasts: Toast[];
 
   setComposer: (open: boolean) => void;
@@ -29,6 +31,8 @@ type State = {
   addComment: (id: string, c: Comment) => void;
   toggleReaction: (id: string) => void;
   moveTask: (id: string, status: TaskStatus) => void;
+  addTask: (t: Task) => void;
+  setAvatarPicker: (open: boolean) => void;
   toast: (text: string, tone?: Toast["tone"]) => void;
   dismiss: (id: number) => void;
 };
@@ -41,6 +45,8 @@ export const useWorkspace = create<State>((set, get) => ({
   addedReports: [],
   reportPatches: {},
   taskStatus: {},
+  addedTasks: [],
+  avatarPickerOpen: false,
   toasts: [],
 
   setComposer: (composerOpen) => set({ composerOpen }),
@@ -60,6 +66,8 @@ export const useWorkspace = create<State>((set, get) => ({
       reportPatches: { ...s.reportPatches, [id]: { ...s.reportPatches[id], reacted: !s.reportPatches[id]?.reacted } },
     })),
   moveTask: (id, status) => set((s) => ({ taskStatus: { ...s.taskStatus, [id]: status } })),
+  addTask: (t) => set((s) => ({ addedTasks: [...s.addedTasks, t] })),
+  setAvatarPicker: (avatarPickerOpen) => set({ avatarPickerOpen }),
   toast: (text, tone = "success") => {
     const id = ++toastId;
     set((s) => ({ toasts: [...s.toasts, { id, text, tone }] }));
@@ -86,3 +94,10 @@ export function useMergedReports(server: DailyReport[]) {
 }
 
 export type MergedReport = ReturnType<typeof useMergedReports>[number];
+
+/** Sunucudaki görevleri istemcide eklenen/taşınan görevlerle birleştirir. */
+export function useMergedTasks(server: Task[]) {
+  const added = useWorkspace((s) => s.addedTasks);
+  const status = useWorkspace((s) => s.taskStatus);
+  return [...server, ...added].map((t) => ({ ...t, status: status[t.id] ?? t.status }));
+}

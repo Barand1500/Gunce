@@ -1,9 +1,11 @@
 "use client";
 
 import { motion } from "motion/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { AvatarPicker } from "@/components/avatars/avatar-picker";
 import { ReportComposer } from "@/features/reports/components/report-composer";
 import type { ShellData } from "@/server/repo";
+import { useProfile } from "@/stores/profile";
 import { CommandPalette } from "./command-palette";
 import { MobileNav } from "./mobile-nav";
 import { ReminderModal } from "./reminder-modal";
@@ -14,6 +16,11 @@ import { MobileHeader, Topbar } from "./topbar";
 
 export function AppShell({ shell, children }: { shell: ShellData; children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
+
+  // Tarayıcıda saklanan kişisel tercihler (avatar) — hidrasyondan sonra okunur
+  useEffect(() => {
+    useProfile.persist.rehydrate();
+  }, []);
 
   return (
     <ShellProvider value={shell}>
@@ -33,6 +40,7 @@ export function AppShell({ shell, children }: { shell: ShellData; children: Reac
         <ReportComposer />
         <CommandPalette />
         <ReminderModal />
+        <AvatarPicker name={shell.viewer.name} />
         <Toaster />
       </div>
     </ShellProvider>

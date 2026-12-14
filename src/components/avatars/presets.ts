@@ -1,0 +1,60 @@
+/**
+ * Günce hazır avatarları — 15 karakter.
+ * Renkler token dosyasından gelir (--av-*, --chart-*, --sunset-*); burada yalnızca
+ * hangi parçanın hangi token'ı kullandığı tanımlanır.
+ */
+
+export type HairStyle =
+  | "short"
+  | "side"
+  | "spiky"
+  | "curly"
+  | "afro"
+  | "long"
+  | "bob"
+  | "bun"
+  | "ponytail"
+  | "buzz"
+  | "bald"
+  | "hijab"
+  | "beanie"
+  | "cap";
+
+export type Extra = "glasses-round" | "glasses-square" | "beard" | "mustache" | "headphones" | "freckles" | "blush" | "earring";
+
+export type AvatarSpec = {
+  id: string;
+  /** Sevimli Türkçe ad — seçicide gösterilir */
+  name: string;
+  bg: 1 | 2 | 3 | 4 | 5 | 6;
+  skin: 1 | 2 | 3 | 4;
+  hair: 1 | 2 | 3 | 4 | 5 | 6;
+  hairStyle: HairStyle;
+  eyes: "dot" | "happy" | "wink" | "sleepy";
+  mouth: "smile" | "grin" | "small" | "open";
+  extras: Extra[];
+  /** Kıyafet rengi (CSS değişkeni) */
+  shirt: string;
+  /** Şapka / başörtüsü rengi */
+  hat?: string;
+};
+
+export const AVATARS: AvatarSpec[] = [
+  { id: "kahve", name: "Kahve", bg: 4, skin: 2, hair: 5, hairStyle: "side", eyes: "dot", mouth: "smile", extras: ["beard", "glasses-square"], shirt: "var(--sunset-4)" },
+  { id: "zeytin", name: "Zeytin", bg: 2, skin: 2, hair: 1, hairStyle: "short", eyes: "dot", mouth: "smile", extras: ["glasses-round"], shirt: "var(--chart-4)" },
+  { id: "simit", name: "Simit", bg: 1, skin: 2, hair: 2, hairStyle: "cap", eyes: "happy", mouth: "grin", extras: ["blush"], shirt: "var(--chart-3)", hat: "var(--chart-1)" },
+  { id: "nar", name: "Nar", bg: 6, skin: 1, hair: 3, hairStyle: "long", eyes: "dot", mouth: "smile", extras: ["blush", "earring"], shirt: "var(--chart-1)" },
+  { id: "findik", name: "Fındık", bg: 3, skin: 3, hair: 2, hairStyle: "curly", eyes: "wink", mouth: "grin", extras: ["headphones"], shirt: "var(--sunset-3)" },
+  { id: "lokum", name: "Lokum", bg: 5, skin: 1, hair: 1, hairStyle: "bun", eyes: "dot", mouth: "small", extras: ["glasses-round", "blush"], shirt: "var(--chart-5)" },
+  { id: "badem", name: "Badem", bg: 4, skin: 2, hair: 1, hairStyle: "spiky", eyes: "dot", mouth: "smile", extras: ["headphones"], shirt: "var(--chart-3)" },
+  { id: "pamuk", name: "Pamuk", bg: 2, skin: 1, hair: 4, hairStyle: "ponytail", eyes: "happy", mouth: "smile", extras: ["freckles", "blush"], shirt: "var(--chart-1)" },
+  { id: "bal", name: "Bal", bg: 4, skin: 2, hair: 1, hairStyle: "hijab", eyes: "dot", mouth: "smile", extras: ["blush"], shirt: "var(--chart-3)", hat: "var(--chart-5)" },
+  { id: "tarcin", name: "Tarçın", bg: 1, skin: 4, hair: 1, hairStyle: "afro", eyes: "happy", mouth: "grin", extras: [], shirt: "var(--chart-4)" },
+  { id: "karamel", name: "Karamel", bg: 6, skin: 3, hair: 2, hairStyle: "bob", eyes: "dot", mouth: "smile", extras: ["glasses-square"], shirt: "var(--chart-3)" },
+  { id: "limon", name: "Limon", bg: 3, skin: 1, hair: 3, hairStyle: "beanie", eyes: "dot", mouth: "grin", extras: ["freckles"], shirt: "var(--sunset-3)", hat: "var(--chart-1)" },
+  { id: "cay", name: "Çay", bg: 1, skin: 3, hair: 1, hairStyle: "buzz", eyes: "dot", mouth: "smile", extras: ["mustache"], shirt: "var(--chart-1)" },
+  { id: "incir", name: "İncir", bg: 5, skin: 2, hair: 6, hairStyle: "long", eyes: "wink", mouth: "grin", extras: ["headphones", "blush"], shirt: "var(--sunset-3)" },
+  { id: "kayisi", name: "Kayısı", bg: 2, skin: 4, hair: 2, hairStyle: "bald", eyes: "sleepy", mouth: "smile", extras: ["beard", "glasses-round"], shirt: "var(--chart-5)" },
+];
+
+export const avatarById = (id?: string) => AVATARS.find((a) => a.id === id);

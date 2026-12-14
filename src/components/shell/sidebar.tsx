@@ -5,21 +5,21 @@ import { PanelLeftClose, PanelLeftOpen, PenLine } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { GunceLogo, GunceMark } from "@/components/brand/gunce-logo";
-import { Avatar } from "@/components/ui/avatar";
-import { ColorDot } from "@/components/ui/badge";
-import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { AvatarStack } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { useWorkspace } from "@/stores/workspace";
-import { activeNav, NAV } from "./nav";
+import { activeNav, NAV_GROUPS, navFor } from "./nav";
 import { useShell } from "./shell-context";
-
-const ROLE_LABEL = { OWNER: "Patron", MANAGER: "Şube Müdürü", EMPLOYEE: "Çalışan" } as const;
 
 export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const pathname = usePathname();
   const current = activeNav(pathname);
-  const { viewer, projects } = useShell();
+  const { viewer, presence, users, unreadChat } = useShell();
   const openComposer = useWorkspace((s) => s.setComposer);
+  const items = navFor(viewer.role);
+  const online = presence.filter((p) => p.status !== "OFFLINE" && p.userId !== viewer.id);
+  const nameOf = (id: string) => users.find((u) => u.id === id)?.name ?? "";
+  const canWatch = viewer.role !== "EMPLOYEE";
 
   return (
     <motion.aside
@@ -45,12 +45,10 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
         </div>
 
         {/* Rapor yaz */}
-        <div className="px-3 pt-1 pb-3">
+        <div className="px-3 pt-1 pb-2">
           <button
             onClick={() => openComposer(true)}
-            className={cn(
-              "group relative flex h-11 w-full items-center justify-center gap-2 overflow-hidden rounded-xl text-sm font-medium text-brand-foreground shadow-[0_8px_20px_-8px_var(--primary)] transition-transform active:scale-[0.98]",
-            )}
+            className="group relative flex h-11 w-full items-center justify-center gap-2 overflow-hidden rounded-xl text-sm font-medium text-brand-foreground shadow-[0_8px_20px_-8px_var(--primary)] transition-transform active:scale-[0.98]"
             style={{ background: "linear-gradient(135deg, var(--sunset-2), var(--sunset-1))" }}
             title="Bugün ne yaptın?"
           >
@@ -61,86 +59,100 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
         </div>
 
         {/* Menü */}
-        <nav className="space-y-0.5 px-3">
-          {NAV.map((item) => {
-            const active = current?.href === item.href;
+        <nav className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+          {NAV_GROUPS.map((g) => {
+            const list = items.filter((i) => i.group === g.id);
+            if (!list.length) return null;
             return (
-              <Link
-                key={item.href}
-                href={item.href}
-                title={collapsed ? item.label : undefined}
-                className={cn(
-                  "relative flex h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors",
-                  collapsed && "justify-center px-0",
-                  active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+              <div key={g.id} className="mt-3 first:mt-1">
+                {g.label && !collapsed && (
+                  <p className="px-3 pb-1.5 font-mono text-[10px] tracking-[0.2em] text-muted-foreground/70 uppercase">{g.label}</p>
                 )}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="nav-pill"
-                    className="absolute inset-0 rounded-xl bg-muted"
-                    transition={{ type: "spring", stiffness: 420, damping: 36 }}
-                  />
-                )}
-                {active && (
-                  <motion.span
-                    layoutId="nav-bar"
-                    className="absolute top-2.5 bottom-2.5 left-0 w-[3px] rounded-full bg-primary"
-                    transition={{ type: "spring", stiffness: 420, damping: 36 }}
-                  />
-                )}
-                <item.icon className={cn("relative size-[18px] shrink-0", active && "text-primary")} />
-                {!collapsed && <span className="relative">{item.label}</span>}
-              </Link>
+                {g.label && collapsed && <div className="mx-auto mb-2 h-px w-6 bg-border" />}
+                <div className="space-y-0.5">
+                  {list.map((item) => {
+                    const active = current?.href === item.href;
+                    const badge = item.href === "/sohbet" ? unreadChat : 0;
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        title={collapsed ? item.label : undefined}
+                        className={cn(
+                          "relative flex h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors",
+                          collapsed && "justify-center px-0",
+                          active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        {active && (
+                          <motion.span
+                            layoutId="nav-pill"
+                            className="absolute inset-0 rounded-xl bg-muted"
+                            transition={{ type: "spring", stiffness: 420, damping: 36 }}
+                          />
+                        )}
+                        {active && (
+                          <motion.span
+                            layoutId="nav-bar"
+                            className="absolute top-2.5 bottom-2.5 left-0 w-[3px] rounded-full bg-primary"
+                            transition={{ type: "spring", stiffness: 420, damping: 36 }}
+                          />
+                        )}
+                        <item.icon className={cn("relative size-[18px] shrink-0", active && "text-primary")} />
+                        {!collapsed && <span className="relative flex-1">{item.label}</span>}
+                        {item.screen === "canli" && !collapsed && (
+                          <span className="relative flex size-2">
+                            <span className="absolute inset-0 animate-ping rounded-full bg-primary/60" />
+                            <span className="relative size-2 rounded-full bg-primary" />
+                          </span>
+                        )}
+                        {badge > 0 && (
+                          <span
+                            className={cn(
+                              "relative grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 font-mono text-[10px] font-semibold text-primary-foreground",
+                              collapsed && "absolute top-0.5 right-1.5 h-4 min-w-4 px-1",
+                            )}
+                          >
+                            {badge}
+                          </span>
+                        )}
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
             );
           })}
         </nav>
 
-        {/* Projeler */}
-        {!collapsed && (
-          <div className="mt-6 min-h-0 flex-1 overflow-y-auto px-3">
-            <p className="px-3 pb-2 font-mono text-[10px] tracking-[0.2em] text-muted-foreground/80 uppercase">Projeler</p>
-            <div className="space-y-0.5">
-              {projects.map((p) => {
-                const active = pathname === `/projeler/${p.id}`;
-                return (
-                  <Link
-                    key={p.id}
-                    href={`/projeler/${p.id}`}
-                    className={cn(
-                      "flex h-9 items-center gap-3 rounded-lg px-3 text-sm transition-colors",
-                      active ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
-                    )}
-                  >
-                    <ColorDot color={p.color} />
-                    <span className="truncate">{p.name}</span>
-                  </Link>
-                );
-              })}
-            </div>
-          </div>
-        )}
-        {collapsed && <div className="flex-1" />}
-
-        {/* Kullanıcı */}
-        <div className={cn("flex shrink-0 items-center gap-3 border-t border-border p-3", collapsed && "flex-col")}>
-          {collapsed && (
-            <button
-              onClick={onToggle}
-              aria-label="Menüyü genişlet"
-              className="grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+        {/* Kim çevrimiçi */}
+        <div className={cn("shrink-0 border-t border-border p-3", collapsed && "flex flex-col items-center gap-2")}>
+          {collapsed ? (
+            <>
+              <button
+                onClick={onToggle}
+                aria-label="Menüyü genişlet"
+                className="grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <PanelLeftOpen className="size-[18px]" />
+              </button>
+              <span className="font-mono text-xs text-success">{online.length}</span>
+            </>
+          ) : (
+            <Link
+              href={canWatch ? "/canli" : "/sohbet"}
+              className="group flex items-center gap-3 rounded-xl p-2 transition-colors hover:bg-muted/60"
             >
-              <PanelLeftOpen className="size-[18px]" />
-            </button>
+              <AvatarStack names={online.map((p) => nameOf(p.userId))} max={3} size="xs" />
+              <span className="min-w-0 flex-1 leading-tight">
+                <span className="flex items-center gap-1.5 text-sm font-medium whitespace-nowrap">
+                  <span className="size-1.5 rounded-full bg-success" />
+                  {online.length} kişi çevrimiçi
+                </span>
+                <span className="text-xs text-muted-foreground">{canWatch ? "Canlı takibe git" : "Sohbete katıl"}</span>
+              </span>
+            </Link>
           )}
-          <Avatar name={viewer.name} size="sm" />
-          {!collapsed && (
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium">{viewer.name}</p>
-              <p className="truncate text-xs text-muted-foreground">{ROLE_LABEL[viewer.role]}</p>
-            </div>
-          )}
-          <ThemeToggle className="size-9" />
         </div>
       </div>
     </motion.aside>

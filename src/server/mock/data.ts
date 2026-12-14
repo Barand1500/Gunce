@@ -3,6 +3,7 @@
  * Kişiler ve projeler tamamen kurgusaldır. Tarihler "şimdi"ye göre üretilir,
  * böylece ekranlar her gün canlı görünür. Rastgelelik tohumludur: her istekte aynı sonuç.
  */
+import { buildExtras } from "./extra";
 import type { Branch, DailyReport, Notification, Project, Task, User } from "../types";
 
 function seeded(seed: number) {
@@ -24,14 +25,14 @@ export const branches: Branch[] = [
 ];
 
 export const users: User[] = [
-  { id: "u-owner", name: "Murat Yılmaz", email: "murat@guzelteknoloji.com", role: "OWNER", title: "Genel Müdür", branchId: "ant" },
-  { id: "u-mgr", name: "Emre Koç", email: "emre@guzelteknoloji.com", role: "MANAGER", title: "Yazılım Ekip Lideri", branchId: "nev" },
-  { id: "u-ahmet", name: "Ahmet Kaya", email: "ahmet@guzelteknoloji.com", role: "EMPLOYEE", title: "Frontend Geliştirici", branchId: "nev" },
-  { id: "u-elif", name: "Elif Demir", email: "elif@guzelteknoloji.com", role: "EMPLOYEE", title: "Backend Geliştirici", branchId: "nev" },
-  { id: "u-burak", name: "Burak Şahin", email: "burak@guzelteknoloji.com", role: "EMPLOYEE", title: "Mobil Geliştirici", branchId: "nev" },
-  { id: "u-zeynep", name: "Zeynep Arslan", email: "zeynep@guzelteknoloji.com", role: "EMPLOYEE", title: "UI/UX Tasarımcı", branchId: "nev" },
-  { id: "u-can", name: "Can Öztürk", email: "can@guzelteknoloji.com", role: "EMPLOYEE", title: "Full-stack Geliştirici", branchId: "nev" },
-  { id: "u-selin", name: "Selin Aydın", email: "selin@guzelteknoloji.com", role: "EMPLOYEE", title: "Test & Kalite", branchId: "nev" },
+  { id: "u-owner", name: "Murat Yılmaz", email: "murat@guzelteknoloji.com", role: "OWNER", title: "Genel Müdür", branchId: "ant", avatar: "kahve" },
+  { id: "u-mgr", name: "Emre Koç", email: "emre@guzelteknoloji.com", role: "MANAGER", title: "Yazılım Ekip Lideri", branchId: "nev", avatar: "zeytin" },
+  { id: "u-ahmet", name: "Ahmet Kaya", email: "ahmet@guzelteknoloji.com", role: "EMPLOYEE", title: "Frontend Geliştirici", branchId: "nev", avatar: "simit" },
+  { id: "u-elif", name: "Elif Demir", email: "elif@guzelteknoloji.com", role: "EMPLOYEE", title: "Backend Geliştirici", branchId: "nev", avatar: "nar" },
+  { id: "u-burak", name: "Burak Şahin", email: "burak@guzelteknoloji.com", role: "EMPLOYEE", title: "Mobil Geliştirici", branchId: "nev", avatar: "findik" },
+  { id: "u-zeynep", name: "Zeynep Arslan", email: "zeynep@guzelteknoloji.com", role: "EMPLOYEE", title: "UI/UX Tasarımcı", branchId: "nev", avatar: "lokum" },
+  { id: "u-can", name: "Can Öztürk", email: "can@guzelteknoloji.com", role: "EMPLOYEE", title: "Full-stack Geliştirici", branchId: "nev", avatar: "badem" },
+  { id: "u-selin", name: "Selin Aydın", email: "selin@guzelteknoloji.com", role: "EMPLOYEE", title: "Test & Kalite", branchId: "nev", avatar: "pamuk" },
 ];
 
 /** Raporlama yapan ekip (Nevşehir) */
@@ -255,6 +256,38 @@ export function buildMockData(now: Date) {
     T("t24", "Hata kayıtlarının önceliklendirilmesi", "kasa-pro", "u-selin", "IN_PROGRESS", "MEDIUM", 1, ["test"]),
   ];
 
+  const DESC: Record<string, string> = {
+    t1: "Nakit + kart, iki parçalı ödeme",
+    t2: "ESC/POS komutları ve kâğıt sonu uyarısı",
+    t3: "Müşteri geri bildirimleriyle 2. tur",
+    t4: "142 senaryo, 3 hata kaydı",
+    t5: "İnternet yokken satış, sonra eşitle",
+    t6: "Arama 3 kat hızlandı",
+    t7: "Çoklu seçim ve toplu onay",
+    t8: "Aylık ekstre, imzalı PDF",
+    t9: "Excel şablonu ve doğrulama",
+    t10: "Özet kartlar ve son siparişler",
+    t11: "Bayi, müdür, admin rolleri",
+    t12: "6.7 ve 5.5 inç setleri",
+    t13: "İzin akışı ve sessiz bildirim",
+    t14: "Masadan tek dokunuşla çağrı",
+    t15: "8 cihazda tam tur",
+    t16: "Metinler, gizlilik, ekran görüntüleri",
+    t17: "Stok değişince anlık bildirim",
+    t18: "Satıcı paneli üzerinden başvuru",
+    t19: "Günlük özet, hata listesi",
+    t20: "Menü, üst bar, mobil gezinme",
+    t21: "Patron, müdür, çalışan yetkileri",
+    t22: "Açılış ve giriş geçişleri",
+    t23: "Neler iyi gitti, neler gelişmeli",
+    t24: "Kritik hatalar önce",
+  };
+  const PROGRESS: Record<Task["status"], number> = { TODO: 0, IN_PROGRESS: 40, REVIEW: 90, DONE: 100 };
+  tasks.forEach((x, i) => {
+    x.description = DESC[x.id];
+    x.progress = x.status === "IN_PROGRESS" ? 20 + ((i * 17) % 60) : PROGRESS[x.status];
+  });
+
   // ─── Günlük raporlar (son 7 gün) ──────────────────────────
   const reports: DailyReport[] = [];
   const skipToday = new Set(["u-burak", "u-selin"]); // asistan "rapor girmedi" uyarısı için
@@ -316,7 +349,8 @@ export function buildMockData(now: Date) {
     { id: "n4", type: "APPROVED", title: "Sürüm yayında", body: "Mobil Sipariş 1.4.2 mağazaya gönderildi.", href: "/projeler/mobil-siparis", createdAt: iso(t - 20 * H), read: true },
   ];
 
-  return { now: iso(t), branches, users, projects, tasks, reports, notifications };
+  const base = { now: iso(t), branches, users, projects, tasks, reports, notifications };
+  return { ...base, ...buildExtras(base, t, sod) };
 }
 
 export type MockData = ReturnType<typeof buildMockData>;

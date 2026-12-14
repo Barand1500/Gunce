@@ -1,0 +1,130 @@
+"use client";
+
+import { AnimatePresence, motion } from "motion/react";
+import { Check, Shuffle } from "lucide-react";
+import { useState } from "react";
+import { Avatar } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Sheet } from "@/components/ui/sheet";
+import { cn } from "@/lib/utils";
+import { useProfile } from "@/stores/profile";
+import { useWorkspace } from "@/stores/workspace";
+import { useAvatarId } from "./avatar-registry";
+import { AvatarArt } from "./avatar-art";
+import { AVATARS, avatarById } from "./presets";
+
+/** 15 hazır avatar arasından seçim ızgarası (ayarlar sayfasında da kullanılır). */
+export function AvatarGrid({ value, onChange, className }: { value?: string; onChange: (id: string) => void; className?: string }) {
+  return (
+    <div className={cn("grid grid-cols-5 gap-2.5 sm:gap-3", className)}>
+      {AVATARS.map((a, i) => {
+        const active = a.id === value;
+        return (
+          <motion.button
+            key={a.id}
+            type="button"
+            onClick={() => onChange(a.id)}
+            aria-label={a.name}
+            aria-pressed={active}
+            initial={{ opacity: 0, scale: 0.6, y: 8 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={{ type: "spring", stiffness: 420, damping: 22, delay: i * 0.025 }}
+            whileHover={{ y: -4, rotate: i % 2 ? 4 : -4 }}
+            whileTap={{ scale: 0.88 }}
+            className="group relative flex flex-col items-center gap-1"
+          >
+            <span
+              className={cn(
+                "relative block aspect-square w-full overflow-hidden rounded-full ring-offset-2 ring-offset-card transition-shadow",
+                active ? "ring-[3px] ring-primary" : "ring-1 ring-border group-hover:ring-primary/40",
+              )}
+            >
+              <AvatarArt spec={a} className="size-full" />
+            </span>
+            <AnimatePresence>
+              {active && (
+                <motion.span
+                  initial={{ scale: 0 }}
+                  animate={{ scale: 1 }}
+                  exit={{ scale: 0 }}
+                  className="absolute -top-0.5 -right-0.5 grid size-5 place-items-center rounded-full bg-primary text-primary-foreground ring-2 ring-card"
+                >
+                  <Check className="size-3" strokeWidth={3} />
+                </motion.span>
+              )}
+            </AnimatePresence>
+            <span className={cn("text-[11px] font-medium", active ? "text-foreground" : "text-muted-foreground")}>{a.name}</span>
+          </motion.button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Avatar seçme paneli — profil menüsünden açılır. */
+export function AvatarPicker({ name }: { name: string }) {
+  const open = useWorkspace((s) => s.avatarPickerOpen);
+  const setOpen = useWorkspace((s) => s.setAvatarPicker);
+  const toast = useWorkspace((s) => s.toast);
+  const setAvatar = useProfile((s) => s.setAvatar);
+  const current = useAvatarId(name);
+  const [draft, setDraft] = useState<string | undefined>();
+  const selected = draft ?? current;
+  const spec = avatarById(selected);
+
+  const close = () => {
+    setOpen(false);
+    setDraft(undefined);
+  };
+
+  return (
+    <Sheet open={open} onClose={close} title="Avatarını seç">
+      <div className="px-5 pb-6">
+        <div className="flex items-center gap-4 rounded-2xl bg-muted/60 p-4">
+          <AnimatePresence mode="popLayout" initial={false}>
+            <motion.div
+              key={selected}
+              initial={{ scale: 0.5, rotate: -20, opacity: 0 }}
+              animate={{ scale: 1, rotate: 0, opacity: 1 }}
+              exit={{ scale: 0.5, rotate: 20, opacity: 0 }}
+              transition={{ type: "spring", stiffness: 380, damping: 20 }}
+            >
+              <Avatar name={name} avatar={selected} size="xl" className="shadow-soft" />
+            </motion.div>
+          </AnimatePresence>
+          <div className="min-w-0 flex-1">
+            <p className="font-display text-lg font-semibold tracking-tight">{spec?.name ?? "Avatar yok"}</p>
+            <p className="text-sm text-muted-foreground">Herkes seni böyle görecek.</p>
+          </div>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Rastgele seç"
+            onClick={() => {
+              const others = AVATARS.filter((a) => a.id !== selected);
+              setDraft(others[Math.floor(Math.random() * others.length)].id);
+            }}
+          >
+            <Shuffle className="size-4" />
+          </Button>
+        </div>
+        <AvatarGrid value={selected} onChange={setDraft} className="mt-5" />
+        <div className="mt-6 flex justify-end gap-2">
+          <Button variant="ghost" onClick={close}>
+            Vazgeç
+          </Button>
+          <Button
+            disabled={!draft || draft === current}
+            onClick={() => {
+              if (draft) setAvatar(name, draft);
+              toast("Yeni avatarın hazır ✨");
+              close();
+            }}
+          >
+            Kaydet
+          </Button>
+        </div>
+      </div>
+    </Sheet>
+  );
+}

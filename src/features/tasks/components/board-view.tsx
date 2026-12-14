@@ -13,6 +13,7 @@ import {
   type DragEndEvent,
 } from "@dnd-kit/core";
 import { AnimatePresence, motion } from "motion/react";
+import { MoreHorizontal, Plus } from "lucide-react";
 import { useId, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge, ColorDot } from "@/components/ui/badge";
@@ -21,7 +22,7 @@ import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { BoardData } from "@/server/repo";
 import type { Task, TaskStatus } from "@/server/types";
-import { useWorkspace } from "@/stores/workspace";
+import { useMergedTasks, useWorkspace } from "@/stores/workspace";
 import { PRIORITY, TASK_COLUMNS } from "../constants";
 import { PriorityBars, TaskCard } from "./task-card";
 
@@ -43,24 +44,100 @@ function DraggableTask({ task, children, onOpen }: { task: Task; children: React
   );
 }
 
-function Column({ id, children, count }: { id: TaskStatus; children: React.ReactNode; count: number }) {
+const COL_DOT: Record<TaskStatus, string> = {
+  TODO: "bg-muted-foreground",
+  IN_PROGRESS: "bg-primary",
+  REVIEW: "bg-info",
+  DONE: "bg-success",
+};
+
+function AddTask({ onAdd }: { onAdd: (title: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState("");
+  const submit = () => {
+    if (title.trim()) onAdd(title.trim());
+    setTitle("");
+    setOpen(false);
+  };
+  return (
+    <AnimatePresence mode="wait" initial={false}>
+      {open ? (
+        <motion.form
+          key="form"
+          initial={{ opacity: 0, y: -4 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0 }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit();
+          }}
+          className="shadow-soft rounded-xl border border-primary/40 bg-card p-2"
+        >
+          <input
+            autoFocus
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            onBlur={submit}
+            onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
+            placeholder="Görev adı…"
+            className="h-9 w-full bg-transparent px-1.5 text-sm outline-none placeholder:text-muted-foreground"
+          />
+        </motion.form>
+      ) : (
+        <motion.button
+          key="btn"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          onClick={() => setOpen(true)}
+          className="flex h-9 items-center gap-2 rounded-xl px-2.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        >
+          <Plus className="size-4" />
+          Görev ekle
+        </motion.button>
+      )}
+    </AnimatePresence>
+  );
+}
+
+function Column({
+  id,
+  children,
+  count,
+  onAdd,
+}: {
+  id: TaskStatus;
+  children: React.ReactNode;
+  count: number;
+  onAdd: (title: string) => void;
+}) {
   const { setNodeRef, isOver } = useDroppable({ id });
   const col = TASK_COLUMNS.find((c) => c.id === id)!;
   return (
-    <div className="flex w-[84vw] shrink-0 snap-center flex-col sm:w-80 lg:w-auto lg:min-w-0 lg:flex-1">
-      <div className="mb-3 flex items-center gap-2 px-1">
-        <col.icon className={cn("size-4", col.iconClass)} />
+    <div
+      className={cn(
+        "flex w-[84vw] shrink-0 snap-center flex-col rounded-2xl border bg-muted/35 p-2.5 transition-colors duration-200 sm:w-80 lg:w-auto lg:min-w-0 lg:flex-1",
+        isOver ? "border-primary/50 bg-primary/5" : "border-border/70",
+      )}
+    >
+      <div className="mb-2.5 flex items-center gap-2 px-1.5 pt-1">
+        <span className={cn("size-2 rounded-full", COL_DOT[id])} />
         <h2 className="text-sm font-semibold">{col.label}</h2>
-        <span className="rounded-full bg-muted px-2 font-mono text-xs text-muted-foreground">{count}</span>
+        <span className="rounded-md bg-card px-1.5 font-mono text-[11px] text-muted-foreground ring-1 ring-border">
+          {count}
+        </span>
+        <span className="flex-1" />
+        <button
+          aria-label="Sütun seçenekleri"
+          className="grid size-7 place-items-center rounded-lg text-muted-foreground hover:bg-card hover:text-foreground"
+        >
+          <MoreHorizontal className="size-4" />
+        </button>
       </div>
-      <div
-        ref={setNodeRef}
-        className={cn(
-          "flex min-h-40 flex-1 flex-col gap-2.5 rounded-2xl border border-dashed p-2.5 transition-colors duration-200",
-          isOver ? "border-primary/60 bg-primary/5" : "border-transparent bg-muted/40",
-        )}
-      >
+      <div ref={setNodeRef} className="flex min-h-32 flex-1 flex-col gap-2.5">
         {children}
+      </div>
+      <div className="mt-2">
+        <AddTask onAdd={onAdd} />
       </div>
     </div>
   );
@@ -68,6 +145,8 @@ function Column({ id, children, count }: { id: TaskStatus; children: React.React
 
 export function BoardView({ data }: { data: BoardData }) {
   const overrides = useWorkspace((s) => s.taskStatus);
+  const addTask = useWorkspace((s) => s.addTask);
+  const merged = useMergedTasks(data.tasks);
   const moveTask = useWorkspace((s) => s.moveTask);
   const toast = useWorkspace((s) => s.toast);
   const dndId = useId();
@@ -82,17 +161,17 @@ export function BoardView({ data }: { data: BoardData }) {
     useSensor(KeyboardSensor),
   );
 
-  const tasks = data.tasks
-    .map((t) => ({ ...t, status: overrides[t.id] ?? t.status }))
-    .filter((t) => (!projectFilter || t.projectId === projectFilter) && (!personFilter || t.assigneeId === personFilter));
+  const tasks = merged.filter(
+    (t) => (!projectFilter || t.projectId === projectFilter) && (!personFilter || t.assigneeId === personFilter),
+  );
   const projectOf = (id: string) => data.projects.find((p) => p.id === id);
   const userOf = (id: string) => data.users.find((u) => u.id === id);
   const active = tasks.find((t) => t.id === activeId);
-  const opened = data.tasks.map((t) => ({ ...t, status: overrides[t.id] ?? t.status })).find((t) => t.id === openId);
+  const opened = merged.find((t) => t.id === openId);
   const assignees = data.users.filter((u) => data.tasks.some((t) => t.assigneeId === u.id));
 
   const move = (id: string, status: TaskStatus) => {
-    const task = data.tasks.find((t) => t.id === id);
+    const task = merged.find((t) => t.id === id);
     const current = overrides[id] ?? task?.status;
     if (!task || current === status) return;
     moveTask(id, status);
@@ -117,7 +196,11 @@ export function BoardView({ data }: { data: BoardData }) {
             <button
               key={u.id}
               onClick={() => setPersonFilter(personFilter === u.id ? null : u.id)}
-              className={cn("shrink-0 rounded-full transition-all", personFilter && personFilter !== u.id && "opacity-35", personFilter === u.id && "ring-2 ring-primary ring-offset-2 ring-offset-background")}
+              className={cn(
+                "shrink-0 rounded-full transition-all",
+                personFilter && personFilter !== u.id && "opacity-35",
+                personFilter === u.id && "ring-2 ring-primary ring-offset-2 ring-offset-background",
+              )}
             >
               <Avatar name={u.name} size="sm" />
             </button>
@@ -134,7 +217,9 @@ export function BoardView({ data }: { data: BoardData }) {
               onClick={() => setProjectFilter(projectFilter === p.id ? null : p.id)}
               className={cn(
                 "flex h-8 shrink-0 items-center gap-2 rounded-full border px-3 text-xs font-medium transition-colors",
-                projectFilter === p.id ? "border-primary/40 bg-primary/10 text-foreground" : "border-border bg-card text-muted-foreground hover:text-foreground",
+                projectFilter === p.id
+                  ? "border-primary/40 bg-primary/10 text-foreground"
+                  : "border-border bg-card text-muted-foreground hover:text-foreground",
               )}
             >
               <ColorDot color={p.color} />
@@ -143,16 +228,45 @@ export function BoardView({ data }: { data: BoardData }) {
           ))}
       </div>
 
-      <DndContext id={dndId} sensors={sensors} onDragStart={(e) => setActiveId(String(e.active.id))} onDragEnd={onDragEnd} onDragCancel={() => setActiveId(null)}>
+      <DndContext
+        id={dndId}
+        sensors={sensors}
+        onDragStart={(e) => setActiveId(String(e.active.id))}
+        onDragEnd={onDragEnd}
+        onDragCancel={() => setActiveId(null)}
+      >
         <div className="-mx-4 mt-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-4 lg:mx-0 lg:px-0">
           {TASK_COLUMNS.map((col) => {
             const list = tasks.filter((t) => t.status === col.id);
             return (
-              <Column key={col.id} id={col.id} count={list.length}>
+              <Column
+                key={col.id}
+                id={col.id}
+                count={list.length}
+                onAdd={(title) => {
+                  addTask({
+                    id: `new-${Date.now()}`,
+                    title,
+                    projectId: projectFilter ?? data.projects.find((p) => p.status === "ACTIVE")!.id,
+                    assigneeId: personFilter ?? data.users.find((u) => u.role === "EMPLOYEE")!.id,
+                    status: col.id,
+                    priority: "MEDIUM",
+                    createdAt: new Date().toISOString(),
+                    tags: [],
+                    progress: col.id === "DONE" ? 100 : 0,
+                  });
+                  toast("Görev eklendi");
+                }}
+              >
                 <AnimatePresence initial={false}>
                   {list.map((t) => (
                     <DraggableTask key={t.id} task={t} onOpen={() => setOpenId(t.id)}>
-                      <TaskCard task={t} project={projectOf(t.projectId)} assignee={userOf(t.assigneeId)} now={data.now} />
+                      <TaskCard
+                        task={t}
+                        project={projectOf(t.projectId)}
+                        assignee={userOf(t.assigneeId)}
+                        now={data.now}
+                      />
                     </DraggableTask>
                   ))}
                 </AnimatePresence>
@@ -161,7 +275,15 @@ export function BoardView({ data }: { data: BoardData }) {
           })}
         </div>
         <DragOverlay dropAnimation={{ duration: 220, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }}>
-          {active && <TaskCard task={active} project={projectOf(active.projectId)} assignee={userOf(active.assigneeId)} now={data.now} dragging />}
+          {active && (
+            <TaskCard
+              task={active}
+              project={projectOf(active.projectId)}
+              assignee={userOf(active.assigneeId)}
+              now={data.now}
+              dragging
+            />
+          )}
         </DragOverlay>
       </DndContext>
 
@@ -194,7 +316,9 @@ export function BoardView({ data }: { data: BoardData }) {
               <div className="rounded-xl bg-muted/60 p-3">
                 <dt className="text-xs text-muted-foreground">Teslim</dt>
                 <dd className="mt-1 font-medium" suppressHydrationWarning>
-                  {opened.dueDate ? formatDate(opened.dueDate, { day: "numeric", month: "long", weekday: "short" }) : "—"}
+                  {opened.dueDate
+                    ? formatDate(opened.dueDate, { day: "numeric", month: "long", weekday: "short" })
+                    : "—"}
                 </dd>
               </div>
               <div className="rounded-xl bg-muted/60 p-3">
@@ -213,7 +337,9 @@ export function BoardView({ data }: { data: BoardData }) {
                     onClick={() => move(opened.id, c.id)}
                     className={cn(
                       "relative flex h-11 items-center justify-center gap-2 rounded-xl border text-sm font-medium transition-colors",
-                      opened.status === c.id ? "border-primary bg-primary/10 text-foreground" : "border-border text-muted-foreground hover:text-foreground",
+                      opened.status === c.id
+                        ? "border-primary bg-primary/10 text-foreground"
+                        : "border-border text-muted-foreground hover:text-foreground",
                     )}
                   >
                     <c.icon className={cn("size-4", c.iconClass)} />

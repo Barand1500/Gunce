@@ -14,6 +14,8 @@ export type User = {
   role: Role;
   title: string;
   branchId: string;
+  /** Seçili hazır avatar (yoksa baş harfler gösterilir) */
+  avatar?: string;
 };
 
 export type ProjectStatus = "PLANNING" | "ACTIVE" | "ON_HOLD" | "DONE";
@@ -50,6 +52,10 @@ export type Task = {
   createdAt: string;
   doneAt?: string;
   tags: string[];
+  /** Kısa açıklama */
+  description?: string;
+  /** İlerleme yüzdesi (0–100) */
+  progress?: number;
 };
 
 export type AttachmentKind = "IMAGE" | "VIDEO" | "FILE";
@@ -92,3 +98,74 @@ export type Notification = {
 
 export type InsightTone = "positive" | "warning" | "neutral" | "info";
 export type Insight = { id: string; tone: InsightTone; icon: string; text: string; href?: string };
+
+/* ─── Avatar ─────────────────────────────────────────────── */
+/** Hazır avatar kimliği — bkz. src/components/avatars/presets.ts */
+export type AvatarId = string;
+
+/* ─── Canlı durum (kim, hangi ekranda) ───────────────────── */
+export type ScreenKey =
+  | "panel"
+  | "akis"
+  | "gorevler"
+  | "projeler"
+  | "sohbet"
+  | "dosyalar"
+  | "cizelge"
+  | "mola"
+  | "canli"
+  | "ayarlar";
+export type PresenceStatus = "ONLINE" | "IDLE" | "OFFLINE";
+export type Presence = {
+  userId: string;
+  status: PresenceStatus;
+  screen: ScreenKey;
+  /** "Ödeme ekranı görevine bakıyor", "Balon patlatıyor" gibi kısa açıklama */
+  detail: string;
+  since: string;
+};
+export type ActivityEvent = { id: string; userId: string; screen: ScreenKey; detail: string; at: string };
+
+/* ─── Sohbet ─────────────────────────────────────────────── */
+export type ChatThread = {
+  id: string;
+  kind: "DM" | "GROUP";
+  /** Grup adı (DM'de karşı tarafın adı kullanılır) */
+  name?: string;
+  memberIds: string[];
+  pinned?: boolean;
+};
+export type ChatMessage = {
+  id: string;
+  threadId: string;
+  authorId: string;
+  body: string;
+  createdAt: string;
+  attachment?: Attachment;
+  /** Okuyan kişi kimlikleri */
+  readBy: string[];
+};
+
+/* ─── Çizelge (günün zaman blokları) ─────────────────────── */
+export type ScheduleKind = "FOCUS" | "MEETING" | "REVIEW" | "BREAK" | "SUPPORT";
+export type ScheduleBlock = {
+  id: string;
+  userId: string;
+  kind: ScheduleKind;
+  title: string;
+  start: string;
+  end: string;
+  projectId?: string;
+};
+
+/* ─── Dosyalar ───────────────────────────────────────────── */
+export type FileItem = Attachment & {
+  projectId?: string;
+  userId: string;
+  createdAt: string;
+  reportId?: string;
+};
+
+/* ─── Mola odası ─────────────────────────────────────────── */
+export type GameKey = "balon" | "refleks" | "xox" | "siralama";
+export type GameScore = { userId: string; game: GameKey; value: number; at: string };

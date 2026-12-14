@@ -40,7 +40,10 @@ export async function getShellData() {
     unread: d.notifications.filter((n) => !n.read).length,
     notifications: d.notifications,
     projects: d.projects.filter((p) => p.status !== "DONE").map(({ id, name, color }) => ({ id, name, color })),
-    users: d.users.map(({ id, name, title }) => ({ id, name, title })),
+    users: d.users.map(({ id, name, title, avatar, role }) => ({ id, name, title, avatar, role })),
+    presence: d.presence,
+    /** Sohbette okunmamış mesaj sayısı (patron için) */
+    unreadChat: d.messages.filter((m) => !m.readBy.includes(viewer.id)).length,
   };
 }
 
@@ -90,6 +93,11 @@ export async function getDashboard() {
     insights: computeInsights({ now, team, projects: d.projects, tasks: d.tasks, reports: d.reports }),
     projects: d.projects.filter((p) => p.status === "ACTIVE"),
     latestReports: d.reports.slice(0, 4),
+    /** Yaklaşan / geciken işler (7 gün) */
+    upcoming: d.tasks
+      .filter((x) => x.status !== "DONE" && x.dueDate && Date.parse(x.dueDate) - t < 7 * DAY)
+      .sort((a, b) => a.dueDate!.localeCompare(b.dueDate!))
+      .slice(0, 6),
   };
 }
 
@@ -129,6 +137,52 @@ export async function getBoard() {
   return { now: d.now, users: d.users, projects: d.projects, tasks: d.tasks };
 }
 
+/** Sohbet: konuşmalar + mesajlar. */
+export async function getChat() {
+  const d = await load();
+  const viewer = d.users.find((u) => u.role === "OWNER")!;
+  return { now: d.now, viewer, users: d.users, threads: d.threads, messages: d.messages, presence: d.presence };
+}
+
+/** Canlı takip: kim hangi ekranda + son hareketler + bugünkü çizelge. */
+export async function getLive() {
+  const d = await load();
+  const viewer = d.users.find((u) => u.role === "OWNER")!;
+  return { now: d.now, viewer, users: d.users, presence: d.presence, activity: d.activity, schedule: d.schedule, projects: d.projects };
+}
+
+/** Çizelge: bugünün zaman blokları. */
+export async function getSchedule() {
+  const d = await load();
+  const viewer = d.users.find((u) => u.role === "OWNER")!;
+  return { now: d.now, viewer, users: d.users.filter((u) => u.branchId === "nev"), schedule: d.schedule, projects: d.projects };
+}
+
+/** Dosyalar: proje klasörleri ve içerikleri. */
+export async function getFiles() {
+  const d = await load();
+  return {
+    now: d.now,
+    users: d.users,
+    projects: d.projects,
+    files: d.files,
+    /** Ayarlardaki depolama kotası (örnek) */
+    quota: 20 * 1024 ** 3,
+  };
+}
+
+/** Mola odası: skorlar ve odadaki kişiler. */
+export async function getMola() {
+  const d = await load();
+  const viewer = d.users.find((u) => u.role === "OWNER")!;
+  return { now: d.now, viewer, users: d.users, scores: d.scores, presence: d.presence };
+}
+
+export type ChatData = Awaited<ReturnType<typeof getChat>>;
+export type LiveData = Awaited<ReturnType<typeof getLive>>;
+export type ScheduleData = Awaited<ReturnType<typeof getSchedule>>;
+export type FilesData = Awaited<ReturnType<typeof getFiles>>;
+export type MolaData = Awaited<ReturnType<typeof getMola>>;
 export type DashboardData = Awaited<ReturnType<typeof getDashboard>>;
 export type FeedData = Awaited<ReturnType<typeof getFeed>>;
 export type ProjectsData = Awaited<ReturnType<typeof getProjects>>;

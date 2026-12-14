@@ -30,6 +30,11 @@ Durum: ✅ bitti · 🔄 sürüyor · ⏳ sırada
 - ✅ Ayarlar arayüzü: SMTP, hatırlatmalar, otomatik raporlar, depolama, şubeler
 - ✅ Kişiye özel hatırlatma kartı, iskelet yükleme ekranları, sayfa geçişleri
 
+## Aşama 2.5 — Ekip ve eğlence (örnek veriyle) ✅
+- Hazır avatarlar ve profil kapsülü, gece/gündüz düğmesi, boncuklu mobil menü
+- Sohbet, canlı takip, çizelge, dosyalar, mola odası
+- Görev panosu yenilendi; panelde "Yaklaşan işler"; girişte Kapadokya sahnesi
+
 ## Aşama 3 — Günlük raporlar ⏳
 - Rapor yazma, ortak akış
 - Dosya yükleme (resim/video/dosya), sürükle-bırak, Ctrl+V ile yapıştırma
@@ -52,5 +57,6 @@ Durum: ✅ bitti · 🔄 sürüyor · ⏳ sırada
 - Depolama limitleri, kullanım göstergesi, toplu temizleme
 
 ## Aşama 8 — Canlıya geçiş ⏳
+- Gerçek zamanlı katman (SSE/WebSocket): sohbet, canlı takip, çok oyunculu oyunlar
 - PWA (telefona kurulum), performans ve güvenlik kontrolü
 - CloudPanel deploy, ilk kullanıcıların oluşturulması

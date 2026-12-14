@@ -66,6 +66,46 @@
   --grain-opacity: 0.06;
   --shadow-color: 30 20 10;
 
+  /* Avatar illüstrasyonları — ten, saç, zemin */
+  --av-ink: #2a1d16;
+  --av-blush: #f08a7a;
+  --av-skin-1: #f9dcc6;
+  --av-skin-2: #eec09a;
+  --av-skin-3: #cf9467;
+  --av-skin-4: #8f5b3c;
+  --av-hair-1: #2b1d16;
+  --av-hair-2: #6b3f24;
+  --av-hair-3: #c4682f;
+  --av-hair-4: #e5bd6e;
+  --av-hair-5: #b9b2a8;
+  --av-hair-6: #7d4f96;
+  --av-bg-1: #f6d6c4;
+  --av-bg-2: #d8ead8;
+  --av-bg-3: #d5e5ee;
+  --av-bg-4: #f0e0b4;
+  --av-bg-5: #e5d9f0;
+  --av-bg-6: #f4d0d6;
+
+  /* Gece / gündüz düğmesi gökyüzü */
+  --sky-day-1: #f7d9a8;
+  --sky-day-2: #f2a97e;
+  --sky-night-1: #2a2140;
+  --sky-night-2: #120f22;
+  --sun: #f59a3c;
+  --moon: #f6e3a6;
+
+  /* Dosya türü rozetleri */
+  --file-doc: #3d74d6;
+  --file-pdf: #d8443a;
+  --file-sheet: #2f8a57;
+  --file-slide: #e0702f;
+  --file-archive: #8b55c9;
+  --file-image: #d24f8e;
+  --file-video: #2c9a6a;
+  --file-code: #e05a2b;
+  --file-data: #d4a020;
+  --file-text: #7a7068;
+
   /* Köşe yarıçapı */
   --radius: 0.9rem;
 }
@@ -117,4 +157,34 @@
   --glass: rgb(28 24 21 / 0.66);
   --grain-opacity: 0.08;
   --shadow-color: 0 0 0;
+
+  --av-ink: #24180f;
+  --av-blush: #f08a7a;
+  --av-skin-1: #f4d3bb;
+  --av-skin-2: #e4b48c;
+  --av-skin-3: #c4885c;
+  --av-skin-4: #85533a;
+  --av-hair-1: #1f1510;
+  --av-hair-2: #5e361e;
+  --av-hair-3: #b85f2a;
+  --av-hair-4: #d9b062;
+  --av-hair-5: #a8a197;
+  --av-hair-6: #74488c;
+  --av-bg-1: #5a3a2c;
+  --av-bg-2: #34503b;
+  --av-bg-3: #2f4a58;
+  --av-bg-4: #5a4b26;
+  --av-bg-5: #463a58;
+  --av-bg-6: #5a3038;
+
+  --file-doc: #5b8ff0;
+  --file-pdf: #ef5f52;
+  --file-sheet: #47a96f;
+  --file-slide: #f0874a;
+  --file-archive: #a473e0;
+  --file-image: #e46aa5;
+  --file-video: #40b583;
+  --file-code: #f07446;
+  --file-data: #e3b43a;
+  --file-text: #9a9087;
 }

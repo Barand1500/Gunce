@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "motion/react";
-import { BellRing, Building2, HardDrive, KeyRound, Mail, MailCheck, Newspaper, Server, Trash2, User } from "lucide-react";
+import { BellRing, Building2, HardDrive, KeyRound, Mail, MailCheck, Newspaper, Server, Smile, Trash2, User } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -10,6 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { useWorkspace } from "@/stores/workspace";
 import { ease } from "@/theme/motion";
+import { ProfileSection } from "./profile-section";
 
 /*
  * ⚠️ Arayüz hazır, kaydetme Aşama 7'de gelecek (ayarlar `Setting` tablosuna yazılacak,
@@ -17,6 +18,7 @@ import { ease } from "@/theme/motion";
  */
 
 const SECTIONS = [
+  { id: "profil", label: "Profil", icon: Smile },
   { id: "eposta", label: "E-posta", icon: Mail },
   { id: "hatirlatma", label: "Hatırlatmalar", icon: BellRing },
   { id: "raporlar", label: "Otomatik raporlar", icon: Newspaper },
@@ -108,6 +110,10 @@ export function SettingsView() {
         </nav>
 
         <div className="space-y-5">
+          <Section id="profil" icon={Smile} title="Profil ve avatar">
+            <ProfileSection />
+          </Section>
+
           <Section id="eposta" icon={Mail} title="E-posta (SMTP)">
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="SMTP sunucusu" icon={Server} defaultValue="mail.guzelteknoloji.com" />
