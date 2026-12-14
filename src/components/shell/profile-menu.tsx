@@ -17,7 +17,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { FocusBadge, useFocusActions, useTick } from "@/features/focus/components";
-import { clock, FOCUS_OPTIONS, useFocus } from "@/features/focus/store";
+import { clock, useFocus } from "@/features/focus/store";
 import { startTour } from "@/features/tour/store";
 import { Sheet } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
@@ -71,13 +71,57 @@ function Tile({
   );
 }
 
-/** Odak kutucuğu: dokun → başlat / bitir. Alttaki süreye dokununca süre değişir. */
+/** Seçilebilir odak süreleri (dk); null = ben kapatana kadar */
+const STEPS: (number | null)[] = [5, 10, 15, 20, 25, 30, 40, 45, 50, 60, 75, 90, 120, 150, 180, null];
+const LAST_KEY = "gunce-focus-last";
+
+/**
+ * Odak kutucuğu: tekerlekle (mobilde yukarı/aşağı kaydırarak, klavyede oklarla) süre ayarlanır,
+ * dokununca başlar. Açıkken geri sayım gösterir, dokununca biter.
+ */
 function FocusTile({ onDone }: { onDone: () => void }) {
   const mine = useFocus((s) => s.mine);
   const now = useTick(1000);
   const { start, stop } = useFocusActions();
-  const [opt, setOpt] = useState(0);
-  const o = FOCUS_OPTIONS[opt];
+  const [idx, setIdx] = useState(4); // 25 dk
+  const [dir, setDir] = useState(1);
+  const ref = useRef<HTMLButtonElement>(null);
+  const lastWheel = useRef(0);
+  const dragged = useRef(false);
+
+  // Son seçilen süre hatırlanır
+  useEffect(() => {
+    const saved = Number(localStorage.getItem(LAST_KEY));
+    const i = STEPS.indexOf(saved === -1 ? null : saved);
+    // localStorage yalnızca tarayıcıda okunabilir
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (localStorage.getItem(LAST_KEY) && i >= 0) setIdx(i);
+  }, []);
+
+  const step = (d: number) => {
+    setDir(d);
+    setIdx((i) => {
+      const n = Math.max(0, Math.min(STEPS.length - 1, i + d));
+      const v = STEPS[n];
+      localStorage.setItem(LAST_KEY, String(v ?? -1));
+      return n;
+    });
+  };
+
+  // Tekerlek: menü kaymasın, süre değişsin
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || mine) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const t = performance.now();
+      if (t - lastWheel.current < 70 || Math.abs(e.deltaY) < 2) return;
+      lastWheel.current = t;
+      step(e.deltaY < 0 ? 1 : -1);
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [mine]);
 
   if (mine) {
     const left = now == null ? "··:··" : mine.until == null ? clock(now - mine.startedAt) : clock(mine.until - now);
@@ -97,37 +141,84 @@ function FocusTile({ onDone }: { onDone: () => void }) {
       />
     );
   }
+
+  const v = STEPS[idx];
+  // Mobil: yukarı/aşağı kaydırarak ayarla (her ~16px bir adım)
+  const onPointerDown = (e: React.PointerEvent) => {
+    if (e.pointerType === "mouse") return;
+    const y0 = e.clientY;
+    let acc = 0;
+    dragged.current = false;
+    const move = (ev: PointerEvent) => {
+      const d = Math.trunc((y0 - ev.clientY) / 16);
+      if (d !== acc) {
+        step(d - acc);
+        acc = d;
+        dragged.current = true;
+      }
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+
   return (
-    <Tile
-      title={`${o.hint} · başlat`}
+    <motion.button
+      ref={ref}
+      whileTap={{ scale: 0.96 }}
+      onPointerDown={onPointerDown}
       onClick={() => {
-        start(o.minutes);
+        if (dragged.current) return void (dragged.current = false);
+        start(v);
         onDone();
       }}
-      icon={<Headphones className="size-4" />}
-      label="Odak"
-      sub={
-        <span
-          role="button"
-          tabIndex={0}
-          title="Süreyi değiştir"
-          onClick={(e) => {
-            e.stopPropagation();
-            setOpt((i) => (i + 1) % FOCUS_OPTIONS.length);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              e.stopPropagation();
-              setOpt((i) => (i + 1) % FOCUS_OPTIONS.length);
-            }
-          }}
-          className="rounded-full border border-current/20 px-1.5 py-px"
-        >
-          {o.label} ↻
-        </span>
-      }
-    />
+      onKeyDown={(e) => {
+        if (e.key === "ArrowUp" || e.key === "ArrowRight") {
+          e.preventDefault();
+          step(1);
+        }
+        if (e.key === "ArrowDown" || e.key === "ArrowLeft") {
+          e.preventDefault();
+          step(-1);
+        }
+      }}
+      title="Tekerlekle süreyi ayarla · dokun: başlat"
+      aria-label={`Odak modu: ${v == null ? "sınırsız" : `${v} dakika`}. Başlat`}
+      className="group relative flex h-[4.25rem] touch-none flex-col items-center justify-center gap-1 overflow-hidden rounded-2xl bg-muted/60 text-foreground/80 transition-colors hover:bg-muted hover:text-foreground"
+    >
+      {/* Süre çubuğu: seçilen süre kadar dolar */}
+      <span
+        className="absolute inset-x-0 bottom-0 bg-primary/10 transition-[height] duration-300"
+        style={{ height: `${v == null ? 100 : Math.min(100, (v / 180) * 100)}%` }}
+      />
+      <span className="relative flex items-center gap-1">
+        <Headphones className="size-4" />
+      </span>
+      <span className="relative h-3.5 overflow-hidden">
+        <AnimatePresence mode="popLayout" initial={false} custom={dir}>
+          <motion.span
+            key={idx}
+            custom={dir}
+            initial={{ y: dir > 0 ? 12 : -12, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: dir > 0 ? -12 : 12, opacity: 0 }}
+            transition={{ duration: 0.14 }}
+            className="block text-[12px] leading-none font-semibold tabular-nums"
+          >
+            {v == null ? "∞" : `${v} dk`}
+          </motion.span>
+        </AnimatePresence>
+      </span>
+      <span className="relative text-[10px] leading-none opacity-70">Odak</span>
+      {/* İpucu okları */}
+      <span className="absolute top-1/2 right-1.5 flex -translate-y-1/2 flex-col text-[8px] leading-[9px] opacity-0 transition-opacity group-hover:opacity-50">
+        <span>▲</span>
+        <span>▼</span>
+      </span>
+    </motion.button>
   );
 }
 
@@ -140,7 +231,7 @@ function MenuBody({ onNavigate }: { onNavigate: () => void }) {
   const setPicker = useWorkspace((s) => s.setAvatarPicker);
   const menu = useLayout((s) => s.menu);
   const setMenu = useLayout((s) => s.setMenu);
-  const pages = navFor(viewer.role).filter((n) => n.group !== "system");
+  const pages = navFor(viewer.role);
   const MenuIcon = MENU_INFO[menu].icon;
 
   return (
