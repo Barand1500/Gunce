@@ -4,13 +4,13 @@ Hedef: **1 Ocak 2027** canlıya geçiş.
 
 Durum: ✅ bitti · 🔄 sürüyor · ⏳ sırada
 
-## Aşama 0 — Temel 🔄
+## Aşama 0 — Temel ✅
 - ✅ Gereksinim analizi ve dokümantasyon (`docs/`)
 - ✅ Next.js iskeleti, klasör yapısı
 - ✅ Tasarım sistemi: renk token'ları, fontlar, animasyon değerleri, açık/koyu tema
 - ✅ Marka: Günce adı, animasyonlu logo, açılış (splash) animasyonu
 - ✅ Giriş ekranı arayüzü (masaüstü + mobil), e-posta kodu ile giriş arayüzü
-- ⏳ GitHub reposuna ilk gönderim
+- ✅ GitHub reposuna ilk gönderim
 
 ## Aşama 1 — Kimlik ve organizasyon ⏳
 - Prisma + MySQL kurulumu, ilk şema
@@ -18,10 +18,17 @@ Durum: ✅ bitti · 🔄 sürüyor · ⏳ sırada
 - Roller, şubeler, kullanıcı yönetimi, yetki katmanı
 - SMTP altyapısı (Nodemailer) + e-posta şablonları
 
-## Aşama 2 — Uygulama kabuğu ⏳
-- Masaüstü: yan menü, üst bar, komut paleti (Ctrl+K)
-- Mobil: alt menü, tam ekran sayfalar, bottom sheet
-- Bildirim merkezi iskeleti, iskelet (skeleton) yükleme ekranları
+## Aşama 2 — Arayüz (örnek veriyle) ✅
+> Veritabanı sunucuya geçişte bağlanacak. Şimdilik tüm ekranlar `src/server/mock` örnek verisiyle çalışır.
+- ✅ Masaüstü: daraltılabilir yan menü, üst bar, komut paleti (Ctrl+K), bildirim paneli
+- ✅ Mobil: alt menü + ortada "Rapor yaz" düğmesi, sürüklenerek kapanan alt paneller
+- ✅ Patron paneli: Asistan içgörüleri, istatistikler, haftalık grafik, bugün kim raporladı, projeler
+- ✅ Akış: gün gün raporlar, Onayla / Düzeltme iste / tepki / yorum, kişi ve durum filtresi
+- ✅ Rapor yazma: sürükle-bırak, Ctrl+V ile ekran görüntüsü, video/dosya, boyut sınırı
+- ✅ Projeler: liste + detay (aşama çizelgesi, görevler, aktiviteler)
+- ✅ Görevler: sürükle-bırak kanban, filtreler, görev detayı
+- ✅ Ayarlar arayüzü: SMTP, hatırlatmalar, otomatik raporlar, depolama, şubeler
+- ✅ Kişiye özel hatırlatma kartı, iskelet yükleme ekranları, sayfa geçişleri
 
 ## Aşama 3 — Günlük raporlar ⏳
 - Rapor yazma, ortak akış

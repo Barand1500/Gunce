@@ -58,5 +58,10 @@
    İstemci bileşeni yalnızca etkileşim gerektiğinde.
 4. **Mobil ve masaüstü ayrı düşünülür:** Aynı veri, iki ayrı düzen
    (masaüstü: yan menü · mobil: alt menü + tam ekran sayfalar).
-5. **Dosyalar repoda değil:** Yüklenen dosyalar `UPLOAD_DIR` ile belirtilen,
+5. **Veri tek kapıdan:** Sayfalar veriyi yalnızca `src/server/repo.ts` üzerinden alır.
+   Şu an örnek veri (`src/server/mock`) okunur; veritabanı bağlanınca yalnızca bu dosyanın
+   içi Prisma sorgularıyla değişir. Fonksiyonlar `await io()` ile başlar (Cache Components:
+   "her istekte taze"). İstemcide yapılan değişiklikler şimdilik `src/stores/workspace.ts` içinde tutulur.
+6. **Asistan saf fonksiyondur:** `src/server/assistant.ts` — veriye bakıp kural tabanlı içgörü üretir.
+7. **Dosyalar repoda değil:** Yüklenen dosyalar `UPLOAD_DIR` ile belirtilen,
    repo dışındaki bir klasöre yazılır.

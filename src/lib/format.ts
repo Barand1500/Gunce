@@ -1,0 +1,57 @@
+import { TIME_ZONE } from "./utils";
+
+const rtf = new Intl.RelativeTimeFormat("tr", { numeric: "auto" });
+
+/** "5 dk önce", "2 saat önce", "dün", "3 gün sonra" — `now` sunucudan gelir (hidrasyon tutarlılığı). */
+export function relativeTime(iso: string, nowIso: string) {
+  const diff = (Date.parse(iso) - Date.parse(nowIso)) / 1000;
+  const abs = Math.abs(diff);
+  if (abs < 60) return "az önce";
+  if (abs < 3600) return rtf.format(Math.round(diff / 60), "minute");
+  if (abs < 86400) return rtf.format(Math.round(diff / 3600), "hour");
+  if (abs < 86400 * 30) return rtf.format(Math.round(diff / 86400), "day");
+  return rtf.format(Math.round(diff / (86400 * 30)), "month");
+}
+
+export function formatDate(iso: string, opts: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" }) {
+  return new Intl.DateTimeFormat("tr-TR", { timeZone: TIME_ZONE, ...opts }).format(new Date(iso));
+}
+
+export function formatTime(iso: string) {
+  return formatDate(iso, { hour: "2-digit", minute: "2-digit" });
+}
+
+/** Rapor akışındaki gün başlığı: Bugün / Dün / 12 Aralık Cuma */
+export function dayLabel(iso: string, nowIso: string) {
+  const key = (s: string) => formatDate(s, { year: "numeric", month: "2-digit", day: "2-digit" });
+  const today = key(nowIso);
+  const yesterday = key(new Date(Date.parse(nowIso) - 86_400_000).toISOString());
+  const k = key(iso);
+  if (k === today) return "Bugün";
+  if (k === yesterday) return "Dün";
+  return formatDate(iso, { day: "numeric", month: "long", weekday: "long" });
+}
+
+export function dayKey(iso: string) {
+  return formatDate(iso, { year: "numeric", month: "2-digit", day: "2-digit" });
+}
+
+export function formatBytes(n: number) {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 ** 2) return `${(n / 1024).toFixed(0)} KB`;
+  if (n < 1024 ** 3) return `${(n / 1024 ** 2).toFixed(1)} MB`;
+  return `${(n / 1024 ** 3).toFixed(2)} GB`;
+}
+
+export function initials(name: string) {
+  return name
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]!.toLocaleUpperCase("tr"))
+    .join("");
+}
+
+export function firstName(name: string) {
+  return name.split(" ")[0];
+}

@@ -12,3 +12,6 @@
 | 2026-12-14 | Antalya satış modülü şimdilik kapalı | Sistem önce Nevşehir yazılım ekibi ↔ yönetim bağlantısı için |
 | 2026-12-14 | Asistan kural tabanlı, harici API yok | Maliyet ve gizlilik; istatistik üstünden yeterli |
 | 2026-12-14 | Giriş: e-posta+şifre + e-posta kodu ile hızlı giriş | Kullanıcı isteği |
+| 2026-12-14 | Veritabanı sunucuya geçişte; o zamana kadar örnek veri | Önce arayüz; yerelde MySQL kurulmayacak |
+| 2026-12-14 | Kanban için @dnd-kit, istemci durumu için zustand | Hafif, erişilebilir (klavye/dokunmatik), React 19 uyumlu |
+| 2026-12-14 | Sunucu saat dilimi Europe/Istanbul (`TZ`) | "Bugün" hesapları gece yarısına göre yapılıyor |

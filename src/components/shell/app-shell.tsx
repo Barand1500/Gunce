@@ -1,0 +1,40 @@
+"use client";
+
+import { motion } from "motion/react";
+import { useState } from "react";
+import { ReportComposer } from "@/features/reports/components/report-composer";
+import type { ShellData } from "@/server/repo";
+import { CommandPalette } from "./command-palette";
+import { MobileNav } from "./mobile-nav";
+import { ReminderModal } from "./reminder-modal";
+import { ShellProvider } from "./shell-context";
+import { Sidebar } from "./sidebar";
+import { Toaster } from "./toaster";
+import { MobileHeader, Topbar } from "./topbar";
+
+export function AppShell({ shell, children }: { shell: ShellData; children: React.ReactNode }) {
+  const [collapsed, setCollapsed] = useState(false);
+
+  return (
+    <ShellProvider value={shell}>
+      <div className="relative min-h-dvh">
+        <Sidebar collapsed={collapsed} onToggle={() => setCollapsed((v) => !v)} />
+        <motion.div
+          className="min-h-dvh lg:pl-[var(--sb)]"
+          animate={{ "--sb": collapsed ? "88px" : "272px" } as never}
+          transition={{ type: "spring", stiffness: 380, damping: 38 }}
+          style={{ "--sb": "272px" } as React.CSSProperties}
+        >
+          <MobileHeader />
+          <Topbar />
+          <main className="mx-auto w-full max-w-[1440px] px-4 pt-4 pb-32 lg:px-8 lg:pt-0 lg:pb-12">{children}</main>
+        </motion.div>
+        <MobileNav />
+        <ReportComposer />
+        <CommandPalette />
+        <ReminderModal />
+        <Toaster />
+      </div>
+    </ShellProvider>
+  );
+}

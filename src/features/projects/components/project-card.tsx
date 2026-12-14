@@ -1,0 +1,91 @@
+"use client";
+
+import { motion } from "motion/react";
+import { ArrowUpRight, CalendarClock } from "lucide-react";
+import Link from "next/link";
+import { AvatarStack } from "@/components/ui/avatar";
+import { Badge, projectBg, projectText } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
+import { relativeTime } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import type { Project, ProjectStatus, User } from "@/server/types";
+
+export const STATUS: Record<ProjectStatus, { label: string; tone: "primary" | "success" | "warning" | "neutral" }> = {
+  PLANNING: { label: "Planlama", tone: "neutral" },
+  ACTIVE: { label: "Sürüyor", tone: "primary" },
+  ON_HOLD: { label: "Beklemede", tone: "warning" },
+  DONE: { label: "Tamamlandı", tone: "success" },
+};
+
+export function daysLeft(dueIso: string, nowIso: string) {
+  return Math.ceil((Date.parse(dueIso) - Date.parse(nowIso)) / 86_400_000);
+}
+
+export function ProjectCard({
+  project: p,
+  users,
+  now,
+  index = 0,
+  extra,
+}: {
+  project: Project;
+  users: User[];
+  now: string;
+  index?: number;
+  extra?: React.ReactNode;
+}) {
+  const members = p.memberIds.map((id) => users.find((u) => u.id === id)?.name ?? "");
+  const left = daysLeft(p.dueDate, now);
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: 0.05 * index, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+      whileHover={{ y: -3 }}
+    >
+      <Link
+        href={`/projeler/${p.id}`}
+        className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card p-5 shadow-soft transition-shadow hover:shadow-[0_20px_50px_-20px_rgb(var(--shadow-color)/0.3)]"
+      >
+        {/* Proje renginde köşe ışığı */}
+        <div className={cn("pointer-events-none absolute -top-16 -right-16 size-40 rounded-full opacity-15 blur-2xl transition-opacity group-hover:opacity-30", projectBg[p.color])} />
+
+        <div className="relative flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="truncate font-display text-lg font-semibold tracking-tight">{p.name}</p>
+            <p className="truncate text-xs text-muted-foreground">{p.client}</p>
+          </div>
+          <span className="grid size-8 shrink-0 place-items-center rounded-full border border-border text-muted-foreground transition-all group-hover:border-primary group-hover:bg-primary group-hover:text-primary-foreground">
+            <ArrowUpRight className="size-4" />
+          </span>
+        </div>
+
+        <div className="relative mt-5 flex items-end justify-between">
+          <span className={cn("font-display text-3xl font-semibold tracking-tight tabular-nums", projectText[p.color])}>
+            %{p.progress}
+          </span>
+          <Badge tone={STATUS[p.status].tone}>{STATUS[p.status].label}</Badge>
+        </div>
+        <Progress value={p.progress} className="relative mt-2.5" barClassName={projectBg[p.color]} delay={0.2 + index * 0.05} />
+
+        <div className="relative mt-5 flex items-center justify-between gap-3">
+          <AvatarStack names={members} size="xs" />
+          <span
+            className={cn(
+              "flex items-center gap-1.5 text-xs",
+              p.status !== "DONE" && left <= 7 ? "font-medium text-warning" : "text-muted-foreground",
+            )}
+          >
+            <CalendarClock className="size-3.5" />
+            {p.status === "DONE" ? "Teslim edildi" : left >= 0 ? `${left} gün kaldı` : `${-left} gün gecikti`}
+          </span>
+        </div>
+        {extra}
+        <p className="relative mt-3 border-t border-border pt-3 text-[11px] text-muted-foreground" suppressHydrationWarning>
+          Son güncelleme {relativeTime(p.updatedAt, now)}
+        </p>
+      </Link>
+    </motion.div>
+  );
+}

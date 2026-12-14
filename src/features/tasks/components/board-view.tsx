@@ -1,0 +1,230 @@
+"use client";
+
+import {
+  DndContext,
+  DragOverlay,
+  KeyboardSensor,
+  PointerSensor,
+  TouchSensor,
+  useDraggable,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import { AnimatePresence, motion } from "motion/react";
+import { useId, useState } from "react";
+import { Avatar } from "@/components/ui/avatar";
+import { Badge, ColorDot } from "@/components/ui/badge";
+import { Sheet } from "@/components/ui/sheet";
+import { formatDate } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import type { BoardData } from "@/server/repo";
+import type { Task, TaskStatus } from "@/server/types";
+import { useWorkspace } from "@/stores/workspace";
+import { PRIORITY, TASK_COLUMNS } from "../constants";
+import { PriorityBars, TaskCard } from "./task-card";
+
+function DraggableTask({ task, children, onOpen }: { task: Task; children: React.ReactNode; onOpen: () => void }) {
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: task.id });
+  return (
+    <motion.div
+      layout
+      layoutId={task.id}
+      ref={setNodeRef}
+      {...attributes}
+      {...listeners}
+      onClick={onOpen}
+      transition={{ type: "spring", stiffness: 500, damping: 40 }}
+      className={cn("cursor-grab touch-manipulation active:cursor-grabbing", isDragging && "opacity-30")}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+function Column({ id, children, count }: { id: TaskStatus; children: React.ReactNode; count: number }) {
+  const { setNodeRef, isOver } = useDroppable({ id });
+  const col = TASK_COLUMNS.find((c) => c.id === id)!;
+  return (
+    <div className="flex w-[84vw] shrink-0 snap-center flex-col sm:w-80 lg:w-auto lg:min-w-0 lg:flex-1">
+      <div className="mb-3 flex items-center gap-2 px-1">
+        <col.icon className={cn("size-4", col.iconClass)} />
+        <h2 className="text-sm font-semibold">{col.label}</h2>
+        <span className="rounded-full bg-muted px-2 font-mono text-xs text-muted-foreground">{count}</span>
+      </div>
+      <div
+        ref={setNodeRef}
+        className={cn(
+          "flex min-h-40 flex-1 flex-col gap-2.5 rounded-2xl border border-dashed p-2.5 transition-colors duration-200",
+          isOver ? "border-primary/60 bg-primary/5" : "border-transparent bg-muted/40",
+        )}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function BoardView({ data }: { data: BoardData }) {
+  const overrides = useWorkspace((s) => s.taskStatus);
+  const moveTask = useWorkspace((s) => s.moveTask);
+  const toast = useWorkspace((s) => s.toast);
+  const dndId = useId();
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [projectFilter, setProjectFilter] = useState<string | null>(null);
+  const [personFilter, setPersonFilter] = useState<string | null>(null);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 8 } }),
+    useSensor(KeyboardSensor),
+  );
+
+  const tasks = data.tasks
+    .map((t) => ({ ...t, status: overrides[t.id] ?? t.status }))
+    .filter((t) => (!projectFilter || t.projectId === projectFilter) && (!personFilter || t.assigneeId === personFilter));
+  const projectOf = (id: string) => data.projects.find((p) => p.id === id);
+  const userOf = (id: string) => data.users.find((u) => u.id === id);
+  const active = tasks.find((t) => t.id === activeId);
+  const opened = data.tasks.map((t) => ({ ...t, status: overrides[t.id] ?? t.status })).find((t) => t.id === openId);
+  const assignees = data.users.filter((u) => data.tasks.some((t) => t.assigneeId === u.id));
+
+  const move = (id: string, status: TaskStatus) => {
+    const task = data.tasks.find((t) => t.id === id);
+    const current = overrides[id] ?? task?.status;
+    if (!task || current === status) return;
+    moveTask(id, status);
+    const label = TASK_COLUMNS.find((c) => c.id === status)!.label;
+    toast(status === "DONE" ? `Tebrikler! “${task.title}” tamamlandı` : `${label} sütununa taşındı`);
+  };
+
+  const onDragEnd = (e: DragEndEvent) => {
+    setActiveId(null);
+    if (e.over) move(String(e.active.id), e.over.id as TaskStatus);
+  };
+
+  return (
+    <div>
+      <div className="flex flex-col gap-4 pt-2 lg:flex-row lg:items-end lg:justify-between lg:pt-0">
+        <div>
+          <h1 className="font-display text-3xl font-semibold tracking-tight lg:text-4xl">Görevler</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Kartları sürükleyerek durumunu değiştir.</p>
+        </div>
+        <div className="flex items-center gap-1 overflow-x-auto">
+          {assignees.map((u) => (
+            <button
+              key={u.id}
+              onClick={() => setPersonFilter(personFilter === u.id ? null : u.id)}
+              className={cn("shrink-0 rounded-full transition-all", personFilter && personFilter !== u.id && "opacity-35", personFilter === u.id && "ring-2 ring-primary ring-offset-2 ring-offset-background")}
+            >
+              <Avatar name={u.name} size="sm" />
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
+        {data.projects
+          .filter((p) => p.status !== "DONE")
+          .map((p) => (
+            <button
+              key={p.id}
+              onClick={() => setProjectFilter(projectFilter === p.id ? null : p.id)}
+              className={cn(
+                "flex h-8 shrink-0 items-center gap-2 rounded-full border px-3 text-xs font-medium transition-colors",
+                projectFilter === p.id ? "border-primary/40 bg-primary/10 text-foreground" : "border-border bg-card text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <ColorDot color={p.color} />
+              {p.name}
+            </button>
+          ))}
+      </div>
+
+      <DndContext id={dndId} sensors={sensors} onDragStart={(e) => setActiveId(String(e.active.id))} onDragEnd={onDragEnd} onDragCancel={() => setActiveId(null)}>
+        <div className="-mx-4 mt-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-4 lg:mx-0 lg:px-0">
+          {TASK_COLUMNS.map((col) => {
+            const list = tasks.filter((t) => t.status === col.id);
+            return (
+              <Column key={col.id} id={col.id} count={list.length}>
+                <AnimatePresence initial={false}>
+                  {list.map((t) => (
+                    <DraggableTask key={t.id} task={t} onOpen={() => setOpenId(t.id)}>
+                      <TaskCard task={t} project={projectOf(t.projectId)} assignee={userOf(t.assigneeId)} now={data.now} />
+                    </DraggableTask>
+                  ))}
+                </AnimatePresence>
+              </Column>
+            );
+          })}
+        </div>
+        <DragOverlay dropAnimation={{ duration: 220, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }}>
+          {active && <TaskCard task={active} project={projectOf(active.projectId)} assignee={userOf(active.assigneeId)} now={data.now} dragging />}
+        </DragOverlay>
+      </DndContext>
+
+      {/* Görev detayı — mobilde sürüklemeye alternatif olarak durum buradan da değişir */}
+      <Sheet open={!!opened} onClose={() => setOpenId(null)} title="Görev">
+        {opened && (
+          <div className="space-y-5 px-5 pb-6">
+            <div>
+              <p className="font-display text-xl font-semibold tracking-tight">{opened.title}</p>
+              <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
+                <ColorDot color={projectOf(opened.projectId)?.color ?? 1} />
+                {projectOf(opened.projectId)?.name}
+              </p>
+            </div>
+            <dl className="grid grid-cols-2 gap-3 text-sm">
+              <div className="rounded-xl bg-muted/60 p-3">
+                <dt className="text-xs text-muted-foreground">Atanan</dt>
+                <dd className="mt-1 flex items-center gap-2 font-medium">
+                  <Avatar name={userOf(opened.assigneeId)!.name} size="xs" />
+                  {userOf(opened.assigneeId)!.name}
+                </dd>
+              </div>
+              <div className="rounded-xl bg-muted/60 p-3">
+                <dt className="text-xs text-muted-foreground">Öncelik</dt>
+                <dd className="mt-1 flex items-center gap-2 font-medium">
+                  <PriorityBars priority={opened.priority} />
+                  {PRIORITY[opened.priority].label}
+                </dd>
+              </div>
+              <div className="rounded-xl bg-muted/60 p-3">
+                <dt className="text-xs text-muted-foreground">Teslim</dt>
+                <dd className="mt-1 font-medium" suppressHydrationWarning>
+                  {opened.dueDate ? formatDate(opened.dueDate, { day: "numeric", month: "long", weekday: "short" }) : "—"}
+                </dd>
+              </div>
+              <div className="rounded-xl bg-muted/60 p-3">
+                <dt className="text-xs text-muted-foreground">Etiketler</dt>
+                <dd className="mt-1 flex flex-wrap gap-1">
+                  {opened.tags.length ? opened.tags.map((t) => <Badge key={t}>{t}</Badge>) : "—"}
+                </dd>
+              </div>
+            </dl>
+            <div>
+              <p className="mb-2 text-xs font-medium text-muted-foreground">Durum</p>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {TASK_COLUMNS.map((c) => (
+                  <button
+                    key={c.id}
+                    onClick={() => move(opened.id, c.id)}
+                    className={cn(
+                      "relative flex h-11 items-center justify-center gap-2 rounded-xl border text-sm font-medium transition-colors",
+                      opened.status === c.id ? "border-primary bg-primary/10 text-foreground" : "border-border text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    <c.icon className={cn("size-4", c.iconClass)} />
+                    {c.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+      </Sheet>
+    </div>
+  );
+}
