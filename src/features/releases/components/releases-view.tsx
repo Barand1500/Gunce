@@ -21,7 +21,7 @@ import { useMergedProjects, useMergedTasks, useMergedUsers, useWorkspace } from 
 import { ease } from "@/theme/motion";
 import { isInternal, latestOf, newId, nowIso, pendingFor, renderText, type Release, type ReleaseTone } from "../model";
 import { useAllReleases, useReleases } from "../store";
-import { ReleaseBody, ToneSwitch } from "./release-body";
+import { ReleaseBody, ReleaseIntro, ToneSwitch } from "./release-body";
 import { ReleaseDialog } from "./release-dialog";
 
 export type ReleasesData = BoardData & { chat: ChatData };
@@ -314,6 +314,7 @@ function ReleaseCard({
         <ToneSwitch value={tone} onChange={setTone} size="sm" />
       </header>
 
+      <ReleaseIntro text={r.intro} className="mx-5 mt-3" />
       <ReleaseBody items={r.items} tone={tone} nameOf={nameOf} className="flex-1 px-5 pt-4 pb-4" />
 
       <footer className="flex items-center gap-1 border-t border-border px-3 py-2">

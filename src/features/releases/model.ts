@@ -10,8 +10,12 @@ export type ReleaseTone = "customer" | "tech";
 export type Bump = "patch" | "minor" | "major";
 
 export type ReleaseItem = {
-  /** Kaynak görev (örnek notlarda yok) */
+  /** Kaynak görev (örnek notlarda ve elle yazılanlarda yok) */
   taskId?: string;
+  /** Elle yazılan maddenin kimliği */
+  id?: string;
+  /** Görevden değil, elle yazıldı */
+  custom?: boolean;
   title: string;
   /** Kısa açıklama (görevin açıklaması) */
   note?: string;
@@ -25,6 +29,8 @@ export type Release = {
   projectId: string;
   version: string;
   title?: string;
+  /** Müşteriye kısa not — notun başında görünür */
+  intro?: string;
   /** ISO */
   createdAt: string;
   authorId: string;
@@ -93,7 +99,7 @@ export const grouped = (items: ReleaseItem[]) =>
 
 /** Kopyalanacak / sohbete gidecek düz metin */
 export function renderText(
-  r: Pick<Release, "version" | "title" | "createdAt" | "items">,
+  r: Pick<Release, "version" | "title" | "intro" | "createdAt" | "items">,
   project: Pick<Project, "name">,
   tone: ReleaseTone,
   nameOf: (id: string) => string,
@@ -103,6 +109,7 @@ export function renderText(
   if (tone === "customer") {
     lines.push(`🚀 ${project.name} ${r.version} yayında!`);
     if (r.title) lines.push(r.title);
+    if (r.intro) lines.push("", r.intro);
     lines.push("");
     for (const g of grouped(r.items)) {
       lines.push(`${KINDS[g.kind].emoji} ${KINDS[g.kind].customer}`);
@@ -114,11 +121,12 @@ export function renderText(
   } else {
     lines.push(`${project.name} v${r.version} · ${date}`);
     if (r.title) lines.push(r.title);
+    if (r.intro) lines.push("", r.intro);
     lines.push("");
     for (const g of grouped(r.items)) {
       lines.push(`${KINDS[g.kind].tech}:`);
       for (const i of g.items) {
-        const meta = [i.taskId && `#${i.taskId}`, ...i.tags].filter(Boolean).join(", ");
+        const meta = [i.taskId && `#${i.taskId}`, i.custom && "elle", ...i.tags].filter(Boolean).join(", ");
         lines.push(`- ${i.title}${meta ? ` (${meta})` : ""}${i.assigneeId ? ` · ${nameOf(i.assigneeId)}` : ""}`);
       }
       lines.push("");
@@ -138,6 +146,7 @@ export function seedReleases(nowIso: string): Release[] {
       projectId: "kasa-pro",
       version: "3.1.0",
       title: "Daha hızlı kasa, daha az bekleme",
+      intro: "Merhaba! Yoğun saatlerde kasada beklemeyi azaltmak için bu sürümde hıza odaklandık.",
       createdAt: at(24),
       authorId: "u-mgr",
       tone: "customer",
@@ -164,6 +173,14 @@ export function seedReleases(nowIso: string): Release[] {
           assigneeId: "u-zeynep",
         },
         { title: "Z raporunda kuruş yuvarlama hatası", kind: "fix", tags: ["backend"], assigneeId: "u-can" },
+        {
+          id: "seed-custom-1",
+          custom: true,
+          title: "Kasa eğitim videoları",
+          note: "Yardım menüsünden 3 dakikalık kısa videolar",
+          kind: "new",
+          tags: [],
+        },
       ],
     },
     {
@@ -244,6 +261,9 @@ export function pendingFor(projectId: string, tasks: Task[], releases: Release[]
       t.projectId === projectId && t.status === "DONE" && !used.has(t.id) && (!t.doneAt || Date.parse(t.doneAt) > last),
   );
 }
+
+/** Maddenin listede kararlı anahtarı */
+export const itemKey = (i: ReleaseItem, n: number) => i.taskId ?? i.id ?? `${i.kind}-${n}`;
 
 /** Olay işleyicilerinde kullanılan kimlik ve zaman (çizim sırasında çağrılmaz) */
 export const newId = (prefix: string) =>

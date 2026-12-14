@@ -6,10 +6,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Floating } from "@/components/ui/floating";
 import { useSettings } from "@/stores/settings";
 import { cn } from "@/lib/utils";
+import { FortuneCard, NextUpCard, TasksCard } from "./sidebar-fun";
 
 /* ────────────────────────────────────────────────────────────────────────────
  * Kenar çubuğunun altındaki dönen widget.
- * 1) Kim çevrimiçi (children)  2) Saat + hava durumu  3) Mesai ilerlemesi
+ * Kim çevrimiçi · Saat + hava · Sıradaki · Görevlerim · Mesai · Günün falı
  * Kendiliğinden döner; üzerine gelince durur; fare tekerleğiyle çevrilir.
  * ──────────────────────────────────────────────────────────────────────────── */
 
@@ -141,7 +142,7 @@ export function SidebarWidget({ children }: { children: React.ReactNode }) {
   const [picking, setPicking] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const lastWheel = useRef(0);
-  const count = 3;
+  const count = 6;
 
   const go = useCallback((step: number) => {
     setDir(step);
@@ -196,7 +197,10 @@ export function SidebarWidget({ children }: { children: React.ReactNode }) {
           >
             {index === 0 && children}
             {index === 1 && <WeatherCard onPick={() => setPicking(true)} picking={picking} onClose={() => setPicking(false)} />}
-            {index === 2 && <WorkdayCard />}
+            {index === 2 && <NextUpCard />}
+            {index === 3 && <TasksCard />}
+            {index === 4 && <WorkdayCard />}
+            {index === 5 && <FortuneCard />}
           </motion.div>
         </AnimatePresence>
       </div>

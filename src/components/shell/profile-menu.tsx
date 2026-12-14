@@ -59,7 +59,9 @@ function MenuBody({ onNavigate }: { onNavigate: () => void }) {
               onClick={onNavigate}
               className={cn(
                 "flex h-10 items-center gap-2.5 rounded-xl px-3 transition-colors",
-                active ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                active
+                  ? "bg-muted font-medium text-foreground"
+                  : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
               )}
             >
               <p.icon className={cn("size-4", active && "text-primary")} />
@@ -69,10 +71,6 @@ function MenuBody({ onNavigate }: { onNavigate: () => void }) {
         })}
       </div>
 
-      <p className="flex items-center justify-between px-4 pt-4 pb-1.5 text-xs text-muted-foreground">
-        Odak modu
-        <span className="text-[11px] text-muted-foreground/70">kafamı kaldırmıyorum 🎧</span>
-      </p>
       <FocusPicker onDone={onNavigate} />
 
       <p className="px-4 pt-4 pb-1.5 text-xs text-muted-foreground">Tema</p>
@@ -91,7 +89,7 @@ function MenuBody({ onNavigate }: { onNavigate: () => void }) {
               {active && (
                 <motion.span
                   layoutId="theme-seg"
-                  className="absolute inset-0 rounded-lg border border-border bg-card shadow-soft"
+                  className="shadow-soft absolute inset-0 rounded-lg border border-border bg-card"
                   transition={{ type: "spring", stiffness: 420, damping: 34 }}
                 />
               )}
@@ -154,7 +152,7 @@ export function ProfileCapsule() {
         aria-haspopup="menu"
         aria-label="Profil menüsü"
         className={cn(
-          "flex h-12 w-[17rem] items-center gap-3 rounded-full border bg-glass pr-3 pl-1.5 text-left shadow-soft backdrop-blur-xl transition-colors",
+          "shadow-soft flex h-12 w-[17rem] items-center gap-3 rounded-full border bg-glass pr-3 pl-1.5 text-left backdrop-blur-xl transition-colors",
           open ? "border-primary/40 bg-card" : "border-border hover:bg-card",
         )}
       >
@@ -166,7 +164,9 @@ export function ProfileCapsule() {
           <span className="block truncate text-sm font-medium">{viewer.name}</span>
           <span className="block truncate text-xs text-muted-foreground">{ROLE_LABEL[viewer.role]}</span>
         </span>
-        <ChevronDown className={cn("size-4 text-muted-foreground transition-transform duration-300", open && "rotate-180")} />
+        <ChevronDown
+          className={cn("size-4 text-muted-foreground transition-transform duration-300", open && "rotate-180")}
+        />
       </button>
       <AnimatePresence>
         {open && (
