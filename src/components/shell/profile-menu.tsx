@@ -1,7 +1,19 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { ChevronDown, LogOut, Monitor, Moon, Search, Smile, Sun } from "lucide-react";
+import {
+  ChevronDown,
+  Compass,
+  LogOut,
+  Monitor,
+  Moon,
+  PanelLeft,
+  PanelLeftDashed,
+  PanelLeftClose,
+  Search,
+  Smile,
+  Sun,
+} from "lucide-react";
 import { useTheme } from "next-themes";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -9,13 +21,60 @@ import { useEffect, useRef, useState } from "react";
 import { useMounted } from "@/components/brand/intro";
 import { Avatar } from "@/components/ui/avatar";
 import { FocusBadge, FocusPicker } from "@/features/focus/components";
+import { startTour } from "@/features/tour/store";
 import { Sheet } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { useLayout, type MenuMode } from "@/stores/layout";
 import { useWorkspace } from "@/stores/workspace";
 import { activeNav, navFor } from "./nav";
 import { useShell } from "./shell-context";
 
 export const ROLE_LABEL = { OWNER: "Patron", MANAGER: "Şube Müdürü", EMPLOYEE: "Çalışan" } as const;
+
+const MENUS: { id: MenuMode; label: string; icon: typeof Sun }[] = [
+  { id: "full", label: "Tam", icon: PanelLeft },
+  { id: "mini", label: "Dar", icon: PanelLeftClose },
+  { id: "hidden", label: "Gizli", icon: PanelLeftDashed },
+];
+
+/** Masaüstü: sol menünün görünümü (Tema seçicisiyle aynı düzen) */
+function MenuModePicker() {
+  const menu = useLayout((s) => s.menu);
+  const setMenu = useLayout((s) => s.setMenu);
+  return (
+    <div className="hidden lg:block">
+      <p className="flex items-center px-4 pt-4 pb-1.5 text-xs text-muted-foreground">
+        Sol menü
+        <kbd className="ml-auto rounded border border-border bg-card px-1 font-mono text-[10px]">Ctrl B</kbd>
+      </p>
+      <div className="mx-2 grid grid-cols-3 gap-1 rounded-xl bg-muted/60 p-1">
+        {MENUS.map((m) => {
+          const active = menu === m.id;
+          return (
+            <button
+              key={m.id}
+              onClick={() => setMenu(m.id)}
+              className={cn(
+                "relative flex h-9 items-center justify-center gap-1.5 rounded-lg transition-colors",
+                active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {active && (
+                <motion.span
+                  layoutId="menu-seg"
+                  className="shadow-soft absolute inset-0 rounded-lg border border-border bg-card"
+                  transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                />
+              )}
+              <m.icon className="relative size-3.5" />
+              <span className="relative">{m.label}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 const THEMES = [
   { id: "light", label: "Açık", icon: Sun },
@@ -73,6 +132,8 @@ function MenuBody({ onNavigate }: { onNavigate: () => void }) {
 
       <FocusPicker onDone={onNavigate} />
 
+      <MenuModePicker />
+
       <p className="px-4 pt-4 pb-1.5 text-xs text-muted-foreground">Tema</p>
       <div className="mx-2 grid grid-cols-3 gap-1 rounded-xl bg-muted/60 p-1">
         {THEMES.map((t) => {
@@ -101,6 +162,16 @@ function MenuBody({ onNavigate }: { onNavigate: () => void }) {
       </div>
 
       <div className="mt-3 border-t border-border p-2">
+        <button
+          onClick={() => {
+            onNavigate();
+            startTour();
+          }}
+          className="flex h-10 w-full items-center gap-2.5 rounded-xl px-3 text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+        >
+          <Compass className="size-4" />
+          Rehberi başlat
+        </button>
         <button
           onClick={() => {
             onNavigate();
@@ -151,6 +222,7 @@ export function ProfileCapsule() {
         aria-expanded={open}
         aria-haspopup="menu"
         aria-label="Profil menüsü"
+        data-tour="profile"
         className={cn(
           "shadow-soft flex h-12 w-[17rem] items-center gap-3 rounded-full border bg-glass pr-3 pl-1.5 text-left backdrop-blur-xl transition-colors",
           open ? "border-primary/40 bg-card" : "border-border hover:bg-card",
@@ -196,7 +268,12 @@ export function MobileProfileButton() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button onClick={() => setOpen(true)} aria-label="Profil menüsü" className="relative rounded-full">
+      <button
+        onClick={() => setOpen(true)}
+        aria-label="Profil menüsü"
+        data-tour="profile"
+        className="relative rounded-full"
+      >
         <Avatar name={viewer.name} size="md" className="size-10 ring-2 ring-card" />
         <FocusBadge userId={viewer.id} size="xs" />
       </button>

@@ -64,7 +64,8 @@ export function MobileNav() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeIndex, width]);
 
-  const indexAt = (px: number) => Math.min(slots.length - 1, Math.max(0, Math.round((px + BEAD / 2 - slotW / 2) / slotW)));
+  const indexAt = (px: number) =>
+    Math.min(slots.length - 1, Math.max(0, Math.round((px + BEAD / 2 - slotW / 2) / slotW)));
 
   const go = (i: number) => {
     const s = slots[i];
@@ -88,6 +89,7 @@ export function MobileNav() {
             whileTap={{ scale: 0.88 }}
             onClick={() => openComposer(true)}
             aria-label="Rapor yaz"
+            data-tour="fab"
             className="fixed right-5 bottom-[calc(max(env(safe-area-inset-bottom),0.75rem)+6.9rem)] z-40 grid size-13 place-items-center overflow-hidden rounded-full text-brand-foreground shadow-[0_10px_24px_-10px_color-mix(in_srgb,var(--primary)_70%,transparent)] ring-4 ring-background lg:hidden"
             style={{ background: "linear-gradient(140deg, var(--sunset-1), var(--sunset-2))" }}
           >
@@ -99,7 +101,10 @@ export function MobileNav() {
 
       <nav className="fixed inset-x-0 bottom-0 z-40 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] lg:hidden">
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-background via-background/70 to-transparent" />
-        <div ref={barRef} className="relative h-[4.1rem] rounded-[1.4rem] border border-border/70 bg-card/90 shadow-soft backdrop-blur-xl">
+        <div
+          ref={barRef}
+          className="shadow-soft relative h-[4.1rem] rounded-[1.4rem] border border-border/70 bg-card/90 backdrop-blur-xl"
+        >
           {/* Sekmeler */}
           <div className="absolute inset-0 flex">
             {slots.map((s, i) => {
@@ -110,10 +115,14 @@ export function MobileNav() {
                   key={s.key}
                   onClick={() => go(i)}
                   aria-label={s.label}
+                  data-tour={`mnav-${s.href ? s.href.slice(1) : s.key}`}
                   aria-current={active ? "page" : undefined}
                   className="relative flex flex-1 flex-col items-center justify-center"
                 >
-                  <motion.span animate={{ opacity: active ? 0 : 1, y: active ? -8 : 0 }} className="relative text-muted-foreground">
+                  <motion.span
+                    animate={{ opacity: active ? 0 : 1, y: active ? -8 : 0 }}
+                    className="relative text-muted-foreground"
+                  >
                     <s.icon className="size-[21px]" strokeWidth={1.9} />
                     {badge > 0 && (
                       <span
@@ -156,7 +165,10 @@ export function MobileNav() {
               whileDrag={{ scale: 1.08 }}
               className="absolute -top-6 left-0 z-10 grid cursor-grab touch-none place-items-center rounded-full text-brand-foreground shadow-[0_10px_22px_-6px_var(--primary)] ring-[5px] ring-background active:cursor-grabbing"
             >
-              <span className="absolute inset-0 rounded-full" style={{ background: "linear-gradient(140deg, var(--sunset-1), var(--sunset-2))" }} />
+              <span
+                className="absolute inset-0 rounded-full"
+                style={{ background: "linear-gradient(140deg, var(--sunset-1), var(--sunset-2))" }}
+              />
               <span className="absolute inset-x-2 top-1 h-3 rounded-full bg-white/25 blur-[2px]" />
               <AnimatePresence mode="popLayout" initial={false}>
                 {ActiveIcon && (
@@ -194,10 +206,17 @@ export function MobileNav() {
                   onClick={() => setMoreOpen(false)}
                   className={cn(
                     "flex aspect-square flex-col items-center justify-center gap-2 rounded-2xl border text-sm font-medium transition-colors",
-                    active ? "border-primary/40 bg-primary/10 text-foreground" : "border-border bg-muted/40 text-muted-foreground",
+                    active
+                      ? "border-primary/40 bg-primary/10 text-foreground"
+                      : "border-border bg-muted/40 text-muted-foreground",
                   )}
                 >
-                  <span className={cn("grid size-11 place-items-center rounded-full", active ? "bg-primary text-primary-foreground" : "bg-card text-foreground shadow-soft")}>
+                  <span
+                    className={cn(
+                      "grid size-11 place-items-center rounded-full",
+                      active ? "bg-primary text-primary-foreground" : "shadow-soft bg-card text-foreground",
+                    )}
+                  >
                     <n.icon className="size-5" />
                   </span>
                   {n.short ?? n.label}

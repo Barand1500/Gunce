@@ -1,7 +1,8 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { CornerDownLeft, FolderKanban, Headphones, Moon, PenLine, Search, User } from "lucide-react";
+import { Compass, CornerDownLeft, FolderKanban, Headphones, Moon, PenLine, Search, User } from "lucide-react";
+import { startTour } from "@/features/tour/store";
 import { useFocused, useFocusActions } from "@/features/focus/components";
 import { FOCUS_OPTIONS } from "@/features/focus/store";
 import { useTheme } from "next-themes";
@@ -15,7 +16,14 @@ import { ease } from "@/theme/motion";
 import { NAV } from "./nav";
 import { useShell } from "./shell-context";
 
-type Cmd = { id: string; group: string; label: string; hint?: string; icon: React.ComponentType<{ className?: string }>; run: () => void };
+type Cmd = {
+  id: string;
+  group: string;
+  label: string;
+  hint?: string;
+  icon: React.ComponentType<{ className?: string }>;
+  run: () => void;
+};
 
 const norm = (s: string) => s.toLocaleLowerCase("tr").normalize("NFD").replace(/[̀-ͯ]/g, "");
 
@@ -54,7 +62,22 @@ export function CommandPalette() {
   const commands = useMemo<Cmd[]>(() => {
     const go = (href: string) => () => router.push(href);
     return [
-      { id: "write", group: "Eylemler", label: "Rapor yaz", hint: "Bugün ne yaptın?", icon: PenLine, run: () => setComposer(true) },
+      {
+        id: "write",
+        group: "Eylemler",
+        label: "Rapor yaz",
+        hint: "Bugün ne yaptın?",
+        icon: PenLine,
+        run: () => setComposer(true),
+      },
+      {
+        id: "tour",
+        group: "Eylemler",
+        label: "Rehberi başlat",
+        hint: "Güni sana Günce'yi gezdirsin",
+        icon: Compass,
+        run: startTour,
+      },
       {
         id: "theme",
         group: "Eylemler",
@@ -63,7 +86,16 @@ export function CommandPalette() {
         run: () => setTheme(resolvedTheme === "dark" ? "light" : "dark"),
       },
       ...(focused
-        ? [{ id: "focus-stop", group: "Eylemler", label: "Odağı bitir", hint: "Bildirimler geri gelsin", icon: Headphones, run: focus.stop }]
+        ? [
+            {
+              id: "focus-stop",
+              group: "Eylemler",
+              label: "Odağı bitir",
+              hint: "Bildirimler geri gelsin",
+              icon: Headphones,
+              run: focus.stop,
+            },
+          ]
         : FOCUS_OPTIONS.map((o) => ({
             id: `focus-${o.minutes ?? "inf"}`,
             group: "Eylemler",
@@ -73,8 +105,21 @@ export function CommandPalette() {
             run: () => focus.start(o.minutes),
           }))),
       ...NAV.map((n) => ({ id: n.href, group: "Sayfalar", label: n.label, icon: n.icon, run: go(n.href) })),
-      ...projects.map((p) => ({ id: p.id, group: "Projeler", label: p.name, icon: FolderKanban, run: go(`/projeler/${p.id}`) })),
-      ...users.map((u) => ({ id: u.id, group: "Kişiler", label: u.name, hint: u.title, icon: User, run: go(`/akis?kisi=${u.id}`) })),
+      ...projects.map((p) => ({
+        id: p.id,
+        group: "Projeler",
+        label: p.name,
+        icon: FolderKanban,
+        run: go(`/projeler/${p.id}`),
+      })),
+      ...users.map((u) => ({
+        id: u.id,
+        group: "Kişiler",
+        label: u.name,
+        hint: u.title,
+        icon: User,
+        run: go(`/akis?kisi=${u.id}`),
+      })),
     ];
   }, [projects, users, router, resolvedTheme, setTheme, setComposer, focused, focus]);
 
@@ -102,7 +147,7 @@ export function CommandPalette() {
           <motion.div
             role="dialog"
             aria-label="Komut paleti"
-            className="relative w-full max-w-xl overflow-hidden rounded-2xl border border-border bg-popover shadow-soft"
+            className="shadow-soft relative w-full max-w-xl overflow-hidden rounded-2xl border border-border bg-popover"
             initial={{ opacity: 0, scale: 0.96, y: -10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.97, y: -6 }}
@@ -142,7 +187,9 @@ export function CommandPalette() {
               {filtered.length === 0 && <p className="py-10 text-center text-sm text-muted-foreground">Sonuç yok</p>}
               {groups.map((g) => (
                 <div key={g} className="pb-1">
-                  <p className="px-3 pt-2 pb-1 font-mono text-[10px] tracking-[0.2em] text-muted-foreground/80 uppercase">{g}</p>
+                  <p className="px-3 pt-2 pb-1 font-mono text-[10px] tracking-[0.2em] text-muted-foreground/80 uppercase">
+                    {g}
+                  </p>
                   {filtered
                     .filter((c) => c.group === g)
                     .map((c) => {

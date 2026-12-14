@@ -3,9 +3,10 @@
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { GunceLogo } from "@/components/brand/gunce-logo";
+import { GunceLogo, GunceMark } from "@/components/brand/gunce-logo";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { FocusPill, FocusPillCompact } from "@/features/focus/components";
+import { useLayout } from "@/stores/layout";
 import { activeNav } from "./nav";
 import { NotificationsButton } from "./notifications";
 import { MobileProfileButton, ProfileCapsule } from "./profile-menu";
@@ -13,13 +14,26 @@ import { MobileProfileButton, ProfileCapsule } from "./profile-menu";
 /** Masaüstü üst bar: sayfa konumu · tema · bildirimler · profil kapsülü. */
 export function Topbar() {
   const current = activeNav(usePathname());
+  const menuHidden = useLayout((s) => s.menu === "hidden");
+  const showMenu = useLayout((s) => s.toggleHidden);
 
   return (
-    <header className="sticky top-0 z-30 hidden h-[5.25rem] items-center gap-3 px-8 lg:flex">
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-background via-background/80 to-background/0 backdrop-blur-md [mask-image:linear-gradient(to_bottom,black_55%,transparent)]" />
+    <header className="sticky top-0 z-30 mx-auto hidden h-[5.25rem] max-w-[1680px] items-center gap-3 px-5 lg:flex">
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-background via-background/80 to-background/0 [mask-image:linear-gradient(to_bottom,black_55%,transparent)] backdrop-blur-md" />
       <div className="relative min-w-0 flex-1">
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <span>Günce</span>
+          {menuHidden ? (
+            <button
+              onClick={showMenu}
+              title="Menüyü göster (Ctrl B)"
+              className="-ml-1 flex items-center gap-1.5 rounded-lg px-1 py-0.5 transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <GunceMark size={18} />
+              Günce
+            </button>
+          ) : (
+            <span>Günce</span>
+          )}
           <span className="text-border">/</span>
           <AnimatePresence mode="wait" initial={false}>
             <motion.span
@@ -62,7 +76,7 @@ export function Topbar() {
 /** Mobil üst bar: kompakt, cam efektli. */
 export function MobileHeader() {
   return (
-    <header className="sticky top-0 z-30 flex items-center gap-2.5 border-b border-border/60 bg-glass px-4 pt-[max(env(safe-area-inset-top),0.75rem)] pb-3 backdrop-blur-xl lg:hidden">
+    <header className="sticky top-0 z-30 flex items-center gap-2.5 border-b border-border/60 bg-glass px-3 pt-[max(env(safe-area-inset-top),0.75rem)] pb-3 backdrop-blur-xl lg:hidden">
       <Link href="/panel" aria-label="Günce" className="flex-1">
         <GunceLogo size={26} />
       </Link>

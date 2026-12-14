@@ -102,6 +102,8 @@
   --meet-speak: #f0a35e;
   --meet-danger: #e5484d;
   --av-blush: #f08a7a;
+  --mascot-face: #fff9f1; /* rehber Güni: yüz her temada açık */
+  --mascot-ink: #2a1d16;
   --av-skin-1: #f9dcc6;
   --av-skin-2: #eec09a;
   --av-skin-3: #cf9467;
@@ -229,6 +231,8 @@
 
   --av-shirt: #efe8dc;
   --av-blush: #f08a7a;
+  --mascot-face: #fbf3e8; /* rehber Güni: yüz her temada açık */
+  --mascot-ink: #2a1d16;
   --av-skin-1: #f4d3bb;
   --av-skin-2: #e4b48c;
   --av-skin-3: #c4885c;

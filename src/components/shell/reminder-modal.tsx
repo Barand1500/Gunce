@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { useFocused } from "@/features/focus/components";
+import { useTourBusy } from "@/features/tour/store";
 import { firstName } from "@/lib/format";
 import { useWorkspace } from "@/stores/workspace";
 import { ease } from "@/theme/motion";
@@ -27,7 +28,9 @@ export function ReminderModal() {
   const isLead = viewer.role !== "EMPLOYEE";
   // Odak modundayken hatırlatma beklesin; odak bitince belirir
   const focused = useFocused();
-  const relevant = (isLead ? missingToday.length > 0 : !viewerReportedToday) && !focused;
+  // İlk rehber açıkken (ya da açılmak üzereyken) de bekler; rehber bitince belirir
+  const touring = useTourBusy();
+  const relevant = (isLead ? missingToday.length > 0 : !viewerReportedToday) && !focused && !touring;
 
   useEffect(() => {
     if (!relevant) return;
@@ -59,7 +62,10 @@ export function ReminderModal() {
           className="fixed inset-x-3 bottom-28 z-50 overflow-hidden rounded-3xl border border-border bg-popover shadow-[0_30px_80px_-20px_rgb(var(--shadow-color)/0.45)] lg:inset-x-auto lg:right-6 lg:bottom-6 lg:w-[400px]"
         >
           {/* Üst ışık şeridi */}
-          <div className="h-1 w-full" style={{ background: "linear-gradient(90deg, var(--sunset-4), var(--sunset-2), var(--sunset-3))" }} />
+          <div
+            className="h-1 w-full"
+            style={{ background: "linear-gradient(90deg, var(--sunset-4), var(--sunset-2), var(--sunset-3))" }}
+          />
           <div className="p-5">
             <div className="flex items-start gap-3">
               <motion.span
@@ -77,7 +83,11 @@ export function ReminderModal() {
                   {isLead ? "Tek tıkla hatırlatma gönderebilirsin." : "Bugün neler yaptığını birkaç cümleyle paylaş."}
                 </p>
               </div>
-              <button onClick={close} aria-label="Kapat" className="grid size-8 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground">
+              <button
+                onClick={close}
+                aria-label="Kapat"
+                className="grid size-8 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
                 <X className="size-4" />
               </button>
             </div>

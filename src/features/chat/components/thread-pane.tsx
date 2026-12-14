@@ -156,7 +156,7 @@ export function ThreadPane({ info, data, onBack }: { info: ThreadInfo; data: Cha
         className="min-h-0 flex-1 overflow-y-auto px-3 py-4 lg:px-6"
         style={{ backgroundImage: "radial-gradient(color-mix(in srgb, var(--foreground) 7%, transparent) 1px, transparent 1.2px)", backgroundSize: "22px 22px" }}
       >
-        <div className="mx-auto flex max-w-3xl flex-col gap-0.5">
+        <div className="flex flex-col gap-0.5">
           {messages.map((m, i) => {
             const prev = messages[i - 1];
             const newDay = !prev || dayKey(prev.createdAt) !== dayKey(m.createdAt);
@@ -249,7 +249,7 @@ function Bubble({
       {group && !mine && (showAuthor ? <Avatar name={authorName} size="sm" className="mb-0.5" /> : <span className="w-8 shrink-0" />)}
       <div
         className={cn(
-          "relative max-w-[80%] text-sm leading-relaxed lg:max-w-[68%]",
+          "relative max-w-[82%] text-sm leading-relaxed lg:max-w-[min(68%,46rem)]",
           emoji
             ? "px-1 text-4xl leading-tight"
             : cn(
