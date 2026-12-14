@@ -24,6 +24,7 @@ import type { BoardData } from "@/server/repo";
 import type { Task, TaskStatus } from "@/server/types";
 import { Button } from "@/components/ui/button";
 import { useMergedProjects, useMergedTasks, useMergedUsers, useWorkspace } from "@/stores/workspace";
+import { isAssigned, taskAssignees } from "../assignees";
 import { PRIORITY, TASK_COLUMNS } from "../constants";
 import { PriorityBars, TaskCard } from "./task-card";
 import { TaskForm, type TaskDraft } from "./task-form";
@@ -138,13 +139,14 @@ export function BoardView({ data }: { data: BoardData }) {
   );
 
   const tasks = merged.filter(
-    (t) => (!projectFilter || t.projectId === projectFilter) && (!personFilter || t.assigneeId === personFilter),
+    (t) => (!projectFilter || t.projectId === projectFilter) && (!personFilter || isAssigned(t, personFilter)),
   );
   const projectOf = (id: string) => projects.find((p) => p.id === id);
   const userOf = (id: string) => users.find((u) => u.id === id);
   const active = tasks.find((t) => t.id === activeId);
   const opened = merged.find((t) => t.id === openId);
-  const assignees = users.filter((u) => merged.some((t) => t.assigneeId === u.id));
+  const assignees = users.filter((u) => merged.some((t) => isAssigned(t, u.id)));
+  const usersOf = (t: Task) => taskAssignees(t).map(userOf).filter((u): u is NonNullable<typeof u> => !!u);
 
   const openTask = (id: string | null) => {
     setOpenId(id);
@@ -162,7 +164,9 @@ export function BoardView({ data }: { data: BoardData }) {
       doneAt: d.status === "DONE" ? new Date().toISOString() : undefined,
     });
     setCreating(null);
-    toast(`Görev eklendi · ${userOf(d.assigneeId)?.name.split(" ")[0] ?? ""}`);
+    toast(
+      `Görev eklendi · ${taskAssignees(d).map((id) => userOf(id)?.name.split(" ")[0]).filter(Boolean).join(", ")}`,
+    );
   };
 
   const remove = (id: string) => {
@@ -204,7 +208,7 @@ export function BoardView({ data }: { data: BoardData }) {
                     : "border-border bg-card text-muted-foreground hover:text-foreground",
                 )}
               >
-                <ColorDot color={p.color} />
+                <ColorDot color={p.color} custom={p.customColor} />
                 {p.name}
               </button>
             ))}
@@ -256,7 +260,7 @@ export function BoardView({ data }: { data: BoardData }) {
                       <TaskCard
                         task={t}
                         project={projectOf(t.projectId)}
-                        assignee={userOf(t.assigneeId)}
+                        assignees={usersOf(t)}
                         now={data.now}
                       />
                     </DraggableTask>
@@ -271,7 +275,7 @@ export function BoardView({ data }: { data: BoardData }) {
             <TaskCard
               task={active}
               project={projectOf(active.projectId)}
-              assignee={userOf(active.assigneeId)}
+              assignees={usersOf(active)}
               now={data.now}
               dragging
             />
@@ -300,20 +304,32 @@ export function BoardView({ data }: { data: BoardData }) {
             <div>
               <p className="font-display text-xl font-semibold tracking-tight">{opened.title}</p>
               <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
-                <ColorDot color={projectOf(opened.projectId)?.color ?? 1} />
+                <ColorDot
+                  color={projectOf(opened.projectId)?.color ?? 1}
+                  custom={projectOf(opened.projectId)?.customColor}
+                />
                 {projectOf(opened.projectId)?.name ?? "Proje yok"}
               </p>
               {opened.description && <p className="mt-3 text-sm text-foreground/80">{opened.description}</p>}
             </div>
             <dl className="grid grid-cols-2 gap-3 text-sm">
               <div className="rounded-xl bg-muted/60 p-3">
-                <dt className="text-xs text-muted-foreground">Atanan</dt>
-                <dd className="mt-1 flex min-w-0 items-center gap-2 font-medium">
-                  {userOf(opened.assigneeId) ? (
-                    <>
-                      <Avatar name={userOf(opened.assigneeId)!.name} size="xs" />
-                      <span className="truncate">{userOf(opened.assigneeId)!.name}</span>
-                    </>
+                <dt className="text-xs text-muted-foreground">
+                  {usersOf(opened).length > 1 ? `Atananlar · ${usersOf(opened).length} kişi` : "Atanan"}
+                </dt>
+                <dd className="mt-1 space-y-1.5 font-medium">
+                  {usersOf(opened).length ? (
+                    usersOf(opened).map((u, i) => (
+                      <span key={u.id} className="flex min-w-0 items-center gap-2">
+                        <Avatar name={u.name} size="xs" />
+                        <span className="truncate">{u.name}</span>
+                        {i === 0 && usersOf(opened).length > 1 && (
+                          <span className="shrink-0 rounded-full bg-primary/12 px-1.5 py-0.5 text-[10px] text-primary">
+                            Sorumlu
+                          </span>
+                        )}
+                      </span>
+                    ))
                   ) : (
                     <span className="text-muted-foreground">Atanmamış</span>
                   )}

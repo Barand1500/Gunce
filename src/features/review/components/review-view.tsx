@@ -95,7 +95,7 @@ function SwipeCard({
             <div className="flex flex-wrap gap-1.5 px-5">
               {projects.map((p) => (
                 <span key={p.id} className="flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-[11px] font-medium">
-                  <ColorDot color={p.color} /> {p.name}
+                  <ColorDot color={p.color} custom={p.customColor} /> {p.name}
                 </span>
               ))}
             </div>

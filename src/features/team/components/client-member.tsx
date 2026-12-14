@@ -6,6 +6,7 @@ import type { BoardData } from "@/server/repo";
 import { useWorkspace, useWorkspaceHydrated } from "@/stores/workspace";
 import { emptyHeat } from "../empty-heat";
 import { MemberView } from "./member-view";
+import { isAssigned } from "@/features/tasks/assignees";
 
 /**
  * Sunucuda olmayan (bu tarayıcıda eklenen) kişinin profili.
@@ -29,7 +30,7 @@ export function ClientMember({ id, base }: { id: string; base: BoardData }) {
         heat: emptyHeat(base.now),
         presence: undefined,
         reports: [],
-        tasks: base.tasks.filter((t) => t.assigneeId === id),
+        tasks: base.tasks.filter((t) => isAssigned(t, id)),
       }}
     />
   );

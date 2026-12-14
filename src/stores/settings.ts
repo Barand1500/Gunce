@@ -13,21 +13,26 @@ export type Smtp = { host: string; port: string; user: string; pass: string; fro
 export type Reminder = { on: boolean; time: string; days: number[]; inApp: boolean; byMail: boolean };
 export type AutoReports = { daily: boolean; weekly: boolean };
 export type Storage = { quotaGb: number; fileMb: number; videoMb: number };
+/** Mesai: "HH:MM" saatleri, öğle arası dakika cinsinden, günler Pzt=0 … Paz=6 */
+export type WorkHours = { start: string; end: string; lunchStart: string; lunchMin: number; days: number[] };
 
 type State = {
   smtp: Smtp;
   reminder: Reminder;
   reports: AutoReports;
   storage: Storage;
+  work: WorkHours;
   antalya: boolean;
   setSmtp: (v: Smtp) => void;
   setReminder: (v: Reminder) => void;
   setReports: (v: AutoReports) => void;
   setStorage: (v: Storage) => void;
+  setWork: (v: WorkHours) => void;
   setAntalya: (v: boolean) => void;
 };
 
 export const DEFAULT_STORAGE: Storage = { quotaGb: 20, fileMb: 25, videoMb: 100 };
+export const DEFAULT_WORK: WorkHours = { start: "09:00", end: "18:00", lunchStart: "12:30", lunchMin: 60, days: [0, 1, 2, 3, 4] };
 
 export const useSettings = create<State>()(
   persist(
@@ -36,11 +41,13 @@ export const useSettings = create<State>()(
       reminder: { on: true, time: "17:30", days: [0, 1, 2, 3, 4], inApp: true, byMail: false },
       reports: { daily: true, weekly: true },
       storage: DEFAULT_STORAGE,
+      work: DEFAULT_WORK,
       antalya: false,
       setSmtp: (smtp) => set({ smtp }),
       setReminder: (reminder) => set({ reminder }),
       setReports: (reports) => set({ reports }),
       setStorage: (storage) => set({ storage }),
+      setWork: (work) => set({ work }),
       setAntalya: (antalya) => set({ antalya }),
     }),
     { name: "gunce-settings", skipHydration: true },

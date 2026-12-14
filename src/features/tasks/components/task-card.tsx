@@ -2,7 +2,7 @@
 
 import { CalendarDays, Flag } from "lucide-react";
 import { Scribble } from "@/components/motion/scribble";
-import { Avatar } from "@/components/ui/avatar";
+import { Avatar, AvatarStack } from "@/components/ui/avatar";
 import { ColorDot } from "@/components/ui/badge";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -86,14 +86,15 @@ function dueInfo(t: Task, now: string) {
 export function TaskCard({
   task: t,
   project,
-  assignee,
+  assignees = [],
   now,
   dragging,
   className,
 }: {
   task: Task;
   project?: Project;
-  assignee?: User;
+  /** Atananlar (ilk eleman sorumlu) */
+  assignees?: User[];
   now: string;
   dragging?: boolean;
   className?: string;
@@ -113,7 +114,7 @@ export function TaskCard({
         <PriorityChip priority={t.priority} />
         {project && (
           <span className="inline-flex max-w-full items-center gap-1.5 rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
-            <ColorDot color={project.color} className="size-1.5" />
+            <ColorDot color={project.color} custom={project.customColor} className="size-1.5" />
             <span className="truncate">{project.name}</span>
           </span>
         )}
@@ -136,7 +137,12 @@ export function TaskCard({
           {progress}%
         </span>
         <span className="flex-1" />
-        {assignee && <Avatar name={assignee.name} size="sm" className="size-7" />}
+        {assignees.length === 1 && <Avatar name={assignees[0].name} size="sm" className="size-7" />}
+        {assignees.length > 1 && (
+          <span className="flex items-center" title={assignees.map((a) => a.name).join(", ")}>
+            <AvatarStack names={assignees.map((a) => a.name)} max={3} size="xs" />
+          </span>
+        )}
       </div>
     </div>
   );

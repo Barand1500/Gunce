@@ -253,7 +253,8 @@ export function DashboardView({ data }: { data: DashboardData }) {
                 <div key={p.id} className="flex items-center gap-2" title={`${p.name}: %${p.progress}`}>
                   <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
                     <motion.div
-                      className={cn("h-full rounded-full", projectBg[p.color])}
+                      className={cn("h-full rounded-full", !p.customColor && projectBg[p.color])}
+                      style={p.customColor ? { background: p.customColor } : undefined}
                       initial={{ width: 0 }}
                       animate={{ width: `${p.progress}%` }}
                       transition={{ delay: 0.4 + i * 0.07, duration: 0.9, ease: ease.out }}

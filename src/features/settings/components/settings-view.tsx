@@ -1,7 +1,22 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { BellRing, Building2, Check, HardDrive, KeyRound, Mail, MailCheck, Newspaper, RotateCcw, Server, Smile, Trash2, User } from "lucide-react";
+import {
+  BellRing,
+  Building2,
+  Check,
+  Clock,
+  HardDrive,
+  KeyRound,
+  Mail,
+  MailCheck,
+  Newspaper,
+  RotateCcw,
+  Server,
+  Smile,
+  Trash2,
+  User,
+} from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -10,11 +25,12 @@ import { fileCategory } from "@/components/ui/file-icon";
 import { Field } from "@/components/ui/input";
 import { Select, type SelectOption } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { TimeSelect } from "@/components/ui/time-select";
 import { useAllFiles, useFiles } from "@/features/files/store";
 import { formatBytes } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { FileItem, Project } from "@/server/types";
-import { GB, useSettings, type Storage } from "@/stores/settings";
+import { GB, useSettings, type Storage, type WorkHours } from "@/stores/settings";
 import { useWorkspace } from "@/stores/workspace";
 import { ease } from "@/theme/motion";
 import { ProfileSection } from "./profile-section";
@@ -26,6 +42,7 @@ import { ProfileSection } from "./profile-section";
 
 const TABS = [
   { id: "profil", label: "Profil", desc: "Avatarın ve görünüşün", icon: Smile },
+  { id: "mesai", label: "Çalışma saatleri", desc: "Mesai, öğle arası, günler", icon: Clock },
   { id: "eposta", label: "E-posta", desc: "SMTP sunucusu ve test", icon: Mail },
   { id: "hatirlatma", label: "Hatırlatmalar", desc: "Rapor hatırlatma saati", icon: BellRing },
   { id: "raporlar", label: "Otomatik raporlar", desc: "Günlük ve haftalık özet", icon: Newspaper },
@@ -49,7 +66,9 @@ export function SettingsView({ files, projects, now }: Props) {
 
   // Mobil şeritte seçili sekme görünür olsun
   useEffect(() => {
-    document.querySelector("[data-tab-strip] [aria-selected=true]")?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+    document
+      .querySelector("[data-tab-strip] [aria-selected=true]")
+      ?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
   }, [tab]);
 
   const go = (id: TabId) => router.replace(id === "profil" ? pathname : `${pathname}?sekme=${id}`, { scroll: false });
@@ -58,7 +77,12 @@ export function SettingsView({ files, projects, now }: Props) {
     <div className="mx-auto max-w-6xl">
       {/* Mobil: yatay sekme şeridi */}
       <div className="sticky top-[4.5rem] z-20 -mx-4 mb-4 bg-background/85 px-4 py-2 backdrop-blur-md lg:hidden">
-        <div role="tablist" aria-label="Ayar bölümleri" data-tab-strip className="scrollbar-none flex gap-1.5 overflow-x-auto">
+        <div
+          role="tablist"
+          aria-label="Ayar bölümleri"
+          data-tab-strip
+          className="flex scrollbar-none gap-1.5 overflow-x-auto"
+        >
           {TABS.map((t) => {
             const on = t.id === tab;
             return (
@@ -72,7 +96,13 @@ export function SettingsView({ files, projects, now }: Props) {
                   on ? "text-background" : "border border-border bg-card text-muted-foreground",
                 )}
               >
-                {on && <motion.span layoutId="set-tab-m" className="absolute inset-0 rounded-full bg-foreground" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}
+                {on && (
+                  <motion.span
+                    layoutId="set-tab-m"
+                    className="absolute inset-0 rounded-full bg-foreground"
+                    transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                  />
+                )}
                 <t.icon className="relative size-4" />
                 <span className="relative">{t.label}</span>
               </button>
@@ -84,7 +114,12 @@ export function SettingsView({ files, projects, now }: Props) {
       <div className="grid gap-6 lg:grid-cols-[270px_1fr]">
         {/* Masaüstü: dikey sekmeler */}
         <nav className="hidden lg:block">
-          <div role="tablist" aria-orientation="vertical" aria-label="Ayar bölümleri" className="sticky top-28 space-y-1 rounded-2xl border border-border bg-card/60 p-2 shadow-soft">
+          <div
+            role="tablist"
+            aria-orientation="vertical"
+            aria-label="Ayar bölümleri"
+            className="shadow-soft sticky top-28 space-y-1 rounded-2xl border border-border bg-card/60 p-2"
+          >
             {TABS.map((t) => {
               const on = t.id === tab;
               return (
@@ -93,10 +128,24 @@ export function SettingsView({ files, projects, now }: Props) {
                   role="tab"
                   aria-selected={on}
                   onClick={() => go(t.id)}
-                  className={cn("relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors", on ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
+                  className={cn(
+                    "relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors",
+                    on ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+                  )}
                 >
-                  {on && <motion.span layoutId="set-tab" className="absolute inset-0 rounded-xl bg-card shadow-soft ring-1 ring-border" transition={{ type: "spring", stiffness: 420, damping: 36 }} />}
-                  <span className={cn("relative grid size-9 shrink-0 place-items-center rounded-xl transition-colors", on ? "bg-primary text-primary-foreground" : "bg-muted")}>
+                  {on && (
+                    <motion.span
+                      layoutId="set-tab"
+                      className="shadow-soft absolute inset-0 rounded-xl bg-card ring-1 ring-border"
+                      transition={{ type: "spring", stiffness: 420, damping: 36 }}
+                    />
+                  )}
+                  <span
+                    className={cn(
+                      "relative grid size-9 shrink-0 place-items-center rounded-xl transition-colors",
+                      on ? "bg-primary text-primary-foreground" : "bg-muted",
+                    )}
+                  >
                     <t.icon className="size-[18px]" />
                   </span>
                   <span className="relative min-w-0">
@@ -109,35 +158,37 @@ export function SettingsView({ files, projects, now }: Props) {
           </div>
         </nav>
 
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={tab}
-            role="tabpanel"
-            aria-label={current.label}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.22, ease: ease.out }}
-          >
-            <Card className="p-5 lg:p-7">
-              <header className="mb-6 flex items-center gap-3">
-                <span className="grid size-11 place-items-center rounded-2xl bg-primary/10 text-primary">
-                  <current.icon className="size-5" />
-                </span>
-                <div>
-                  <h2 className="font-display text-xl font-semibold tracking-tight">{current.label}</h2>
-                  <p className="text-sm text-muted-foreground">{current.desc}</p>
-                </div>
-              </header>
+        {/* Kart yerinde sabit kalır; yalnızca içerik solarak değişir (zıplama yok) */}
+        <Card className="p-5 lg:min-h-[54rem] lg:p-7" data-settings-card>
+          <header className="mb-6 flex items-center gap-3">
+            <span className="grid size-11 place-items-center rounded-2xl bg-primary/10 text-primary">
+              <current.icon className="size-5" />
+            </span>
+            <div>
+              <h2 className="font-display text-xl font-semibold tracking-tight">{current.label}</h2>
+              <p className="text-sm text-muted-foreground">{current.desc}</p>
+            </div>
+          </header>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={tab}
+              role="tabpanel"
+              aria-label={current.label}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.14, ease: ease.out }}
+            >
               {tab === "profil" && <ProfileSection />}
+              {tab === "mesai" && <WorkTab />}
               {tab === "eposta" && <EmailTab />}
               {tab === "hatirlatma" && <ReminderTab />}
               {tab === "raporlar" && <ReportsTab />}
               {tab === "depolama" && <StorageTab files={files} projects={projects} now={now} />}
               {tab === "subeler" && <BranchesTab />}
-            </Card>
-          </motion.div>
-        </AnimatePresence>
+            </motion.div>
+          </AnimatePresence>
+        </Card>
       </div>
     </div>
   );
@@ -157,12 +208,29 @@ function useDraft<T extends object>(stored: T) {
   };
 }
 
-function SaveBar({ dirty, onSave, onReset, children, disabled }: { dirty: boolean; onSave: () => void; onReset: () => void; children?: React.ReactNode; disabled?: boolean }) {
+function SaveBar({
+  dirty,
+  onSave,
+  onReset,
+  children,
+  disabled,
+}: {
+  dirty: boolean;
+  onSave: () => void;
+  onReset: () => void;
+  children?: React.ReactNode;
+  disabled?: boolean;
+}) {
   return (
     <div className="mt-6 flex flex-wrap items-center justify-end gap-2 border-t border-border pt-5">
       <AnimatePresence>
         {dirty && (
-          <motion.span initial={{ opacity: 0, x: 6 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} className="mr-auto flex items-center gap-1.5 text-xs text-warning">
+          <motion.span
+            initial={{ opacity: 0, x: 6 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0 }}
+            className="mr-auto flex items-center gap-1.5 text-xs text-warning"
+          >
             <span className="size-1.5 rounded-full bg-warning" />
             Kaydedilmemiş değişiklik
           </motion.span>
@@ -205,11 +273,37 @@ function EmailTab() {
   return (
     <>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="SMTP sunucusu" icon={Server} value={d.value.host} onChange={(e) => d.set({ host: e.target.value })} />
-        <Field label="Port" inputMode="numeric" value={d.value.port} onChange={(e) => d.set({ port: e.target.value.replace(/\D/g, "") })} />
-        <Field label="Kullanıcı adı" icon={User} value={d.value.user} onChange={(e) => d.set({ user: e.target.value })} />
-        <Field label="Şifre" type="password" icon={KeyRound} value={d.value.pass} onChange={(e) => d.set({ pass: e.target.value })} />
-        <Field label="Gönderen adı" value={d.value.from} onChange={(e) => d.set({ from: e.target.value })} className="sm:col-span-2" />
+        <Field
+          label="SMTP sunucusu"
+          icon={Server}
+          value={d.value.host}
+          onChange={(e) => d.set({ host: e.target.value })}
+        />
+        <Field
+          label="Port"
+          inputMode="numeric"
+          value={d.value.port}
+          onChange={(e) => d.set({ port: e.target.value.replace(/\D/g, "") })}
+        />
+        <Field
+          label="Kullanıcı adı"
+          icon={User}
+          value={d.value.user}
+          onChange={(e) => d.set({ user: e.target.value })}
+        />
+        <Field
+          label="Şifre"
+          type="password"
+          icon={KeyRound}
+          value={d.value.pass}
+          onChange={(e) => d.set({ pass: e.target.value })}
+        />
+        <Field
+          label="Gönderen adı"
+          value={d.value.from}
+          onChange={(e) => d.set({ from: e.target.value })}
+          className="sm:col-span-2"
+        />
       </div>
       <SaveBar
         dirty={d.dirty}
@@ -229,6 +323,138 @@ function EmailTab() {
   );
 }
 
+const LUNCH = [0, 30, 45, 60, 90];
+
+/** Mesai saatleri — çizelgenin görünür aralığı, taralı alanlar ve öğle bandı buradan gelir. */
+function WorkTab() {
+  const toast = useWorkspace((s) => s.toast);
+  const work = useSettings((s) => s.work);
+  const save = useSettings((s) => s.setWork);
+  const d = useDraft<WorkHours>(work);
+  const v = d.value;
+  const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+  const total = toMin(v.end) - toMin(v.start) - v.lunchMin;
+  const invalid = toMin(v.end) <= toMin(v.start) || v.days.length === 0;
+  const lunchOut =
+    v.lunchMin > 0 && (toMin(v.lunchStart) < toMin(v.start) || toMin(v.lunchStart) + v.lunchMin > toMin(v.end));
+  const fmtDur = (m: number) => `${Math.floor(m / 60)} sa${m % 60 ? ` ${m % 60} dk` : ""}`;
+
+  // Günün şeridi: 06:00–22:00 arasında mesai ve öğle arası
+  const pct = (t: number) => `${((t - 360) / (16 * 60)) * 100}%`;
+  return (
+    <>
+      <div className="mb-5 rounded-2xl bg-muted/50 p-4">
+        <div className="flex items-baseline justify-between text-xs text-muted-foreground">
+          <span>Günün akışı</span>
+          <span className="font-mono">{invalid ? "—" : `Günde ${fmtDur(Math.max(0, total))} çalışma`}</span>
+        </div>
+        <div className="relative mt-3 h-3 overflow-hidden rounded-full bg-muted">
+          {!invalid && (
+            <>
+              <span
+                className="absolute inset-y-0 rounded-full bg-primary/70 transition-all"
+                style={{ left: pct(toMin(v.start)), right: `calc(100% - ${pct(toMin(v.end))})` }}
+              />
+              {v.lunchMin > 0 && (
+                <span
+                  className="absolute inset-y-0 bg-chart-4 transition-all"
+                  style={{ left: pct(toMin(v.lunchStart)), width: `${(v.lunchMin / (16 * 60)) * 100}%` }}
+                />
+              )}
+            </>
+          )}
+        </div>
+        <div className="mt-1.5 flex justify-between font-mono text-[10px] text-muted-foreground/70">
+          {["06", "10", "14", "18", "22"].map((h) => (
+            <span key={h}>{h}:00</span>
+          ))}
+        </div>
+      </div>
+
+      <Row title="Mesai başlangıcı" hint="Çizelge bir saat öncesinden başlar">
+        <TimeSelect
+          label="Mesai başlangıcı"
+          value={v.start}
+          onChange={(start) => d.set({ start })}
+          min="05:00"
+          max="13:00"
+          className="w-36"
+        />
+      </Row>
+      <Row title="Mesai bitişi">
+        <TimeSelect
+          label="Mesai bitişi"
+          value={v.end}
+          onChange={(end) => d.set({ end })}
+          min="12:00"
+          max="23:30"
+          from={v.start}
+          className="w-36"
+        />
+      </Row>
+      <Row title="Öğle arası" hint="Çizelgede yeşil bant olarak görünür">
+        <div className="flex items-center gap-2">
+          <TimeSelect
+            label="Öğle arası başlangıcı"
+            value={v.lunchStart}
+            onChange={(lunchStart) => d.set({ lunchStart })}
+            min={v.start}
+            max={v.end}
+            step={15}
+            className={cn("w-32", v.lunchMin === 0 && "pointer-events-none opacity-40")}
+          />
+          <Select
+            label="Öğle arası süresi"
+            value={String(v.lunchMin)}
+            onChange={(m) => d.set({ lunchMin: Number(m) })}
+            options={LUNCH.map((m) => ({ value: String(m), label: m ? `${m} dk` : "Yok" }))}
+            className="w-28"
+          />
+        </div>
+      </Row>
+      <Row title="Çalışma günleri" hint="Diğer günlerde çizelge boş görünür">
+        <div className="flex flex-wrap justify-end gap-1">
+          {DAYS.map((day, i) => {
+            const on = v.days.includes(i);
+            return (
+              <button
+                key={day}
+                aria-pressed={on}
+                onClick={() => d.set({ days: on ? v.days.filter((x) => x !== i) : [...v.days, i].sort() })}
+                className={cn(
+                  "size-9 rounded-full text-xs font-medium transition-colors",
+                  on ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {day}
+              </button>
+            );
+          })}
+        </div>
+      </Row>
+      {(invalid || lunchOut) && (
+        <p className="mt-2 rounded-xl bg-warning/10 px-3 py-2.5 text-xs text-warning">
+          {v.days.length === 0
+            ? "En az bir çalışma günü seç."
+            : invalid
+              ? "Mesai bitişi başlangıçtan sonra olmalı."
+              : "Öğle arası mesai saatlerinin içinde olmalı."}
+        </p>
+      )}
+      <SaveBar
+        dirty={d.dirty}
+        disabled={invalid || lunchOut}
+        onReset={d.reset}
+        onSave={() => {
+          save(v);
+          d.reset();
+          toast(`Mesai ${v.start}–${v.end} olarak kaydedildi`);
+        }}
+      />
+    </>
+  );
+}
+
 function ReminderTab() {
   const toast = useWorkspace((s) => s.toast);
   const reminder = useSettings((s) => s.reminder);
@@ -242,11 +468,12 @@ function ReminderTab() {
       </Row>
       <motion.div animate={{ opacity: v.on ? 1 : 0.4 }} className={cn(!v.on && "pointer-events-none")}>
         <Row title="Saat">
-          <input
-            type="time"
+          <TimeSelect
+            label="Hatırlatma saati"
             value={v.time}
-            onChange={(e) => d.set({ time: e.target.value })}
-            className="h-10 rounded-xl border border-input bg-card px-3 font-mono text-sm outline-none focus:border-primary"
+            onChange={(time) => d.set({ time })}
+            step={15}
+            className="w-36"
           />
         </Row>
         <Row title="Günler">
@@ -258,7 +485,10 @@ function ReminderTab() {
                   key={day}
                   aria-pressed={on}
                   onClick={() => d.set({ days: on ? v.days.filter((x) => x !== i) : [...v.days, i].sort() })}
-                  className={cn("size-9 rounded-full text-xs font-medium transition-colors", on ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground")}
+                  className={cn(
+                    "size-9 rounded-full text-xs font-medium transition-colors",
+                    on ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground",
+                  )}
                 >
                   {day}
                 </button>
@@ -363,7 +593,10 @@ function StorageTab({ files: server, projects, now }: Props) {
     { value: "done", label: "Tamamlanan projelerin ekleri" },
   ].map((o) => {
     const list = cleanups[o.value];
-    return { ...o, hint: list.length ? `${list.length} · ${formatBytes(list.reduce((a, f) => a + f.size, 0))}` : "boş" };
+    return {
+      ...o,
+      hint: list.length ? `${list.length} · ${formatBytes(list.reduce((a, f) => a + f.size, 0))}` : "boş",
+    };
   });
   const [cleanup, setCleanup] = useState("video90");
   const target = cleanups[cleanup] ?? [];
@@ -376,7 +609,9 @@ function StorageTab({ files: server, projects, now }: Props) {
           <p className="font-display text-3xl font-semibold tracking-tight">
             {formatBytes(used)} <span className="text-lg font-normal text-muted-foreground">/ {v.quotaGb} GB</span>
           </p>
-          <span className="font-mono text-sm text-muted-foreground">%{Math.min(100, (used / quota) * 100).toFixed(used / quota < 0.01 ? 1 : 0)}</span>
+          <span className="font-mono text-sm text-muted-foreground">
+            %{Math.min(100, (used / quota) * 100).toFixed(used / quota < 0.01 ? 1 : 0)}
+          </span>
         </div>
         <div className="mt-3 flex h-3 gap-0.5 overflow-hidden rounded-full bg-background">
           {CATS.map((c, i) => (
@@ -402,7 +637,9 @@ function StorageTab({ files: server, projects, now }: Props) {
       {/* Kota */}
       <div className="mt-6">
         <p className="text-sm font-medium">Toplam kota</p>
-        <p className="mt-0.5 text-xs text-muted-foreground">Sunucuda ekip için ayrılan alan. Dosyalar sayfası bu değere göre dolar.</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          Sunucuda ekip için ayrılan alan. Dosyalar sayfası bu değere göre dolar.
+        </p>
         <div role="radiogroup" aria-label="Toplam kota" className="mt-3 flex flex-wrap gap-2">
           {QUOTAS.map((g) => {
             const on = !custom && v.quotaGb === g;
@@ -417,7 +654,9 @@ function StorageTab({ files: server, projects, now }: Props) {
                 }}
                 className={cn(
                   "h-11 min-w-[4.5rem] rounded-xl border px-4 font-mono text-sm font-medium transition-colors",
-                  on ? "border-primary bg-primary text-primary-foreground shadow-soft" : "border-border bg-card text-muted-foreground hover:text-foreground",
+                  on
+                    ? "shadow-soft border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-card text-muted-foreground hover:text-foreground",
                 )}
               >
                 {g} GB
@@ -430,7 +669,9 @@ function StorageTab({ files: server, projects, now }: Props) {
             onClick={() => setCustom(true)}
             className={cn(
               "h-11 rounded-xl border px-4 text-sm font-medium transition-colors",
-              custom ? "border-primary bg-primary/10 text-foreground" : "border-border bg-card text-muted-foreground hover:text-foreground",
+              custom
+                ? "border-primary bg-primary/10 text-foreground"
+                : "border-border bg-card text-muted-foreground hover:text-foreground",
             )}
           >
             Özel
@@ -456,7 +697,9 @@ function StorageTab({ files: server, projects, now }: Props) {
             )}
           </AnimatePresence>
         </div>
-        {tooSmall && <p className="mt-2 text-xs text-destructive">Kota, kullanılan alandan ({formatBytes(used)}) küçük olamaz.</p>}
+        {tooSmall && (
+          <p className="mt-2 text-xs text-destructive">Kota, kullanılan alandan ({formatBytes(used)}) küçük olamaz.</p>
+        )}
       </div>
 
       {/* Sınırlar */}
@@ -512,12 +755,18 @@ function StorageTab({ files: server, projects, now }: Props) {
           <Button
             variant="outline"
             disabled={!target.length}
-            className={cn("h-11 border-destructive/40 text-destructive hover:bg-destructive/10", confirm && "bg-destructive text-destructive-foreground hover:bg-destructive/90")}
+            className={cn(
+              "h-11 border-destructive/40 text-destructive hover:bg-destructive/10",
+              confirm && "bg-destructive text-destructive-foreground hover:bg-destructive/90",
+            )}
             onClick={() => {
               if (!confirm) return setConfirm(true);
               removeFiles(target.map((f) => f.id));
               setConfirm(false);
-              toast(`${target.length} dosya silindi · ${formatBytes(target.reduce((a, f) => a + f.size, 0))} yer açıldı`, "info");
+              toast(
+                `${target.length} dosya silindi · ${formatBytes(target.reduce((a, f) => a + f.size, 0))} yer açıldı`,
+                "info",
+              );
             }}
           >
             {confirm ? `Evet, ${target.length} dosyayı sil` : "Temizle"}

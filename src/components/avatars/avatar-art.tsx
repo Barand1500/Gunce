@@ -20,6 +20,7 @@ function HumanArt({ spec, className, title }: { spec: HumanSpec; className?: str
   const has = (x: HumanSpec["extras"][number]) => spec.extras.includes(x);
   const s = spec.hairStyle;
   const hijab = s === "hijab";
+  const formal = spec.formal;
 
   return (
     <svg viewBox="0 0 80 80" className={className} role={title ? "img" : undefined} aria-label={title} aria-hidden={title ? undefined : true}>
@@ -40,12 +41,22 @@ function HumanArt({ spec, className, title }: { spec: HumanSpec; className?: str
       {/* ── Gövde ── */}
       <path d="M12 82c0-16 12-24 28-24s28 8 28 24z" fill={spec.shirt} />
       <path d="M12 82c0-16 12-24 28-24s28 8 28 24z" fill="black" opacity="0.06" />
+      {formal && <Formal neck={formal.neck} color={formal.color} hijab={hijab} />}
       {!hijab && (
         <>
           <path d="M34.5 46h11v8.5c-3.6 3.4-7.4 3.4-11 0z" fill={skin} />
           <path d="M34.5 46h11v4c-3.6 2.4-7.4 2.4-11 0z" fill="black" opacity="0.08" />
-          <path d="M33 58.6 40 65l7-6.4" fill="none" stroke="white" strokeOpacity="0.55" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+          {!formal && (
+            <path d="M33 58.6 40 65l7-6.4" fill="none" stroke="white" strokeOpacity="0.55" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+          )}
         </>
+      )}
+      {formal?.neck === "pearl" && (
+        <g fill="white">
+          {[34.5, 36.6, 38.9, 41.1, 43.4, 45.5].map((cx, k) => (
+            <circle key={cx} cx={cx} cy={k === 0 || k === 5 ? 57.6 : k === 1 || k === 4 ? 59 : 59.6} r="1.05" />
+          ))}
+        </g>
       )}
 
       {/* ── Kulaklar ve kafa ── */}
@@ -173,6 +184,48 @@ function HumanArt({ spec, className, title }: { spec: HumanSpec; className?: str
       )}
       {has("earring") && <circle cx="24.6" cy="43.8" r="1.4" fill="var(--sunset-3)" />}
     </svg>
+  );
+}
+
+/** Resmî kıyafet: ceketin üstüne gömlek yakası, yaka kıvrımları ve kravat/papyon. */
+function Formal({ neck, color = "var(--chart-1)", hijab }: { neck: "tie" | "bow" | "open" | "pearl"; color?: string; hijab: boolean }) {
+  const shirt = "var(--av-shirt)";
+  return (
+    <g>
+      {/* Gömlek / bluz ön yüzü */}
+      {neck === "pearl" ? (
+        <path d="M31.5 59.2Q40 64 48.5 59.2L44 82H36z" fill={shirt} />
+      ) : (
+        <path d="M32 58.8 40 82l8-23.2Q40 62 32 58.8z" fill={shirt} />
+      )}
+      {/* Yaka (ceket kıvrımları) */}
+      <path d="M31.6 58.9 39 79l-5-7.5 2.2-2.6-7.6-8.4z" fill="black" opacity="0.2" />
+      <path d="M48.4 58.9 41 79l5-7.5-2.2-2.6 7.6-8.4z" fill="black" opacity="0.2" />
+      {/* Gömlek yakası */}
+      {!hijab && neck !== "pearl" && (
+        <>
+          <path d="M34.6 56.4 40 61.4l-3.2 3.4-3.6-6.6z" fill={shirt} />
+          <path d="M45.4 56.4 40 61.4l3.2 3.4 3.6-6.6z" fill={shirt} />
+          <path d="M34.6 56.4 40 61.4l-3.2 3.4-3.6-6.6zM45.4 56.4 40 61.4l3.2 3.4 3.6-6.6z" fill="black" opacity="0.06" />
+        </>
+      )}
+      {neck === "tie" && (
+        <>
+          <path d="M38.2 61.2h3.6l-.7 2.8h-2.2z" fill={color} />
+          <path d="M38.9 64h2.2l1.5 11.5L40 78.6l-2.6-3.1z" fill={color} />
+          <path d="M40 64h1.1l1.5 11.5L40 78.6z" fill="black" opacity="0.12" />
+        </>
+      )}
+      {neck === "bow" && (
+        <>
+          <path d="M40 62.6 34.6 59.6v6zM40 62.6l5.4-3v6z" fill={color} />
+          <circle cx="40" cy="62.6" r="1.6" fill={color} />
+          <circle cx="40" cy="62.6" r="1.6" fill="black" opacity="0.15" />
+        </>
+      )}
+      {/* Düğmeler */}
+      <circle cx="40.2" cy="80" r="0.9" fill="black" opacity="0.25" />
+    </g>
   );
 }
 

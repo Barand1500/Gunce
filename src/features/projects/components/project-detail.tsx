@@ -3,8 +3,8 @@
 import { motion } from "motion/react";
 import { ArrowLeft, CalendarDays, Check, Users } from "lucide-react";
 import Link from "next/link";
-import { Avatar } from "@/components/ui/avatar";
-import { Badge, projectBg, projectText } from "@/components/ui/badge";
+import { Avatar, AvatarStack } from "@/components/ui/avatar";
+import { Badge, projectVars } from "@/components/ui/badge";
 import { Card, CardHeader } from "@/components/ui/card";
 import { ProgressRing } from "@/components/ui/progress";
 import { formatDate, relativeTime } from "@/lib/format";
@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import type { ProjectData } from "@/server/repo";
 import { useMergedTasks, useMergedUsers } from "@/stores/workspace";
 import { ease } from "@/theme/motion";
+import { taskAssignees } from "@/features/tasks/assignees";
 import { TASK_COLUMNS } from "@/features/tasks/constants";
 import { daysLeft, STATUS } from "./project-card";
 
@@ -25,7 +26,7 @@ export function ProjectDetail({ data }: { data: ProjectData }) {
   const nextMilestone = p.milestones.findIndex((m) => !m.doneAt);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5" style={projectVars(p)}>
       <Link
         href="/projeler"
         className="inline-flex items-center gap-1.5 pt-2 text-sm text-muted-foreground transition-colors hover:text-foreground lg:pt-0"
@@ -43,14 +44,14 @@ export function ProjectDetail({ data }: { data: ProjectData }) {
         <div
           className={cn(
             "pointer-events-none absolute -top-24 -right-24 size-80 rounded-full opacity-20 blur-3xl",
-            projectBg[p.color],
+            "bg-(--pc)",
           )}
         />
         <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone={STATUS[p.status].tone}>{STATUS[p.status].label}</Badge>
-              <span className="text-sm text-muted-foreground">{p.client}</span>
+              {p.client && <span className="text-sm text-muted-foreground">{p.client}</span>}
             </div>
             <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight lg:text-5xl">{p.name}</h1>
             <p className="mt-3 max-w-2xl text-muted-foreground">{p.description}</p>
@@ -80,7 +81,7 @@ export function ProjectDetail({ data }: { data: ProjectData }) {
               </span>
             </div>
           </div>
-          <ProgressRing value={p.progress} size={148} stroke={10} colorClassName={projectText[p.color]}>
+          <ProgressRing value={p.progress} size={148} stroke={10} colorClassName={"text-(--pc)"}>
             <div className="text-center">
               <p className="font-display text-4xl font-semibold tracking-tight">%{p.progress}</p>
               <p className="text-xs text-muted-foreground">tamamlandı</p>
@@ -103,7 +104,7 @@ export function ProjectDetail({ data }: { data: ProjectData }) {
                       transition={{ delay: 0.3 + i * 0.12, type: "spring", stiffness: 400, damping: 18 }}
                       className={cn(
                         "relative grid size-9 place-items-center rounded-full border-2 text-sm font-semibold",
-                        done && cn("border-transparent text-white", projectBg[p.color]),
+                        done && cn("border-transparent text-white", "bg-(--pc)"),
                         current && "border-primary bg-card text-primary",
                         !done && !current && "border-border bg-card text-muted-foreground",
                       )}
@@ -123,7 +124,7 @@ export function ProjectDetail({ data }: { data: ProjectData }) {
                   {i < p.milestones.length - 1 && (
                     <div className="mt-[18px] h-0.5 flex-1 overflow-hidden rounded-full bg-border">
                       <motion.div
-                        className={cn("h-full", projectBg[p.color])}
+                        className={cn("h-full", "bg-(--pc)")}
                         initial={{ width: 0 }}
                         animate={{ width: done && p.milestones[i + 1]?.doneAt ? "100%" : done ? "50%" : "0%" }}
                         transition={{ delay: 0.5 + i * 0.12, duration: 0.6, ease: ease.out }}
@@ -166,7 +167,9 @@ export function ProjectDetail({ data }: { data: ProjectData }) {
                   </p>
                   <ul className="space-y-1.5">
                     {list.map((t) => {
-                      const a = users.find((u) => u.id === t.assigneeId);
+                      const team = taskAssignees(t)
+                        .map((id) => users.find((u) => u.id === id))
+                        .filter((u): u is NonNullable<typeof u> => !!u);
                       return (
                         <li key={t.id} className="flex items-center gap-3 rounded-xl border border-border px-3 py-2.5">
                           <span
@@ -177,7 +180,8 @@ export function ProjectDetail({ data }: { data: ProjectData }) {
                           >
                             {t.title}
                           </span>
-                          {a && <Avatar name={a.name} size="xs" />}
+                          {team.length === 1 && <Avatar name={team[0].name} size="xs" />}
+                          {team.length > 1 && <AvatarStack names={team.map((u) => u.name)} max={3} size="xs" />}
                         </li>
                       );
                     })}

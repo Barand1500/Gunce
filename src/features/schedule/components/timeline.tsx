@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { ChevronLeft, ChevronRight, Clock } from "lucide-react";
+import { ChevronLeft, ChevronRight, Clock, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { ColorDot } from "@/components/ui/badge";
@@ -9,13 +9,23 @@ import { clockHours, formatDuration, formatTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Project, ScheduleBlock, User } from "@/server/types";
 import { DAY_END, DAY_START, KINDS } from "../kinds";
+import { hhmm, snap, type Span } from "../time";
 
 /**
  * Kişi × saat zaman çizelgesi (masaüstü).
- * Satırlar kişiler, sütunlar 09:00–18:00. Turuncu çizgi "şimdi"yi gösterir.
- * Kaydırma: açılışta "şimdi"ye ortalanır; fareyle sürüklenir; kenarlarda solma +
- * ok düğmeleri; tarayıcı çubuğu yerine ince, sürüklenebilir özel çubuk.
+ * Satırlar kişiler, sütunlar mesai aralığı (Ayarlar › Çalışma saatleri). Turuncu çizgi "şimdi".
+ * Mesai dışı taralı, öğle arası bantlı. Düzenleme yetkisi olan satırda boş yere tıklayınca
+ * blok eklenir; bloklar sürüklenerek taşınır, sağ kenarından uzatılır (15 dakikaya yapışır).
+ * Kaydırma: açılışta "şimdi"ye ortalanır; fareyle sürüklenir; kenarlarda solma + ok düğmeleri.
  */
+
+/** Saat ekseninin iki yanındaki boşluk: ilk/son saat etiketi kesilmesin */
+const PAD = 28;
+const STRIPES =
+  "repeating-linear-gradient(135deg, color-mix(in srgb, var(--muted-foreground) 9%, transparent) 0 5px, transparent 5px 11px)";
+
+type Drag = { id: string; mode: "move" | "resize"; x: number; s: number; e: number; moved: boolean };
+
 export function Timeline({
   users,
   blocks,
@@ -26,6 +36,10 @@ export function Timeline({
   highlightId,
   onSelect,
   animateIn = true,
+  span,
+  canEdit,
+  onCreate,
+  onChange,
 }: {
   users: User[];
   blocks: ScheduleBlock[];
@@ -37,16 +51,68 @@ export function Timeline({
   onSelect?: (b: ScheduleBlock) => void;
   /** Açılışta blokların açılma animasyonu (ağır sayfalarda kapatılır) */
   animateIn?: boolean;
+  /** Mesai aralığı ve bantlar; verilmezse 09–18, bantsız */
+  span?: Span;
+  /** Bu kişinin satırı düzenlenebilir mi */
+  canEdit?: (userId: string) => boolean;
+  /** Boş yere tıklandı: kişi + başlangıç saati */
+  onCreate?: (userId: string, h: number) => void;
+  /** Blok taşındı/uzatıldı (saat cinsinden yeni başlangıç-bitiş) */
+  onChange?: (b: ScheduleBlock, s: number, e: number) => void;
 }) {
-  const hours = Array.from({ length: DAY_END - DAY_START + 1 }, (_, i) => DAY_START + i);
+  const from = span?.from ?? DAY_START;
+  const to = span?.to ?? DAY_END;
+  const hours = Array.from({ length: to - from + 1 }, (_, i) => from + i);
   const nowH = clockHours(now);
-  const nowX = (nowH - DAY_START) * hourWidth;
-  const showNow = nowH >= DAY_START && nowH <= DAY_END;
+  const nowX = (nowH - from) * hourWidth;
+  const showNow = nowH >= from && nowH <= to;
   const rowH = compact ? 54 : 68;
   const leftW = compact ? 176 : 220;
   const projectOf = (id?: string) => projects.find((p) => p.id === id);
-  const width = (DAY_END - DAY_START) * hourWidth;
+  const width = (to - from) * hourWidth;
   const { scroller, m, dragging, scrollBy, scrollerProps, thumbProps } = useTimelineScroll(nowX, leftW, showNow);
+
+  const drag = useRef<Drag | null>(null);
+  const justDragged = useRef(false);
+  const [preview, setPreview] = useState<{ id: string; s: number; e: number } | null>(null);
+  const [ghost, setGhost] = useState<{ userId: string; h: number } | null>(null);
+
+  const startDrag = (e: React.PointerEvent, b: ScheduleBlock, mode: Drag["mode"]) => {
+    if (e.pointerType === "touch" || e.button !== 0) return;
+    e.stopPropagation(); // çizelgenin kaydırma-sürüklemesi başlamasın
+    drag.current = { id: b.id, mode, x: e.clientX, s: clockHours(b.start), e: clockHours(b.end), moved: false };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  };
+  const moveDrag = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d) return;
+    const dx = e.clientX - d.x;
+    if (!d.moved && Math.abs(dx) < 4) return;
+    d.moved = true;
+    const dh = snap(dx / hourWidth);
+    if (d.mode === "move") {
+      const dur = d.e - d.s;
+      const s = Math.min(Math.max(from, d.s + dh), to - dur);
+      setPreview({ id: d.id, s, e: s + dur });
+    } else {
+      setPreview({ id: d.id, s: d.s, e: Math.min(to, Math.max(d.s + 0.25, d.e + dh)) });
+    }
+  };
+  const endDrag = (b: ScheduleBlock) => {
+    const d = drag.current;
+    drag.current = null;
+    if (d?.moved && preview && preview.id === b.id) {
+      justDragged.current = true;
+      setTimeout(() => (justDragged.current = false), 0);
+      if (preview.s !== d.s || preview.e !== d.e) onChange?.(b, preview.s, preview.e);
+    }
+    setPreview(null);
+  };
+
+  const hourAt = (e: React.PointerEvent | React.MouseEvent) => {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    return from + (e.clientX - r.left) / hourWidth;
+  };
 
   return (
     <div className="relative overflow-hidden rounded-2xl border border-border bg-card">
@@ -59,7 +125,7 @@ export function Timeline({
             dragging && "cursor-grabbing select-none",
           )}
         >
-          <div style={{ width: width + leftW + 24 }} className="relative">
+          <div style={{ width: width + leftW + PAD * 2 }} className="relative">
             {/* Saat ekseni */}
             <div className="sticky top-0 z-20 flex h-11 border-b border-border bg-card/95 backdrop-blur">
               <div
@@ -69,34 +135,62 @@ export function Timeline({
                 Ekip
               </div>
               <div className="relative flex-1">
-                {hours.map((h) => (
-                  <span
-                    key={h}
-                    className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 font-mono text-[11px] text-muted-foreground"
-                    style={{ left: (h - DAY_START) * hourWidth + 12 }}
-                  >
-                    {String(h).padStart(2, "0")}:00
-                  </span>
-                ))}
+                {hours.map((h) => {
+                  const off = span && (h < span.ws || h > span.we);
+                  return (
+                    <span
+                      key={h}
+                      className={cn(
+                        "absolute top-1/2 -translate-x-1/2 -translate-y-1/2 font-mono text-[11px]",
+                        off ? "text-muted-foreground/50" : "text-muted-foreground",
+                      )}
+                      style={{ left: (h - from) * hourWidth + PAD }}
+                    >
+                      {String(h).padStart(2, "0")}:00
+                    </span>
+                  );
+                })}
               </div>
             </div>
 
             {/* Satırlar */}
             <div className="relative">
-              {/* Izgara çizgileri */}
-              <div className="pointer-events-none absolute inset-y-0 right-0" style={{ left: leftW + 12 }}>
+              {/* Mesai dışı, öğle arası ve ızgara çizgileri */}
+              <div className="pointer-events-none absolute inset-y-0 right-0" style={{ left: leftW + PAD }}>
+                {span && (
+                  <>
+                    <span
+                      className="absolute inset-y-0 left-0"
+                      style={{ width: (span.ws - from) * hourWidth, background: STRIPES }}
+                    />
+                    <span
+                      className="absolute inset-y-0"
+                      style={{
+                        left: (span.we - from) * hourWidth,
+                        width: (to - span.we) * hourWidth,
+                        background: STRIPES,
+                      }}
+                    />
+                    {span.le > span.ls && (
+                      <span
+                        className="absolute inset-y-0 bg-chart-4/[0.07]"
+                        style={{ left: (span.ls - from) * hourWidth, width: (span.le - span.ls) * hourWidth }}
+                      />
+                    )}
+                  </>
+                )}
                 {hours.map((h) => (
                   <span
                     key={h}
                     className="absolute inset-y-0 w-px bg-border/70"
-                    style={{ left: (h - DAY_START) * hourWidth }}
+                    style={{ left: (h - from) * hourWidth }}
                   />
                 ))}
                 {hours.slice(0, -1).map((h) => (
                   <span
                     key={`h${h}`}
                     className="absolute inset-y-0 w-px bg-border/30"
-                    style={{ left: (h - DAY_START + 0.5) * hourWidth }}
+                    style={{ left: (h - from + 0.5) * hourWidth }}
                   />
                 ))}
               </div>
@@ -106,6 +200,10 @@ export function Timeline({
                 const focus = mine
                   .filter((b) => b.kind === "FOCUS")
                   .reduce((a, b) => a + Date.parse(b.end) - Date.parse(b.start), 0);
+                const editable = !!canEdit?.(u.id);
+                const lanes = laneLayout(mine);
+                const avail = rowH - 12;
+                const g = ghost?.userId === u.id ? ghost.h : null;
                 return (
                   <div key={u.id} className="flex border-b border-border/70 last:border-0" style={{ height: rowH }}>
                     <div
@@ -125,48 +223,118 @@ export function Timeline({
                         )}
                       </div>
                     </div>
-                    <div className="relative flex-1" style={{ marginLeft: 12 }}>
+                    <div
+                      className={cn("relative flex-1", editable && !dragging && "cursor-copy")}
+                      style={{ marginLeft: PAD }}
+                      onPointerMove={(e) => {
+                        if (!editable || e.pointerType !== "mouse" || drag.current) return;
+                        if (e.target !== e.currentTarget) return setGhost(null);
+                        const h = Math.min(to - 1, Math.max(from, Math.floor(hourAt(e) * 2) / 2));
+                        if (g !== h) setGhost({ userId: u.id, h });
+                      }}
+                      onPointerLeave={() => setGhost(null)}
+                      onClick={(e) => {
+                        if (!editable || e.target !== e.currentTarget) return;
+                        const h = Math.min(to - 0.5, Math.max(from, Math.floor(hourAt(e) * 2) / 2));
+                        setGhost(null);
+                        onCreate?.(u.id, h);
+                      }}
+                    >
+                      {g !== null && (
+                        <span
+                          className="pointer-events-none absolute top-1.5 bottom-1.5 flex items-center justify-center gap-1 rounded-lg border border-dashed border-primary/50 bg-primary/5 text-[11px] font-medium text-primary"
+                          style={{ left: (g - from) * hourWidth + 2, width: hourWidth - 4 }}
+                        >
+                          <Plus className="size-3.5" /> {hhmm(g)}
+                        </span>
+                      )}
                       {mine.map((b, bi) => {
-                        const s = clockHours(b.start);
-                        const e = clockHours(b.end);
+                        const pv = preview?.id === b.id ? preview : null;
+                        const s = pv?.s ?? clockHours(b.start);
+                        const e = pv?.e ?? clockHours(b.end);
                         const k = KINDS[b.kind];
                         const past = Date.parse(b.end) < Date.parse(now);
                         const live = Date.parse(b.start) <= Date.parse(now) && !past;
                         const w = (e - s) * hourWidth - 4;
                         const p = projectOf(b.projectId);
+                        const Icon = k.icon;
+                        const ln = lanes.get(b.id) ?? { lane: 0, of: 1 };
+                        const stacked = ln.of > 1;
                         return (
                           <motion.button
                             key={b.id}
                             type="button"
-                            onClick={() => onSelect?.(b)}
+                            onClick={() => !justDragged.current && onSelect?.(b)}
+                            onPointerDown={editable ? (ev) => startDrag(ev, b, "move") : undefined}
+                            onPointerMove={editable ? moveDrag : undefined}
+                            onPointerUp={editable ? () => endDrag(b) : undefined}
+                            onPointerCancel={editable ? () => endDrag(b) : undefined}
                             initial={animateIn ? { opacity: 0, scaleX: 0.6 } : false}
-                            animate={{ opacity: past ? 0.55 : 1, scaleX: 1 }}
+                            animate={{ opacity: past && !pv ? 0.55 : 1, scaleX: 1 }}
                             transition={{ delay: 0.03 * ui + 0.02 * bi, type: "spring", stiffness: 260, damping: 26 }}
-                            whileHover={{ y: -2 }}
                             title={`${b.title} · ${formatTime(b.start)}–${formatTime(b.end)}`}
                             className={cn(
-                              "hover:shadow-soft absolute top-1.5 bottom-1.5 origin-left overflow-hidden rounded-lg border-l-[3px] px-2 text-left transition-shadow",
+                              "group/b hover:shadow-soft absolute origin-left overflow-hidden rounded-lg border-l-[3px] text-left transition-shadow",
+                              !stacked && "top-1.5 bottom-1.5",
+                              w < 40 ? "px-0" : "px-2",
                               k.block,
                               live && "ring-1 ring-primary/50",
+                              editable && "cursor-grab active:cursor-grabbing",
+                              pv && "shadow-soft z-10 ring-2 ring-primary/60",
                             )}
-                            style={{ left: (s - DAY_START) * hourWidth + 2, width: w }}
+                            style={{
+                              left: (s - from) * hourWidth + 2,
+                              width: w,
+                              ...(stacked && { top: 6 + ln.lane * (avail / ln.of), height: avail / ln.of - 2 }),
+                            }}
                           >
-                            {live && (
+                            {live && w >= 40 && (
                               <span className="absolute top-1.5 right-1.5 size-1.5 animate-pulse rounded-full bg-primary" />
                             )}
-                            <p className={cn("truncate pt-1.5 text-xs font-semibold", k.text, compact && "pt-1")}>
-                              {b.title}
-                            </p>
-                            {w > 70 && (
-                              <p className="mt-0.5 flex items-center gap-1.5 truncate text-[11px] text-muted-foreground">
-                                <span className="font-mono">{formatTime(b.start)}</span>
-                                {p && !compact && (
-                                  <>
-                                    <ColorDot color={p.color} className="size-1.5" />
-                                    <span className="truncate">{p.name}</span>
-                                  </>
+                            {w < 40 ? (
+                              // Dar blok: yalnızca tür simgesi (ad üzerine gelince)
+                              <span className="grid size-full place-items-center">
+                                <Icon className={cn("size-3.5", k.text)} />
+                              </span>
+                            ) : (
+                              <>
+                                <p
+                                  className={cn(
+                                    "truncate text-xs font-semibold",
+                                    k.text,
+                                    stacked
+                                      ? "flex h-full items-center gap-1.5 text-[11px]"
+                                      : compact
+                                        ? "pt-1"
+                                        : "pt-1.5",
+                                  )}
+                                >
+                                  {stacked && <Icon className="size-3 shrink-0" />}
+                                  <span className="truncate">{b.title}</span>
+                                </p>
+                                {w > 70 && !stacked && (
+                                  <p className="mt-0.5 flex items-center gap-1.5 truncate text-[11px] text-muted-foreground">
+                                    <span className="font-mono">
+                                      {pv ? `${hhmm(s)}–${hhmm(e)}` : formatTime(b.start)}
+                                    </span>
+                                    {p && !compact && !pv && (
+                                      <>
+                                        <ColorDot color={p.color} className="size-1.5" />
+                                        <span className="truncate">{p.name}</span>
+                                      </>
+                                    )}
+                                  </p>
                                 )}
-                              </p>
+                              </>
+                            )}
+                            {editable && (
+                              <span
+                                aria-hidden
+                                onPointerDown={(ev) => startDrag(ev, b, "resize")}
+                                className="absolute inset-y-0 right-0 w-2 cursor-ew-resize opacity-0 transition-opacity group-hover/b:opacity-100"
+                              >
+                                <span className="absolute inset-y-3 right-0.5 w-0.5 rounded-full bg-current opacity-40" />
+                              </span>
                             )}
                           </motion.button>
                         );
@@ -180,7 +348,7 @@ export function Timeline({
               {showNow && (
                 <div
                   className="pointer-events-none absolute inset-y-0 z-[5] w-px bg-primary"
-                  style={{ left: leftW + 12 + nowX }}
+                  style={{ left: leftW + PAD + nowX }}
                 >
                   <span className="absolute -top-1 -left-[3px] size-[7px] rounded-full bg-primary" />
                 </div>
@@ -189,7 +357,7 @@ export function Timeline({
             {showNow && (
               <span
                 className="shadow-soft absolute top-2 z-30 -translate-x-1/2 rounded-md bg-primary px-1.5 py-0.5 font-mono text-[10px] font-semibold text-primary-foreground"
-                style={{ left: leftW + 12 + nowX }}
+                style={{ left: leftW + PAD + nowX }}
                 suppressHydrationWarning
               >
                 Şimdi {formatTime(now)}
@@ -228,7 +396,7 @@ export function Timeline({
 
       {/* Özel kaydırma çubuğu */}
       {m.max > 0 && (
-        <div className="border-t border-border/70 py-2.5 pr-4" style={{ paddingLeft: leftW + 12 }}>
+        <div className="border-t border-border/70 py-2.5 pr-4" style={{ paddingLeft: leftW + PAD }}>
           <div {...thumbProps.track} className="group relative h-1.5 cursor-pointer rounded-full bg-muted">
             <div
               {...thumbProps.thumb}
@@ -243,6 +411,36 @@ export function Timeline({
       )}
     </div>
   );
+}
+
+/**
+ * Aynı kişinin çakışan blokları üst üste binmesin: çakışan küme içinde her bloğa bir şerit
+ * (lane) verilir, küme kaç şeritse satır yüksekliği o kadar parçaya bölünür.
+ */
+function laneLayout(blocks: ScheduleBlock[]) {
+  const out = new Map<string, { lane: number; of: number }>();
+  const sorted = [...blocks].sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+  let cluster: string[] = [];
+  let ends: number[] = [];
+  let clusterEnd = -Infinity;
+  const flush = () => {
+    cluster.forEach((id) => (out.get(id)!.of = ends.length));
+    cluster = [];
+    ends = [];
+  };
+  for (const b of sorted) {
+    const s = Date.parse(b.start);
+    const e = Date.parse(b.end);
+    if (s >= clusterEnd) flush();
+    let lane = ends.findIndex((x) => x <= s);
+    if (lane === -1) lane = ends.push(e) - 1;
+    else ends[lane] = e;
+    out.set(b.id, { lane, of: 1 });
+    cluster.push(b.id);
+    clusterEnd = Math.max(clusterEnd, e);
+  }
+  flush();
+  return out;
 }
 
 function EdgeButton({ side, onClick }: { side: "left" | "right"; onClick: () => void }) {

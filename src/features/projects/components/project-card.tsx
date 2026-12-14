@@ -4,7 +4,7 @@ import { motion } from "motion/react";
 import { ArrowUpRight, CalendarClock } from "lucide-react";
 import Link from "next/link";
 import { AvatarStack } from "@/components/ui/avatar";
-import { Badge, projectBg, projectText } from "@/components/ui/badge";
+import { Badge, projectVars } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { relativeTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -46,20 +46,21 @@ export function ProjectCard({
     >
       <Link
         href={`/projeler/${p.id}`}
+        style={projectVars(p)}
         className="group shadow-soft relative flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card p-5 transition-shadow hover:shadow-[0_20px_50px_-20px_rgb(var(--shadow-color)/0.3)]"
       >
         {/* Proje renginde köşe ışığı */}
         <div
           className={cn(
             "pointer-events-none absolute -top-16 -right-16 size-40 rounded-full opacity-15 blur-2xl transition-opacity group-hover:opacity-30",
-            projectBg[p.color],
+            "bg-(--pc)",
           )}
         />
 
         <div className="relative flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="truncate font-display text-lg font-semibold tracking-tight">{p.name}</p>
-            <p className="truncate text-xs text-muted-foreground">{p.client}</p>
+            {p.client && <p className="truncate text-xs text-muted-foreground">{p.client}</p>}
           </div>
           <span className="grid size-8 shrink-0 place-items-center rounded-full border border-border text-muted-foreground transition-all group-hover:border-primary group-hover:bg-primary group-hover:text-primary-foreground">
             <ArrowUpRight className="size-4" />
@@ -67,7 +68,7 @@ export function ProjectCard({
         </div>
 
         <div className="relative mt-5 flex items-end justify-between">
-          <span className={cn("font-display text-3xl font-semibold tracking-tight tabular-nums", projectText[p.color])}>
+          <span className={cn("font-display text-3xl font-semibold tracking-tight tabular-nums", "text-(--pc)")}>
             %{p.progress}
           </span>
           <Badge tone={STATUS[p.status].tone}>{STATUS[p.status].label}</Badge>
@@ -75,7 +76,7 @@ export function ProjectCard({
         <Progress
           value={p.progress}
           className="relative mt-2.5"
-          barClassName={projectBg[p.color]}
+          barClassName={"bg-(--pc)"}
           delay={0.2 + index * 0.05}
         />
 

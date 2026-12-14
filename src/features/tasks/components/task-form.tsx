@@ -1,6 +1,8 @@
 "use client";
 
+import { Crown, X } from "lucide-react";
 import { useState } from "react";
+import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
   dateToIso,
@@ -13,13 +15,14 @@ import {
   TextInput,
 } from "@/components/ui/form-bits";
 import { Select } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
 import type { Priority, Project, Task, TaskStatus, User } from "@/server/types";
 import { PRIORITY, TASK_COLUMNS } from "../constants";
 import { PriorityBars } from "./task-card";
 
 export type TaskDraft = Pick<
   Task,
-  "title" | "projectId" | "assigneeId" | "priority" | "status" | "dueDate" | "description"
+  "title" | "projectId" | "assigneeId" | "assigneeIds" | "priority" | "status" | "dueDate" | "description"
 >;
 
 const PRIORITIES: Priority[] = ["LOW", "MEDIUM", "HIGH", "URGENT"];
@@ -44,13 +47,16 @@ export function TaskForm({
   const [title, setTitle] = useState(initial.title ?? "");
   const [description, setDescription] = useState(initial.description ?? "");
   const [projectId, setProjectId] = useState(initial.projectId ?? open[0]?.id ?? "");
-  const [assigneeId, setAssigneeId] = useState(initial.assigneeId ?? "");
+  // Ortak görev: birden çok kişi; ilk seçilen sorumlu
+  const [assignees, setAssignees] = useState<string[]>(
+    initial.assigneeIds?.length ? initial.assigneeIds : initial.assigneeId ? [initial.assigneeId] : [],
+  );
   const [priority, setPriority] = useState<Priority>(initial.priority ?? "MEDIUM");
   const [status, setStatus] = useState<TaskStatus>(initial.status ?? "TODO");
   const [due, setDue] = useState(isoToDate(initial.dueDate));
   const [tried, setTried] = useState(false);
 
-  const errors = { title: !title.trim(), assignee: !assigneeId, project: !projectId };
+  const errors = { title: !title.trim(), assignee: assignees.length === 0, project: !projectId };
   const invalid = Object.values(errors).some(Boolean);
 
   return (
@@ -63,7 +69,8 @@ export function TaskForm({
           title: title.trim(),
           description: description.trim() || undefined,
           projectId,
-          assigneeId,
+          assigneeId: assignees[0],
+          assigneeIds: assignees,
           priority,
           status,
           dueDate: dateToIso(due),
@@ -111,19 +118,60 @@ export function TaskForm({
         </div>
         <div>
           <Label>Teslim tarihi</Label>
-          <DateInput value={due} onChange={setDue} />
+          <DateInput value={due} onChange={setDue} placeholder="Teslim tarihi seç" />
         </div>
       </div>
 
       <div>
         <Label className={tried && errors.assignee ? "text-destructive" : undefined}>
-          {tried && errors.assignee ? "Kime atanacak? Bir kişi seç" : "Atanan kişi"}
+          {tried && errors.assignee
+            ? "Kime atanacak? En az bir kişi seç"
+            : `Atananlar${assignees.length > 1 ? ` · ${assignees.length} kişi, ortak görev` : ""}`}
         </Label>
-        <PeoplePicker
-          people={people}
-          value={assigneeId ? [assigneeId] : []}
-          onChange={(ids) => setAssigneeId(ids[0] ?? "")}
-        />
+        {assignees.length > 0 && (
+          <div className="mb-2 flex flex-wrap gap-1.5">
+            {assignees.map((id, i) => {
+              const p = people.find((x) => x.id === id);
+              if (!p) return null;
+              return (
+                <span
+                  key={id}
+                  className={cn(
+                    "flex h-8 items-center gap-1.5 rounded-full border py-0.5 pr-1 pl-0.5 text-xs font-medium",
+                    i === 0 ? "border-primary/40 bg-primary/10" : "border-border bg-card",
+                  )}
+                >
+                  <Avatar name={p.name} size="xs" />
+                  {p.name.split(" ")[0]}
+                  {i === 0 ? (
+                    <span className="flex items-center gap-0.5 rounded-full bg-primary px-1.5 py-0.5 text-[10px] text-primary-foreground">
+                      <Crown className="size-2.5" /> Sorumlu
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setAssignees([id, ...assignees.filter((x) => x !== id)])}
+                      title="Sorumlu yap"
+                      aria-label={`${p.name} sorumlu olsun`}
+                      className="grid size-5 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-primary"
+                    >
+                      <Crown className="size-3" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setAssignees(assignees.filter((x) => x !== id))}
+                    aria-label={`${p.name} çıkar`}
+                    className="grid size-5 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+                  >
+                    <X className="size-3" />
+                  </button>
+                </span>
+              );
+            })}
+          </div>
+        )}
+        <PeoplePicker people={people} value={assignees} onChange={setAssignees} multiple />
       </div>
 
       <div>

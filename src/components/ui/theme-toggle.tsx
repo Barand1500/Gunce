@@ -41,7 +41,7 @@ export function ThemeToggle({ className }: { className?: string }) {
       )}
       style={{ background: "linear-gradient(160deg, var(--sky-day-1), var(--sky-day-2))" }}
     >
-      {/* Güneş — dolu, parlak bir disk; ince ışınlar yavaşça döner */}
+      {/* Güneş — dolu, parlak bir disk; sabit ışınlar, arkada yavaşça nefes alan hale */}
       <motion.svg
         viewBox="0 0 40 40"
         className="absolute inset-0 size-full"
@@ -56,12 +56,15 @@ export function ThemeToggle({ className }: { className?: string }) {
             <stop offset="1" stopColor="var(--sun)" />
           </radialGradient>
         </defs>
-        <circle cx="20" cy="18" r="11" fill="white" opacity="0.22" />
-        <motion.g
-          style={{ transformOrigin: "20px 18px" }}
-          animate={{ rotate: 360 }}
-          transition={{ duration: 30, repeat: Infinity, ease: "linear" }}
-        >
+        <motion.circle
+          cx="20"
+          cy="18"
+          r="11"
+          fill="white"
+          animate={{ opacity: [0.14, 0.3, 0.14] }}
+          transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
+        />
+        <g>
           {Array.from({ length: 8 }, (_, i) => (
             <rect
               key={i}
@@ -75,7 +78,7 @@ export function ThemeToggle({ className }: { className?: string }) {
               transform={`rotate(${i * 45} 20 18)`}
             />
           ))}
-        </motion.g>
+        </g>
         <circle cx="20" cy="18" r="6.6" fill={`url(#${sunId})`} />
         {/* Küçük bulut */}
         <motion.g

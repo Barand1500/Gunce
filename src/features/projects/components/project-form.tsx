@@ -1,20 +1,22 @@
 "use client";
 
-import { Check } from "lucide-react";
 import { useState } from "react";
-import { projectBg } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ColorPicker } from "@/components/ui/color-picker";
 import { dateToIso, DateInput, Label, PeoplePicker, Segmented, TextArea, TextInput } from "@/components/ui/form-bits";
-import { cn } from "@/lib/utils";
 import type { Project, ProjectStatus, User } from "@/server/types";
 import { STATUS } from "./project-card";
 
 export type ProjectDraft = Pick<
   Project,
-  "name" | "client" | "description" | "color" | "status" | "startDate" | "dueDate" | "memberIds"
+  "name" | "client" | "description" | "color" | "customColor" | "status" | "startDate" | "dueDate" | "memberIds"
 >;
 
-const COLORS = [1, 2, 3, 4, 5] as const;
+/** Renk seçicinin değeri → projenin color/customColor alanları (chart-1…5 token'ı doğrudan eşlenir) */
+function toProjectColor(v: string): Pick<Project, "color" | "customColor"> {
+  const m = v.match(/^var\(--chart-([1-5])\)$/);
+  return m ? { color: Number(m[1]) as Project["color"] } : { color: 1, customColor: v };
+}
 const STATUSES: ProjectStatus[] = ["PLANNING", "ACTIVE", "ON_HOLD"];
 
 /** Yeni proje formu */
@@ -31,9 +33,8 @@ export function ProjectForm({
   onCancel: () => void;
 }) {
   const [name, setName] = useState("");
-  const [client, setClient] = useState("");
   const [description, setDescription] = useState("");
-  const [color, setColor] = useState<Project["color"]>(1);
+  const [color, setColor] = useState("var(--chart-1)");
   const [status, setStatus] = useState<ProjectStatus>("ACTIVE");
   const [start, setStart] = useState(today);
   const [due, setDue] = useState("");
@@ -56,9 +57,9 @@ export function ProjectForm({
         if (invalid) return;
         onSubmit({
           name: name.trim(),
-          client: client.trim() || "İç proje",
+          client: "",
           description: description.trim(),
-          color,
+          ...toProjectColor(color),
           status,
           startDate: dateToIso(start)!,
           dueDate: dateToIso(due)!,
@@ -70,42 +71,33 @@ export function ProjectForm({
       {/* Canlı önizleme şeridi */}
       <div className="relative flex items-center gap-3 overflow-hidden rounded-2xl border border-border bg-muted/40 p-3">
         <div
-          className={cn(
-            "pointer-events-none absolute -top-10 -right-10 size-32 rounded-full opacity-25 blur-2xl",
-            projectBg[color],
-          )}
+          className="pointer-events-none absolute -top-10 -right-10 size-32 rounded-full opacity-25 blur-2xl transition-colors"
+          style={{ background: color }}
         />
         <span
-          className={cn(
-            "grid size-11 shrink-0 place-items-center rounded-xl font-display text-lg font-semibold text-white",
-            projectBg[color],
-          )}
+          className="grid size-11 shrink-0 place-items-center rounded-xl font-display text-lg font-semibold text-white transition-colors"
+          style={{ background: color }}
         >
           {(name.trim()[0] ?? "P").toLocaleUpperCase("tr")}
         </span>
         <div className="relative min-w-0">
           <p className="truncate font-display font-semibold tracking-tight">{name.trim() || "Yeni proje"}</p>
           <p className="truncate text-xs text-muted-foreground">
-            {client.trim() || "Müşteri"} · {STATUS[status].label}
+            {STATUS[status].label}
+            {members.length ? ` · ${members.length} kişilik ekip` : ""}
           </p>
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <Label className={bad("name") ? "text-destructive" : undefined}>Proje adı</Label>
-          <TextInput
-            autoFocus
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Ör. Kasa Pro v4"
-            className={bad("name") ? "border-destructive" : undefined}
-          />
-        </div>
-        <div>
-          <Label>Müşteri</Label>
-          <TextInput value={client} onChange={(e) => setClient(e.target.value)} placeholder="Ör. Bayi ağı" />
-        </div>
+      <div>
+        <Label className={bad("name") ? "text-destructive" : undefined}>Proje adı</Label>
+        <TextInput
+          autoFocus
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Ör. Kasa Pro v4"
+          className={bad("name") ? "border-destructive" : undefined}
+        />
       </div>
 
       <div>
@@ -118,27 +110,10 @@ export function ProjectForm({
         />
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-[auto_1fr]">
+      <div className="grid gap-4 sm:grid-cols-[12rem_1fr]">
         <div>
           <Label>Renk</Label>
-          <div className="flex h-11 items-center gap-2">
-            {COLORS.map((c) => (
-              <button
-                key={c}
-                type="button"
-                onClick={() => setColor(c)}
-                aria-label={`Renk ${c}`}
-                aria-pressed={color === c}
-                className={cn(
-                  "grid size-8 place-items-center rounded-full text-white transition-transform hover:scale-110",
-                  projectBg[c],
-                  color === c && "ring-2 ring-foreground/70 ring-offset-2 ring-offset-card",
-                )}
-              >
-                {color === c && <Check className="size-4" strokeWidth={3} />}
-              </button>
-            ))}
-          </div>
+          <ColorPicker value={color} onChange={setColor} label="Proje rengi" />
         </div>
         <div>
           <Label>Durum</Label>
@@ -153,13 +128,19 @@ export function ProjectForm({
       <div className="grid grid-cols-2 gap-4">
         <div>
           <Label>Başlangıç</Label>
-          <DateInput value={start} onChange={setStart} />
+          <DateInput value={start} onChange={setStart} max={due || undefined} />
         </div>
         <div>
           <Label className={bad("due") ? "text-destructive" : undefined}>
             {bad("due") ? "Bitiş, başlangıçtan sonra olmalı" : "Bitiş"}
           </Label>
-          <DateInput value={due} onChange={setDue} className={bad("due") ? "border-destructive" : undefined} />
+          <DateInput
+            value={due}
+            onChange={setDue}
+            min={start || undefined}
+            invalid={bad("due")}
+            placeholder="Bitiş tarihi"
+          />
         </div>
       </div>
 

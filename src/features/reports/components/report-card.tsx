@@ -97,7 +97,7 @@ export function ReportCard({
                 href={`/projeler/${p.id}`}
                 className="flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
               >
-                <ColorDot color={p.color} />
+                <ColorDot color={p.color} custom={p.customColor} />
                 {p.name}
               </Link>
             ))}

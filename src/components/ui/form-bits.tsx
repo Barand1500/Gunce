@@ -5,6 +5,7 @@ import { Check, Search, X } from "lucide-react";
 import { useId, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
+import { DatePicker } from "./date-picker";
 
 /** Formlarda küçük, üstte duran etiket */
 export function Label({ children, className }: { children: React.ReactNode; className?: string }) {
@@ -38,22 +39,33 @@ export function TextArea({ className, ...props }: React.ComponentProps<"textarea
   );
 }
 
-/** Tarih alanı — tarayıcının takvimini kullanır, görünüşü tasarıma uyar. value: "YYYY-MM-DD" */
+/** Tarih alanı — Günce takvimi (DatePicker). value: "YYYY-MM-DD" */
 export function DateInput({
   value,
   onChange,
+  min,
+  max,
   className,
+  invalid,
+  placeholder,
 }: {
   value: string;
   onChange: (v: string) => void;
+  min?: string;
+  max?: string;
   className?: string;
+  invalid?: boolean;
+  placeholder?: string;
 }) {
   return (
-    <TextInput
-      type="date"
+    <DatePicker
       value={value}
-      onChange={(e) => onChange(e.target.value)}
-      className={cn("[color-scheme:light] dark:[color-scheme:dark]", !value && "text-muted-foreground", className)}
+      onChange={onChange}
+      min={min}
+      max={max}
+      invalid={invalid}
+      placeholder={placeholder}
+      className={className}
     />
   );
 }

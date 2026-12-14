@@ -158,7 +158,7 @@ export async function getLive() {
 export async function getSchedule() {
   const d = await load();
   const viewer = d.users.find((u) => u.role === "OWNER")!;
-  return { now: d.now, viewer, users: d.users.filter((u) => u.branchId === "nev"), schedule: d.schedule, projects: d.projects };
+  return { now: d.now, viewer, users: d.users.filter((u) => u.branchId === "nev"), schedule: d.schedule, projects: d.projects, tasks: d.tasks };
 }
 
 /** Dosyalar: proje klasörleri ve içerikleri. */

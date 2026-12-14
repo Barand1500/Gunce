@@ -27,10 +27,27 @@ export function Badge({
   return <span className={cn(badgeVariants({ tone }), className)} {...props} />;
 }
 
-/** Proje rengi noktası — chart-1…5 token'ları */
-const DOT = ["", "bg-chart-1", "bg-chart-2", "bg-chart-3", "bg-chart-4", "bg-chart-5"];
-export function ColorDot({ color, className }: { color: number; className?: string }) {
-  return <span className={cn("inline-block size-2 shrink-0 rounded-full", DOT[color], className)} />;
+/** Projenin CSS rengi: özel renk (palet token'ı / hex) ya da chart-1…5 token'ı */
+export function projectColor(p: { color: number; customColor?: string }) {
+  return p.customColor || `var(--chart-${p.color})`;
+}
+
+/**
+ * Proje rengini CSS değişkeni olarak taşır: `style={projectVars(p)}` verilen öğe ve
+ * çocukları `bg-(--pc)`, `text-(--pc)` sınıflarıyla rengi kullanır.
+ */
+export function projectVars(p: { color: number; customColor?: string }) {
+  return { "--pc": projectColor(p) } as React.CSSProperties;
+}
+
+/** Proje rengi noktası — chart-1…5 token'ı ya da özel renk */
+export function ColorDot({ color, custom, className }: { color: number; custom?: string; className?: string }) {
+  return (
+    <span
+      className={cn("inline-block size-2 shrink-0 rounded-full", className)}
+      style={{ background: projectColor({ color, customColor: custom }) }}
+    />
+  );
 }
 export const projectText = ["", "text-chart-1", "text-chart-2", "text-chart-3", "text-chart-4", "text-chart-5"];
 export const projectBg = ["", "bg-chart-1", "bg-chart-2", "bg-chart-3", "bg-chart-4", "bg-chart-5"];

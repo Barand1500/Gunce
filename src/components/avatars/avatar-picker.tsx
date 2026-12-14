@@ -11,14 +11,17 @@ import { useProfile } from "@/stores/profile";
 import { useWorkspace } from "@/stores/workspace";
 import { useAvatarId } from "./avatar-registry";
 import { AvatarArt } from "./avatar-art";
-import { ANIMAL_AVATARS, AVATARS, HUMAN_AVATARS, avatarById, type AvatarSpec } from "./presets";
+import { ANIMAL_AVATARS, AVATARS, FORMAL_AVATARS, HUMAN_AVATARS, avatarById, type AvatarSpec } from "./presets";
 
 const GROUPS: { label: string; items: AvatarSpec[] }[] = [
   { label: "İnsanlar", items: HUMAN_AVATARS },
   { label: "Hayvanlar", items: ANIMAL_AVATARS },
+  { label: "Resmî", items: FORMAL_AVATARS },
 ];
+/** Gruplar arası sıralı animasyon için her grubun başlangıç sırası */
+const OFFSETS = GROUPS.map((_, gi) => GROUPS.slice(0, gi).reduce((n, g) => n + g.items.length, 0));
 
-/** Hazır avatarlar arasından seçim ızgarası — insanlar ve hayvanlar (ayarlar sayfasında da kullanılır). */
+/** Hazır avatarlar arasından seçim ızgarası — insanlar, hayvanlar ve resmî (ayarlar sayfasında da kullanılır). */
 export function AvatarGrid({
   value,
   onChange,
@@ -41,7 +44,7 @@ export function AvatarGrid({
               <AvatarChoice
                 key={a.id}
                 a={a}
-                i={gi * HUMAN_AVATARS.length + j}
+                i={OFFSETS[gi] + j}
                 active={a.id === value}
                 onChange={onChange}
               />

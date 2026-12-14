@@ -53,6 +53,17 @@
   --chart-3: #3f7d8c;
   --chart-4: #4e8a5b;
   --chart-5: #8a6a9e;
+  /* Proje renk paleti (renk seçicide önerilenler): mandalina, hardal, fıstık, zümrüt, gök, lavanta, gül, kiremit, ceviz, arduvaz */
+  --proj-6: #d9824a;
+  --proj-7: #b8933a;
+  --proj-8: #7f9a3e;
+  --proj-9: #2f8f7a;
+  --proj-10: #4a78b5;
+  --proj-11: #5f5fae;
+  --proj-12: #b35a8a;
+  --proj-13: #a8463f;
+  --proj-14: #6e5848;
+  --proj-15: #5c7380;
 
   /* Marka: gün batımı gradyanı (arka plan ışıkları, logo) */
   --sunset-1: #e8865f; /* şafak */
@@ -68,6 +79,12 @@
 
   /* Avatar illüstrasyonları — ten, saç, zemin */
   --av-ink: #2a1d16;
+  /* Resmî kıyafet: lacivert, antrasit, deve tüyü, bordo, gömlek */
+  --av-suit-1: #2f3d5c;
+  --av-suit-2: #3b3735;
+  --av-suit-3: #a9845a;
+  --av-suit-4: #7a2f36;
+  --av-shirt: #f4efe6;
   --av-blush: #f08a7a;
   --av-skin-1: #f9dcc6;
   --av-skin-2: #eec09a;
@@ -158,6 +175,17 @@
   --chart-3: #6fb3c2;
   --chart-4: #6fb07e;
   --chart-5: #b394c7;
+  /* Proje renk paleti (renk seçicide önerilenler): mandalina, hardal, fıstık, zümrüt, gök, lavanta, gül, kiremit, ceviz, arduvaz */
+  --proj-6: #ec9a62;
+  --proj-7: #d6b259;
+  --proj-8: #9fbd5c;
+  --proj-9: #4fb39b;
+  --proj-10: #73a0dc;
+  --proj-11: #8a8ad6;
+  --proj-12: #d685b0;
+  --proj-13: #d06a62;
+  --proj-14: #a08672;
+  --proj-15: #8aa3b0;
 
   --sunset-1: #e8865f;
   --sunset-2: #b44b30;
@@ -170,6 +198,18 @@
   --shadow-color: 0 0 0;
 
   --av-ink: #24180f;
+
+  /* Resmî kıyafet: lacivert, antrasit, deve tüyü, bordo, gömlek */
+
+  --av-suit-1: #3c4c70;
+
+  --av-suit-2: #47423f;
+
+  --av-suit-3: #b8925f;
+
+  --av-suit-4: #8f3a42;
+
+  --av-shirt: #efe8dc;
   --av-blush: #f08a7a;
   --av-skin-1: #f4d3bb;
   --av-skin-2: #e4b48c;

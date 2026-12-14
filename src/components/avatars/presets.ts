@@ -1,5 +1,5 @@
 /**
- * Günce hazır avatarları — 15 insan + 5 hayvan karakter.
+ * Günce hazır avatarları — 15 insan + 5 resmî kıyafetli + 5 hayvan karakter.
  * Renkler token dosyasından gelir (--av-*, --chart-*, --sunset-*); burada yalnızca
  * hangi parçanın hangi token'ı kullandığı tanımlanır.
  */
@@ -50,6 +50,8 @@ export type HumanSpec = BaseSpec & {
   shirt: string;
   /** Şapka / başörtüsü rengi */
   hat?: string;
+  /** Resmî kıyafet: ceket (shirt rengi) + gömlek ve boyun aksesuarı */
+  formal?: { neck: "tie" | "bow" | "open" | "pearl"; color?: string };
 };
 
 export type AvatarSpec = HumanSpec | AnimalSpec;
@@ -72,6 +74,14 @@ export const HUMAN_AVATARS: HumanSpec[] = [
   { id: "kayisi", name: "Kayısı", bg: 2, skin: 4, hair: 2, hairStyle: "bald", eyes: "sleepy", mouth: "smile", extras: ["beard", "glasses-round"], shirt: "var(--chart-5)" },
 ];
 
+export const FORMAL_AVATARS: HumanSpec[] = [
+  { id: "lacivert", name: "Lacivert", bg: 3, skin: 2, hair: 5, hairStyle: "side", eyes: "dot", mouth: "smile", extras: ["glasses-square"], shirt: "var(--av-suit-1)", formal: { neck: "tie", color: "var(--chart-1)" } },
+  { id: "papyon", name: "Papyon", bg: 6, skin: 3, hair: 1, hairStyle: "short", eyes: "happy", mouth: "grin", extras: ["mustache"], shirt: "var(--av-suit-2)", formal: { neck: "bow", color: "var(--av-suit-4)" } },
+  { id: "ceket", name: "Ceket", bg: 2, skin: 1, hair: 2, hairStyle: "bob", eyes: "dot", mouth: "smile", extras: ["earring"], shirt: "var(--av-suit-3)", formal: { neck: "pearl" } },
+  { id: "toplanti", name: "Toplantı", bg: 5, skin: 2, hair: 1, hairStyle: "hijab", eyes: "dot", mouth: "smile", extras: ["glasses-round"], shirt: "var(--av-suit-1)", hat: "var(--chart-2)", formal: { neck: "open" } },
+  { id: "mudur", name: "Müdür", bg: 4, skin: 4, hair: 1, hairStyle: "bald", eyes: "dot", mouth: "smile", extras: ["beard"], shirt: "var(--av-suit-4)", formal: { neck: "tie", color: "var(--chart-2)" } },
+];
+
 export const ANIMAL_AVATARS: AnimalSpec[] = [
   { id: "tilki", name: "Tilki", kind: "animal", animal: "tilki", bg: 4, accent: "var(--chart-3)" },
   { id: "tekir", name: "Tekir", kind: "animal", animal: "kedi", bg: 6, accent: "var(--sunset-3)" },
@@ -80,6 +90,6 @@ export const ANIMAL_AVATARS: AnimalSpec[] = [
   { id: "panda", name: "Panda", kind: "animal", animal: "panda", bg: 5, accent: "var(--chart-4)" },
 ];
 
-export const AVATARS: AvatarSpec[] = [...HUMAN_AVATARS, ...ANIMAL_AVATARS];
+export const AVATARS: AvatarSpec[] = [...HUMAN_AVATARS, ...FORMAL_AVATARS, ...ANIMAL_AVATARS];
 
 export const avatarById = (id?: string) => AVATARS.find((a) => a.id === id);

@@ -27,8 +27,10 @@ export type Project = {
   name: string;
   client: string;
   description: string;
-  /** chart-1 … chart-5 token anahtarı */
+  /** chart-1 … chart-5 token anahtarı (customColor yoksa kullanılır) */
   color: 1 | 2 | 3 | 4 | 5;
+  /** Seçilmiş özel renk: "var(--proj-7)" gibi palet token'ı ya da "#3a7bd5" gibi hex */
+  customColor?: string;
   status: ProjectStatus;
   progress: number;
   startDate: string;
@@ -45,7 +47,10 @@ export type Task = {
   id: string;
   title: string;
   projectId: string;
+  /** Sorumlu kişi (birincil atanan) */
   assigneeId: string;
+  /** Ortak görev: tüm atananlar (ilk eleman sorumlu). Yoksa yalnızca assigneeId. */
+  assigneeIds?: string[];
   status: TaskStatus;
   priority: Priority;
   dueDate?: string;

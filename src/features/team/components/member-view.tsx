@@ -15,6 +15,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { isAssigned } from "@/features/tasks/assignees";
 import { useShell } from "@/components/shell/shell-context";
 import { Sheet } from "@/components/ui/sheet";
 import { useMergedProjects, useMergedTasks, useWorkspace } from "@/stores/workspace";
@@ -81,7 +82,7 @@ export function MemberView({ data }: { data: MemberData }) {
   const canManage =
     viewer.id !== user.id && (viewer.role === "OWNER" || (viewer.role === "MANAGER" && user.role === "EMPLOYEE"));
   // İstemcide atanan görevler ve eklenen projeler de dahil
-  const tasks = useMergedTasks(data.tasks).filter((t) => t.assigneeId === user.id);
+  const tasks = useMergedTasks(data.tasks).filter((t) => isAssigned(t, user.id));
   const projects = useMergedProjects(data.projects, (p) => p).filter((p) => p.memberIds.includes(user.id));
   const open = tasks.filter((t) => t.status !== "DONE").length;
   const done = tasks.filter((t) => t.status === "DONE").length;
@@ -284,7 +285,7 @@ export function MemberView({ data }: { data: MemberData }) {
                   href={`/projeler/${p.id}`}
                   className="flex h-8 items-center gap-2 rounded-full border border-border px-3 text-xs font-medium transition-colors hover:bg-muted"
                 >
-                  <ColorDot color={p.color} /> {p.name}
+                  <ColorDot color={p.color} custom={p.customColor} /> {p.name}
                 </Link>
               ))}
             </div>
