@@ -66,4 +66,11 @@ Durum: ✅ bitti · 🔄 sürüyor · ⏳ sırada
 2. ✅ **Günü kapat** — çizelge + kapanan görevlerden otomatik rapor taslağı
 3. ✅ **Görevlere kontrol listesi, yorum ve dosya** + tekrarlayan işler
 4. ✅ **İşlem geçmişi** — kim neyi ne zaman değiştirdi
-5. **Kullanıcı girişleri** — sıradaki: gerçek giriş, roller, MySQL (ilk şifre arayüzü hazır)
+5. ✅ **Tasarım turu** — Özet, Sürüm notları, Odak modu, Güni (rehber + asistan), bildirim merkezi, gizlenebilir menü, Ayarlar yeniden düzen, rapor defteri
+6. **Kullanıcı girişleri ve güvenlik** — sıradaki: gerçek giriş, roller, MySQL, oturum, yetki kontrolleri (ilk şifre arayüzü hazır)
+
+### Tasarım fikir havuzu (onay bekliyor)
+- Görev bitince "BİTTİ" damgası + konfeti
+- Rapor serisi 🔥 rozeti (kâğıt uçaktan sonra)
+- Günü kapatınca gün batımı, günün ilk girişinde gün doğumu
+- Proje teslim kutlaması, `?` ile kısayol rehberi

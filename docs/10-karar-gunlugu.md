@@ -24,3 +24,8 @@
 | 2026-12-14 | 5 hayvan avatarı (Tilki, Tekir, Ayıcık, Baykuş, Panda), toplam 20 | Daha fazla seçenek; yine SVG ve token renkleri |
 | 2026-12-14 | Sohbet grupları, sabitleme ve hazır yanıtlar şimdilik tarayıcıda (localStorage) | Veritabanı Aşama 1'de; arayüz aynı kalacak |
 | 2026-12-14 | Toplantı: WebRTC mesh, sinyal Next route handler + SSE, bellek içi hub | Docker/root yok, tek PM2 süreci; ~8 kişiye kadar yeterli, gerekirse LiveKit'e geçilir |
+| 2026-12-14 | Akış "gazete" tasarımı denendi, geri alındı | Alışılmış düzeni bozan büyük değişiklikler yerine küçük, tatlı anlar (kâğıt uçak gibi) tercih ediliyor |
+| 2026-12-14 | Ayarlar: kutusuz, dergi düzeni (numaralı içindekiler, ince çizgiler) | "Kutu içinde kutu" görünümü istenmedi |
+| 2026-12-14 | Güni asistan kural tabanlı; `brain.ts` tek giriş noktası | İleride yapay zekâ servisi aynı yerden bağlanacak |
+| 2026-12-14 | Hava durumu için Open-Meteo (anahtarsız), yalnızca şehir konumu gider | Kişisel veri gönderilmez |
+| 2026-12-14 | Odak rengi sıcak kahve tonu (`--focus`) | Mor/mavi uygulamanın paletine uymadı |

@@ -96,3 +96,26 @@ Harici API kullanmayan, **kural tabanlı** içgörü motoru. Örnekler:
 - Davet: uygulama içi çağrı kartı (zil), sohbete bağlantı, e-posta (SMTP bağlanınca), bağlantı kopyala
 - Uçan tepkiler, el kaldırma, toplantı sohbeti, küçük pencere (sayfa değişince sürer), sohbetten hızlı sesli arama
 - Altyapı: WebRTC mesh + Next route handler'larıyla SSE sinyal (`/api/meet`); TURN için `NEXT_PUBLIC_TURN_*`
+
+## 20. Özet — `recap` (patron, şube müdürü)
+- Panelde "Özetiniz hazır ✨" kartı; Bu hafta / Bu ay / Son 30 gün
+- Hikâye görünümü (9 sahne): biten işler, en yoğun gün, dönemin yıldızı, Nevşehir–Antalya, seri, kapanış
+
+## 21. Sürüm notları — `releases`
+- Biten işlerden tek tıkla not; Yeni / İyileştirme / Düzeltme ayrımı, sürüm numarası otomatik artar
+- Elle madde ve müşteriye kısa not eklenebilir; "Müşteriye" / "Teknik" dil; kopyala veya sohbete gönder
+
+## 22. Odak modu — `focus`
+- Profil menüsünden; süre fare tekerleğiyle (5 dk – 180 dk, ∞) ayarlanır
+- Açıkken bildirimler, hatırlatma ve toplantı zili susar; ekip kişiyi 🎧 ile görür
+
+## 23. Güni — `guni`, `tour`
+- İlk girişte adım adım rehber tur (rol ve ekrana göre); profil menüsünden / Ctrl K ile yeniden
+- Üst barda asistan: hazır sorular + serbest yazı, cevaplar şimdilik kural tabanlı (`brain.ts` → ileride yapay zekâ)
+- Boş durumlar, 404 ve hata sayfalarında Güni
+
+## 24. Kabuk eklentileri
+- Bildirim merkezi: okundu/okunmadı, tümünü okundu say, kaldır + geri al, gün gruplaması
+- Sol menü: Tam / Dar / Gizli; tutamaktan sürükle, sol kenardan çağır, Ctrl B
+- Kenar widget'ı (tekerlekle çevrilir): çevrimiçi, saat + hava (şehir seçilir), Sıradaki, Görevlerim, mesai, günün falı
+- Rapor yazma defter sayfası; gönderince kâğıt uçak animasyonu
