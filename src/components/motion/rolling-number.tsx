@@ -1,0 +1,54 @@
+"use client";
+
+import { motion, useReducedMotion } from "motion/react";
+import { cn } from "@/lib/utils";
+
+/** Hücre yüksekliği (em). Büyük puntolarda glifin komşu hücreye taşmaması için 1'den büyük. */
+const H = 1.25;
+
+/** Rakamlar sayaç gibi dönerek yerine oturur (ör. günün tarihi, istatistikler). */
+export function RollingNumber({
+  value,
+  className,
+  delay = 0,
+  pad = 0,
+}: {
+  value: number;
+  className?: string;
+  delay?: number;
+  pad?: number;
+}) {
+  const reduce = useReducedMotion();
+  const digits = String(value).padStart(pad, "0").split("");
+
+  return (
+    <span className={cn("inline-flex tabular-nums", className)} style={{ lineHeight: `${H}em` }} aria-label={String(value)}>
+      {digits.map((d, i) => (
+        <span
+          key={i}
+          className="relative inline-block overflow-hidden"
+          style={{
+            height: `${H}em`,
+            // Kenarlarda yumuşak geçiş: dönerken rakamlar kaybolarak girer/çıkar
+            maskImage: "linear-gradient(transparent, black 18%, black 82%, transparent)",
+          }}
+          aria-hidden
+        >
+          <motion.span
+            className="flex flex-col"
+            initial={reduce ? false : { y: "0em" }}
+            animate={{ y: `-${(Number(d) + 10) * H}em` }}
+            transition={{ type: "spring", stiffness: 60, damping: 16, delay: delay + i * 0.12 }}
+          >
+            {/* İki tur 0-9: daha uzun, daha akıcı bir dönüş */}
+            {Array.from({ length: 20 }, (_, n) => (
+              <span key={n} className="block" style={{ height: `${H}em` }}>
+                {n % 10}
+              </span>
+            ))}
+          </motion.span>
+        </span>
+      ))}
+    </span>
+  );
+}

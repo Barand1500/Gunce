@@ -1,0 +1,120 @@
+/* ==========================================================================
+   GÜNCE — TASARIM TOKEN'LARI  (TEK RENK KAYNAĞI)
+   --------------------------------------------------------------------------
+   Uygulamadaki TÜM renkler buradan gelir. Paleti değiştirmek için yalnızca
+   bu dosyayı düzenleyin. Değişken adları shadcn/ui ile uyumludur; böylece
+   21st.dev'den eklenen bileşenler de otomatik olarak bu renkleri kullanır.
+
+   Palet: "Kapadokya Gün Batımı"  — terrakota + kum + krem
+   ========================================================================== */
+
+/* ---------- AÇIK TEMA (krem) ---------- */
+:root {
+  /* Zeminler */
+  --background: #f4eee4;
+  --foreground: #1f1a16;
+  --card: #fbf8f2;
+  --card-foreground: #1f1a16;
+  --popover: #fbf8f2;
+  --popover-foreground: #1f1a16;
+
+  /* Ana renk — terrakota */
+  --primary: #c2573a;
+  --primary-hover: #a94a30;
+  --primary-foreground: #fff8f2;
+
+  /* İkincil — yumuşak kum zemin */
+  --secondary: #ebe2d3;
+  --secondary-foreground: #2b241e;
+
+  /* Sönük alanlar */
+  --muted: #ede5d8;
+  --muted-foreground: #6f655b;
+
+  /* Vurgu — kum */
+  --accent: #d9b98c;
+  --accent-foreground: #2b1f12;
+
+  /* Durum renkleri */
+  --destructive: #c0392b;
+  --destructive-foreground: #fff8f2;
+  --success: #4e8a5b;
+  --warning: #d19a2e;
+  --info: #3f7d8c;
+
+  /* Çizgi / form */
+  --border: #e2d8c9;
+  --input: #ddd2c1;
+  --ring: #c2573a;
+
+  /* Grafik renkleri */
+  --chart-1: #c2573a;
+  --chart-2: #d9b98c;
+  --chart-3: #3f7d8c;
+  --chart-4: #4e8a5b;
+  --chart-5: #8a6a9e;
+
+  /* Marka: gün batımı gradyanı (arka plan ışıkları, logo) */
+  --sunset-1: #e8865f; /* şafak */
+  --sunset-2: #c2573a; /* terrakota */
+  --sunset-3: #f0c987; /* altın kum */
+  --sunset-4: #8c3b2a; /* kızıl kaya */
+  --brand-foreground: #fff8f2; /* gün batımı zemin üstündeki yazı */
+
+  /* Yüzey efektleri */
+  --glass: rgb(251 248 242 / 0.72);
+  --grain-opacity: 0.06;
+  --shadow-color: 30 20 10;
+
+  /* Köşe yarıçapı */
+  --radius: 0.9rem;
+}
+
+/* ---------- KOYU TEMA ---------- */
+.dark {
+  --background: #14110f;
+  --foreground: #f3ece2;
+  --card: #1c1815;
+  --card-foreground: #f3ece2;
+  --popover: #1c1815;
+  --popover-foreground: #f3ece2;
+
+  --primary: #e0714f;
+  --primary-hover: #ea8566;
+  --primary-foreground: #1a0f0a;
+
+  --secondary: #2a231e;
+  --secondary-foreground: #f3ece2;
+
+  --muted: #26201c;
+  --muted-foreground: #a39789;
+
+  --accent: #c9a472;
+  --accent-foreground: #1a120a;
+
+  --destructive: #e05a4a;
+  --destructive-foreground: #1a0f0a;
+  --success: #6fb07e;
+  --warning: #e3b04f;
+  --info: #6fb3c2;
+
+  --border: #2f2823;
+  --input: #3a312b;
+  --ring: #e0714f;
+
+  --chart-1: #e0714f;
+  --chart-2: #c9a472;
+  --chart-3: #6fb3c2;
+  --chart-4: #6fb07e;
+  --chart-5: #b394c7;
+
+  --sunset-1: #e8865f;
+  --sunset-2: #b44b30;
+  --sunset-3: #d9a55f;
+  --sunset-4: #5e2418;
+  --brand-foreground: #fff3e8;
+
+  --glass: rgb(28 24 21 / 0.66);
+  --grain-opacity: 0.08;
+  --shadow-color: 0 0 0;
+}
