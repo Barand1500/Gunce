@@ -1,6 +1,7 @@
 "use client";
 
-import { Check, Copy, Eye, EyeOff, RefreshCw } from "lucide-react";
+import { motion } from "motion/react";
+import { Check, Copy, Eye, EyeOff, KeyRound, Mail, RefreshCw, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { AvatarGrid } from "@/components/avatars/avatar-picker";
 import { Avatar } from "@/components/ui/avatar";
@@ -219,25 +220,23 @@ export function MemberForm({
                 />
               )}
             </div>
-            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-              <label className="flex cursor-pointer items-center gap-1.5">
-                <input
-                  type="checkbox"
-                  checked={pwMode === "email"}
-                  onChange={(e) => choose(e.target.checked ? "email" : "manual")}
-                  className="size-3.5 accent-[var(--primary)]"
-                />
-                E-postayla gönder
-              </label>
-              <label className="flex cursor-pointer items-center gap-1.5">
-                <input
-                  type="checkbox"
-                  checked={mustChange}
-                  onChange={(e) => setMustChange(e.target.checked)}
-                  className="size-3.5 accent-[var(--primary)]"
-                />
-                İlk girişte değiştirsin
-              </label>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              <OptionChip
+                icon={Mail}
+                on={pwMode === "email"}
+                onToggle={() => choose(pwMode === "email" ? "manual" : "email")}
+                hint="Giriş bilgileri kişinin e-postasına gönderilsin"
+              >
+                E-postala
+              </OptionChip>
+              <OptionChip
+                icon={KeyRound}
+                on={mustChange}
+                onToggle={() => setMustChange((v) => !v)}
+                hint="İlk girişte kendi şifresini belirlesin"
+              >
+                Girişte değiştirsin
+              </OptionChip>
             </div>
           </div>
         )}
@@ -282,5 +281,54 @@ export function MemberForm({
         <Button type="submit">{submitLabel}</Button>
       </div>
     </form>
+  );
+}
+
+/** Açılıp kapanan küçük seçenek kapsülü (onay kutusu yerine) */
+function OptionChip({
+  icon: Icon,
+  on,
+  onToggle,
+  hint,
+  children,
+}: {
+  icon: LucideIcon;
+  on: boolean;
+  onToggle: () => void;
+  hint?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <motion.button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      title={hint}
+      onClick={onToggle}
+      whileTap={{ scale: 0.94 }}
+      className={cn(
+        "flex h-7 items-center gap-1.5 rounded-full border pr-2.5 pl-1 text-xs font-medium transition-colors",
+        on
+          ? "border-primary/40 bg-primary/10 text-primary"
+          : "border-border bg-card text-muted-foreground hover:text-foreground",
+      )}
+    >
+      <span
+        className={cn(
+          "grid size-5 place-items-center rounded-full transition-colors",
+          on ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
+        )}
+      >
+        <motion.span
+          key={String(on)}
+          initial={{ scale: 0.4, rotate: -40 }}
+          animate={{ scale: 1, rotate: 0 }}
+          transition={{ type: "spring", stiffness: 500, damping: 22 }}
+        >
+          {on ? <Check className="size-3" strokeWidth={3} /> : <Icon className="size-3" />}
+        </motion.span>
+      </span>
+      {children}
+    </motion.button>
   );
 }
