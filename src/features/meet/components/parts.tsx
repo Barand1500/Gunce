@@ -10,8 +10,22 @@ import { colorFor } from "../protocol";
 import { useLevels, useMeetStore, type Quality } from "../store";
 
 /** MediaStream'i <video>'ya bağlar */
-export function StreamVideo({ stream, muted = true, mirror, className, fit = "cover" }: { stream: MediaStream; muted?: boolean; mirror?: boolean; className?: string; fit?: "cover" | "contain" }) {
+export function StreamVideo({
+  stream,
+  muted = true,
+  mirror,
+  className,
+  fit = "cover",
+}: {
+  stream: MediaStream;
+  muted?: boolean;
+  mirror?: boolean;
+  className?: string;
+  fit?: "cover" | "contain";
+}) {
   const ref = useRef<HTMLVideoElement>(null);
+  // Görüntü karesi gelene kadar gizli kalır (altındaki avatar görünür; siyah kutu olmaz)
+  const [ready, setReady] = useState(false);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -24,7 +38,16 @@ export function StreamVideo({ stream, muted = true, mirror, className, fit = "co
       autoPlay
       playsInline
       muted={muted}
-      className={cn("size-full", fit === "cover" ? "object-cover" : "object-contain", mirror && "-scale-x-100", className)}
+      onPlaying={(e) => setReady(e.currentTarget.videoWidth > 0)}
+      onResize={(e) => setReady(e.currentTarget.videoWidth > 0)}
+      onEmptied={() => setReady(false)}
+      className={cn(
+        "size-full transition-opacity duration-300",
+        fit === "cover" ? "object-cover" : "object-contain",
+        mirror && "-scale-x-100",
+        !ready && "opacity-0",
+        className,
+      )}
     />
   );
 }
@@ -45,7 +68,17 @@ export function useParticipantMedia(p: Participant) {
   return { self, cam: p.camera ? (cam ?? null) : null, screen: p.sharing ? (screen ?? null) : null };
 }
 
-export function Tile({ p, hostSid, compact, className }: { p: Participant; hostSid: string; compact?: boolean; className?: string }) {
+export function Tile({
+  p,
+  hostSid,
+  compact,
+  className,
+}: {
+  p: Participant;
+  hostSid: string;
+  compact?: boolean;
+  className?: string;
+}) {
   const level = useLevel(p.sid);
   const { self, cam } = useParticipantMedia(p);
   const speaking = level > 0.12 && !p.muted;
@@ -69,12 +102,14 @@ export function Tile({ p, hostSid, compact, className }: { p: Participant; hostS
       {/* Arka plan: kişinin renginden yumuşak ışık */}
       <div
         className="absolute inset-0 -z-10 opacity-60"
-        style={{ background: `radial-gradient(120% 90% at 50% 110%, color-mix(in srgb, ${color} 38%, transparent), transparent 60%), linear-gradient(160deg, var(--meet-tile-2), var(--meet-tile))` }}
+        style={{
+          background: `radial-gradient(120% 90% at 50% 110%, color-mix(in srgb, ${color} 38%, transparent), transparent 60%), linear-gradient(160deg, var(--meet-tile-2), var(--meet-tile))`,
+        }}
       />
 
-      {cam ? (
-        <StreamVideo stream={cam} mirror={self} />
-      ) : (
+      {/* Avatar her zaman altta; kamera görüntüsü kare gelince üstüne biner */}
+      {cam && <StreamVideo stream={cam} mirror={self} className="absolute inset-0 z-[1]" />}
+      {
         <div className="grid size-full place-items-center">
           <div className="relative">
             {/* Ses halkaları */}
@@ -85,14 +120,20 @@ export function Tile({ p, hostSid, compact, className }: { p: Participant; hostS
                 style={{
                   transform: `scale(${1 + (speaking ? level * (0.35 + i * 0.3) : 0)})`,
                   background: `color-mix(in srgb, ${color} ${i ? 14 : 26}%, transparent)`,
-                  boxShadow: speaking ? `0 0 0 2px color-mix(in srgb, var(--meet-speak) ${60 - i * 30}%, transparent)` : undefined,
+                  boxShadow: speaking
+                    ? `0 0 0 2px color-mix(in srgb, var(--meet-speak) ${60 - i * 30}%, transparent)`
+                    : undefined,
                 }}
               />
             ))}
-            <Avatar name={p.name} size={compact ? "lg" : "2xl"} className={cn("relative ring-4 ring-[var(--meet-tile)]", !compact && "size-20 sm:size-24 lg:size-28")} />
+            <Avatar
+              name={p.name}
+              size={compact ? "lg" : "2xl"}
+              className={cn("relative ring-4 ring-[var(--meet-tile)]", !compact && "size-20 sm:size-24 lg:size-28")}
+            />
           </div>
         </div>
-      )}
+      }
 
       {/* Üst rozetler */}
       <div className="absolute top-2.5 left-2.5 flex gap-1.5">
@@ -108,7 +149,10 @@ export function Tile({ p, hostSid, compact, className }: { p: Participant; hostS
           </motion.span>
         )}
         {p.sharing && (
-          <span className="flex h-7 items-center gap-1 rounded-full bg-black/45 px-2 text-[11px] font-medium text-[var(--meet-ink)] backdrop-blur" title="Ekran paylaşıyor">
+          <span
+            className="flex h-7 items-center gap-1 rounded-full bg-black/45 px-2 text-[11px] font-medium text-[var(--meet-ink)] backdrop-blur"
+            title="Ekran paylaşıyor"
+          >
             <MonitorUp className="size-3.5" /> {compact ? "" : "Paylaşıyor"}
           </span>
         )}
@@ -121,7 +165,10 @@ export function Tile({ p, hostSid, compact, className }: { p: Participant; hostS
           <span className="truncate">{self ? `${first} (sen)` : compact ? first : p.name}</span>
         </span>
         {p.muted && (
-          <span className="grid size-6 shrink-0 place-items-center rounded-full bg-[var(--meet-danger)]/90 text-white" title="Mikrofon kapalı">
+          <span
+            className="grid size-6 shrink-0 place-items-center rounded-full bg-[var(--meet-danger)]/90 text-white"
+            title="Mikrofon kapalı"
+          >
             <MicOff className="size-3.5" />
           </span>
         )}
@@ -143,7 +190,11 @@ export function Elapsed({ since, className }: { since: number; className?: strin
   const m = Math.floor((sec % 3600) / 60);
   const s = sec % 60;
   const pad = (n: number) => String(n).padStart(2, "0");
-  return <span className={cn("font-mono tabular-nums", className)}>{h ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`}</span>;
+  return (
+    <span className={cn("font-mono tabular-nums", className)}>
+      {h ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`}
+    </span>
+  );
 }
 
 export function QualityBars({ q, className }: { q: Quality; className?: string }) {
@@ -156,7 +207,13 @@ export function QualityBars({ q, className }: { q: Quality; className?: string }
           key={i}
           className={cn(
             "w-[3px] rounded-full transition-colors",
-            i <= n ? (q === "poor" ? "bg-[var(--meet-danger)]" : q === "fair" ? "bg-[var(--meet-speak)]" : "bg-success") : "bg-white/20",
+            i <= n
+              ? q === "poor"
+                ? "bg-[var(--meet-danger)]"
+                : q === "fair"
+                  ? "bg-[var(--meet-speak)]"
+                  : "bg-success"
+              : "bg-white/20",
           )}
           style={{ height: 4 + i * 3 }}
         />
@@ -172,7 +229,16 @@ export function MicMeter({ sid }: { sid: string }) {
     <div className="flex h-5 items-end gap-[3px]" aria-hidden>
       {Array.from({ length: 14 }, (_, i) => {
         const on = level * 14 > i;
-        return <span key={i} className={cn("w-1.5 rounded-full transition-all duration-75", on ? (i > 10 ? "bg-primary" : "bg-success") : "bg-muted-foreground/20")} style={{ height: 6 + (i % 4) * 3 }} />;
+        return (
+          <span
+            key={i}
+            className={cn(
+              "w-1.5 rounded-full transition-all duration-75",
+              on ? (i > 10 ? "bg-primary" : "bg-success") : "bg-muted-foreground/20",
+            )}
+            style={{ height: 6 + (i % 4) * 3 }}
+          />
+        );
       })}
     </div>
   );

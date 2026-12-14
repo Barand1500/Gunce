@@ -23,12 +23,14 @@ export const lastPage = { href: "/panel" };
 
 export function MeetProvider() {
   const { viewer, users } = useShell();
+  // Kimlik sıfırlanırsa (ör. geliştirmede modül yeniden yüklenince) bağlantı kendiliğinden yeniden kurulur
+  const hasMe = useMeetStore((s) => !!s.me);
 
   useEffect(() => {
     const list = users.map((u) => ({ id: u.id, name: u.name }));
     const me = resolveIdentity({ id: viewer.id, name: viewer.name }, list);
     getEngine().connect({ userId: me.id, name: me.name }, sessionSid(), list);
-  }, [viewer.id, viewer.name, users]);
+  }, [viewer.id, viewer.name, users, hasMe]);
 
   // Küçült düğmesi en son bakılan sayfaya dönsün
   const pathname = usePathname();

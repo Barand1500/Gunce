@@ -85,6 +85,7 @@ export class DemoDriver {
   levels() {
     const out: Record<string, number> = {};
     const t = performance.now();
+    if (!this.room) return out; // gösterim bitti, zamanlayıcının son turu
     for (const p of this.room.participants) {
       if (!p.sid.startsWith("demo-")) continue;
       out[p.sid] = p.sid === this.talker && !p.muted ? 0.35 + Math.abs(Math.sin(t / 110 + p.joinedAt)) * 0.55 : 0;

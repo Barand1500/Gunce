@@ -29,7 +29,8 @@ export function ReminderModal() {
   useEffect(() => {
     if (!relevant) return;
     try {
-      if (sessionStorage.getItem(KEY)) return;
+      // Günde bir kez (tüm sekmelerde): kapatılınca o günün tarihi saklanır
+      if (localStorage.getItem(KEY) === new Date().toDateString()) return;
     } catch {}
     const t = setTimeout(() => setOpen(true), 1800);
     return () => clearTimeout(t);
@@ -38,7 +39,7 @@ export function ReminderModal() {
   const close = () => {
     setOpen(false);
     try {
-      sessionStorage.setItem(KEY, "1");
+      localStorage.setItem(KEY, new Date().toDateString());
     } catch {}
   };
 

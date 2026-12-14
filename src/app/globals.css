@@ -85,6 +85,11 @@
   html {
     -webkit-tap-highlight-color: transparent;
   }
+  /* Ekran dışına fırlatılan kartlar (hızlı onay) sayfayı yana kaydırmasın; clip, sticky'yi bozmaz */
+  html,
+  body {
+    overflow-x: clip;
+  }
   body {
     background: var(--background);
     color: var(--foreground);

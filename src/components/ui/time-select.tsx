@@ -2,7 +2,8 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { Check, Clock } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 
 const toMin = (t: string) => {
@@ -46,6 +47,31 @@ export function TimeSelect({
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLUListElement>(null);
+  // Liste pencerelerin (Sheet) içinde kırpılmasın diye body'ye çizilir; konum alanın altı/üstü
+  const [pos, setPos] = useState<{ left: number; width: number; top?: number; bottom?: number } | null>(null);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    const place = () => {
+      const a = trigger.current?.getBoundingClientRect();
+      if (!a) return;
+      const vh = window.innerHeight;
+      const h = 248;
+      const up = a.bottom + 6 + h > vh - 8 && a.top > vh - a.bottom;
+      setPos(
+        up
+          ? { left: a.left, width: a.width, bottom: vh - a.top + 6 }
+          : { left: a.left, width: a.width, top: a.bottom + 6 },
+      );
+    };
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [open]);
 
   const options: string[] = [];
   for (let t = toMin(min); t <= toMin(max); t += step) options.push(fmt(t));
@@ -58,7 +84,8 @@ export function TimeSelect({
   useEffect(() => {
     if (!open) return;
     const onDown = (e: PointerEvent) => {
-      if (!root.current?.contains(e.target as Node)) setOpen(false);
+      const t = e.target as Node;
+      if (!root.current?.contains(t) && !list.current?.contains(t)) setOpen(false);
     };
     document.addEventListener("pointerdown", onDown);
     list.current?.focus();
@@ -137,50 +164,55 @@ export function TimeSelect({
         <span className="flex-1 font-mono tabular-nums">{value}</span>
       </button>
 
-      <AnimatePresence>
-        {open && (
-          <motion.ul
-            ref={list}
-            id={`${id}-list`}
-            role="listbox"
-            tabIndex={-1}
-            aria-label={label}
-            aria-activedescendant={`${id}-opt-${hi}`}
-            onKeyDown={onListKey}
-            initial={{ opacity: 0, y: -4, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -4, scale: 0.98 }}
-            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-            className="shadow-soft absolute inset-x-0 top-[calc(100%+0.375rem)] z-50 max-h-60 min-w-[9rem] origin-top overflow-y-auto overscroll-contain rounded-xl border border-border bg-popover p-1.5 text-popover-foreground outline-none"
-          >
-            {options.map((o, i) => {
-              const sel = o === value;
-              const d = dur(o);
-              return (
-                <li
-                  key={o}
-                  id={`${id}-opt-${i}`}
-                  role="option"
-                  aria-selected={sel}
-                  onPointerMove={() => setHi(i)}
-                  onClick={() => pick(i)}
-                  className={cn(
-                    "flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-sm transition-colors",
-                    hi === i && "bg-muted",
-                    sel && "font-semibold text-primary",
-                  )}
-                >
-                  <span className="grid size-4 shrink-0 place-items-center">
-                    {sel && <Check className="size-3.5" />}
-                  </span>
-                  <span className="flex-1 font-mono tabular-nums">{o}</span>
-                  {d && <span className="text-[11px] text-muted-foreground">{d}</span>}
-                </li>
-              );
-            })}
-          </motion.ul>
+      {typeof document !== "undefined" &&
+        createPortal(
+          <AnimatePresence>
+            {open && pos && (
+              <motion.ul
+                ref={list}
+                id={`${id}-list`}
+                role="listbox"
+                tabIndex={-1}
+                aria-label={label}
+                aria-activedescendant={`${id}-opt-${hi}`}
+                onKeyDown={onListKey}
+                initial={{ opacity: 0, y: -4, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -4, scale: 0.98 }}
+                transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                style={{ left: pos.left, width: Math.max(pos.width, 144), top: pos.top, bottom: pos.bottom }}
+                className="shadow-soft fixed z-[90] max-h-60 origin-top overflow-y-auto overscroll-contain rounded-xl border border-border bg-popover p-1.5 text-popover-foreground outline-none"
+              >
+                {options.map((o, i) => {
+                  const sel = o === value;
+                  const d = dur(o);
+                  return (
+                    <li
+                      key={o}
+                      id={`${id}-opt-${i}`}
+                      role="option"
+                      aria-selected={sel}
+                      onPointerMove={() => setHi(i)}
+                      onClick={() => pick(i)}
+                      className={cn(
+                        "flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-sm transition-colors",
+                        hi === i && "bg-muted",
+                        sel && "font-semibold text-primary",
+                      )}
+                    >
+                      <span className="grid size-4 shrink-0 place-items-center">
+                        {sel && <Check className="size-3.5" />}
+                      </span>
+                      <span className="flex-1 font-mono tabular-nums">{o}</span>
+                      {d && <span className="text-[11px] text-muted-foreground">{d}</span>}
+                    </li>
+                  );
+                })}
+              </motion.ul>
+            )}
+          </AnimatePresence>,
+          document.body,
         )}
-      </AnimatePresence>
     </div>
   );
 }
