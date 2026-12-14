@@ -42,8 +42,8 @@
   --warning: #d19a2e;
   --info: #3f7d8c;
   /* Odak modu (sakin mor-lacivert) */
-  --focus: #6a5fa8;
-  --focus-foreground: #fbf8ff;
+  --focus: #8a6748;
+  --focus-foreground: #fff8f2;
 
   /* Çizgi / form */
   --border: #e2d8c9;
@@ -181,8 +181,8 @@
   --success: #6fb07e;
   --warning: #e3b04f;
   --info: #6fb3c2;
-  --focus: #a99ce6;
-  --focus-foreground: #16122a;
+  --focus: #cfa984;
+  --focus-foreground: #1f1a16;
 
   --border: #2f2823;
   --input: #3a312b;

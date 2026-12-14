@@ -189,225 +189,74 @@ export function FocusPillCompact() {
 
 /* ───────── Profil menüsü: odak seçici ───────── */
 
-/** Seçenek kutucuğundaki minik görsel: 25/50/90 → yay, ∞ → sonsuzluk döngüsü */
-function OptionGlyph({ minutes, hot }: { minutes: number | null; hot: boolean }) {
-  const size = 30;
-  const r = 11;
-  const c = 2 * Math.PI * r;
-  if (minutes == null) {
-    return (
-      <svg width={size} height={size} viewBox="0 0 30 30" className="overflow-visible">
-        <path
-          d="M15 15c-2.2-3-4-4.4-6.2-4.4a4.4 4.4 0 0 0 0 8.8c2.2 0 4-1.4 6.2-4.4s4-4.4 6.2-4.4a4.4 4.4 0 0 1 0 8.8c-2.2 0-4-1.4-6.2-4.4Z"
-          fill="none"
-          strokeWidth={2.4}
-          className="stroke-focus/20"
-        />
-        <motion.path
-          d="M15 15c-2.2-3-4-4.4-6.2-4.4a4.4 4.4 0 0 0 0 8.8c2.2 0 4-1.4 6.2-4.4s4-4.4 6.2-4.4a4.4 4.4 0 0 1 0 8.8c-2.2 0-4-1.4-6.2-4.4Z"
-          fill="none"
-          strokeWidth={2.4}
-          strokeLinecap="round"
-          className="stroke-focus"
-          initial={false}
-          animate={hot ? { pathLength: [0.25, 1, 0.25], pathOffset: [0, 0.5, 1] } : { pathLength: 0.35, pathOffset: 0 }}
-          transition={hot ? { duration: 2.4, repeat: Infinity, ease: "easeInOut" } : { duration: 0.4 }}
-        />
-      </svg>
-    );
-  }
-  const frac = Math.min(minutes / 100, 1);
-  return (
-    <svg width={size} height={size} viewBox="0 0 30 30" className="-rotate-90">
-      <circle cx={15} cy={15} r={r} fill="none" strokeWidth={3} className="stroke-focus/15" />
-      <motion.circle
-        cx={15}
-        cy={15}
-        r={r}
-        fill="none"
-        strokeWidth={3}
-        strokeLinecap="round"
-        className="stroke-focus"
-        strokeDasharray={c}
-        initial={false}
-        animate={{ strokeDashoffset: c * (1 - (hot ? Math.min(frac + 0.08, 1) : frac)) }}
-        transition={{ type: "spring", stiffness: 200, damping: 20 }}
-      />
-    </svg>
-  );
-}
-
-/** Profil menüsünde: başlık + süre kutucukları ya da açık odağın durumu. */
+/** Profil menüsünde: Tema seçicisiyle aynı sade düzen. Açıkken tek satır durum. */
 export function FocusPicker({ onDone }: { onDone?: () => void }) {
   const mine = useFocus((s) => s.mine);
   const now = useTick(1000);
   const { start, stop } = useFocusActions();
-  const [hover, setHover] = useState<number | null>(null);
 
   return (
-    <div className="mx-2 mt-3">
-      <AnimatePresence mode="wait" initial={false}>
-        {mine ? (
-          <motion.div
-            key="on"
-            initial={{ opacity: 0, scale: 0.97 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.97 }}
-            transition={{ duration: 0.2 }}
-          >
-            <ActiveFocus
-              f={mine}
-              now={now}
-              onStop={() => {
-                stop();
+    <>
+      <p className="flex items-center gap-1.5 px-4 pt-4 pb-1.5 text-xs text-muted-foreground">
+        <Headphones className="size-3" />
+        Odak modu
+        {!mine && <span className="ml-auto text-[11px] opacity-70">bildirimler susar</span>}
+      </p>
+      {mine ? (
+        <ActiveFocus
+          f={mine}
+          now={now}
+          onStop={() => {
+            stop();
+            onDone?.();
+          }}
+        />
+      ) : (
+        <div className="mx-2 grid grid-cols-4 gap-1 rounded-xl bg-muted/60 p-1">
+          {FOCUS_OPTIONS.map((o) => (
+            <button
+              key={o.label}
+              title={o.minutes == null ? "Ben kapatana kadar" : o.hint}
+              onClick={() => {
+                start(o.minutes);
                 onDone?.();
               }}
-            />
-          </motion.div>
-        ) : (
-          <motion.div
-            key="off"
-            initial={{ opacity: 0, scale: 0.97 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.97 }}
-            transition={{ duration: 0.2 }}
-            className="rounded-2xl border border-focus/15 bg-gradient-to-br from-focus/10 via-focus/5 to-transparent p-2"
-          >
-            <div className="flex items-center gap-2.5 px-1.5 pt-0.5 pb-2">
-              <span className="grid size-7 place-items-center rounded-full bg-focus/15 text-focus">
-                <Headphones className="size-3.5" />
-              </span>
-              <span className="min-w-0 flex-1 leading-tight">
-                <span className="block text-[13px] font-semibold">Odak modu</span>
-                <span className="block truncate text-[11px] text-muted-foreground">
-                  Bildirimler susar, ekip seni 🎧 görür
-                </span>
-              </span>
-            </div>
-            <div className="grid grid-cols-4 gap-1.5">
-              {FOCUS_OPTIONS.map((o, i) => (
-                <motion.button
-                  key={o.label}
-                  title={o.hint}
-                  onHoverStart={() => setHover(i)}
-                  onHoverEnd={() => setHover((h) => (h === i ? null : h))}
-                  onFocus={() => setHover(i)}
-                  onBlur={() => setHover((h) => (h === i ? null : h))}
-                  whileHover={{ y: -2 }}
-                  whileTap={{ scale: 0.95 }}
-                  transition={{ type: "spring", stiffness: 500, damping: 28 }}
-                  onClick={() => {
-                    start(o.minutes);
-                    onDone?.();
-                  }}
-                  className={cn(
-                    "flex flex-col items-center gap-1 rounded-xl border border-transparent bg-card/70 px-1 pt-2 pb-1.5 transition-[border-color,box-shadow,background-color]",
-                    "hover:border-focus/30 hover:bg-card hover:shadow-[0_8px_20px_-10px_var(--focus)] focus-visible:border-focus/40",
-                  )}
-                >
-                  <OptionGlyph minutes={o.minutes} hot={hover === i} />
-                  <span className="text-[13px] leading-none font-semibold tabular-nums">
-                    {o.minutes == null ? "Sınırsız" : o.label}
-                  </span>
-                  <span className="text-[10px] leading-none whitespace-nowrap text-muted-foreground">
-                    {o.minutes == null ? "kapatana dek" : o.hint}
-                  </span>
-                </motion.button>
-              ))}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
+              className="hover:shadow-soft flex h-9 items-center justify-center rounded-lg text-sm text-muted-foreground tabular-nums transition-colors hover:bg-card hover:text-foreground"
+            >
+              {o.minutes == null ? "∞" : o.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </>
   );
 }
 
-/** Açık odak: nefes alan halka, kalan süre, ilerleme, +10 dk ve Bitir. */
+/** Açık odak: tek satır — kalan süre, ince ilerleme, Bitir. */
 function ActiveFocus({ f, now, onStop }: { f: FocusSession; now: number | null; onStop: () => void }) {
-  const size = 52;
-  const r = 21;
-  const c = 2 * Math.PI * r;
   const total = f.until == null ? 0 : f.until - f.startedAt;
   const left = f.until == null || now == null ? 1 : Math.max(0, (f.until - now) / total);
-  const elapsed = now == null ? 0 : now - f.startedAt;
-  const extend = () => {
-    const m = useFocus.getState().mine;
-    if (m?.until != null) useFocus.setState({ mine: { ...m, until: m.until + 10 * 60_000 } });
-  };
 
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-focus/20 bg-gradient-to-br from-focus/15 via-focus/8 to-transparent p-3">
-      {/* yumuşak ışık */}
-      <motion.span
-        aria-hidden
-        className="pointer-events-none absolute -top-10 -left-8 size-32 rounded-full bg-focus/20 blur-2xl"
-        animate={{ opacity: [0.5, 0.9, 0.5] }}
-        transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}
-      />
-      <div className="relative flex items-center gap-3">
-        <span className="relative grid shrink-0 place-items-center" style={{ width: size, height: size }}>
-          <motion.span
-            aria-hidden
-            className="absolute inset-0 rounded-full bg-focus/25"
-            animate={{ scale: [1, 1.18, 1], opacity: [0.55, 0, 0.55] }}
-            transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
-          />
-          <svg width={size} height={size} className="absolute inset-0 -rotate-90">
-            <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={3.5} className="stroke-focus/15" />
-            <circle
-              cx={size / 2}
-              cy={size / 2}
-              r={r}
-              fill="none"
-              strokeWidth={3.5}
-              strokeLinecap="round"
-              className={cn(
-                "stroke-focus transition-[stroke-dashoffset] duration-1000 ease-linear",
-                f.until == null && "opacity-70",
-              )}
-              strokeDasharray={c}
-              strokeDashoffset={f.until == null ? 0 : c * (1 - left)}
-            />
-          </svg>
-          <motion.span
-            className="shadow-soft relative grid size-8 place-items-center rounded-full bg-card text-focus"
-            animate={{ scale: [1, 1.06, 1] }}
-            transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
-          >
-            <Headphones className="size-4" />
-          </motion.span>
+    <div className="mx-2 rounded-xl bg-muted/60 p-1">
+      <div className="flex h-9 items-center gap-2.5 pr-1 pl-2.5">
+        <span className="relative flex size-2">
+          <span className="absolute inset-0 animate-ping rounded-full bg-focus opacity-50" />
+          <span className="relative size-2 rounded-full bg-focus" />
         </span>
-
-        <span className="min-w-0 flex-1 leading-tight">
-          <span className="block text-[11px] font-medium tracking-wide text-focus uppercase">
-            {f.until == null ? "Odaktasın · sınırsız" : "Odaktasın"}
-          </span>
-          <span className="block font-mono text-2xl leading-7 font-semibold tabular-nums">{timeText(f, now)}</span>
-          <span className="block truncate text-[11px] text-muted-foreground">
-            {f.until == null ? "geçen süre · bildirimler sessizde" : `kaldı · ${focusMinutes(elapsed)} geride`}
-          </span>
+        <span className="flex-1 text-sm">
+          <span className="font-mono font-semibold tabular-nums">{timeText(f, now)}</span>
+          <span className="text-muted-foreground"> {f.until == null ? "geçti" : "kaldı"}</span>
         </span>
-
-        <span className="flex shrink-0 flex-col gap-1.5">
-          <button
-            onClick={onStop}
-            className="shadow-soft h-8 rounded-full bg-card px-3.5 text-xs font-semibold transition-colors hover:bg-muted"
-          >
-            Bitir
-          </button>
-          {f.until != null && (
-            <button
-              onClick={extend}
-              className="h-7 rounded-full px-2 text-[11px] font-medium text-focus transition-colors hover:bg-focus/10"
-            >
-              +10 dk
-            </button>
-          )}
-        </span>
+        <button
+          onClick={onStop}
+          className="h-7 rounded-lg px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-card hover:text-foreground"
+        >
+          Bitir
+        </button>
       </div>
-
       {f.until != null && (
-        <span className="relative mt-3 block h-1 overflow-hidden rounded-full bg-focus/15">
+        <span className="mx-2.5 mb-1 block h-0.5 overflow-hidden rounded-full bg-border">
           <span
             className="block h-full rounded-full bg-focus transition-[width] duration-1000 ease-linear"
             style={{ width: `${(1 - left) * 100}%` }}
