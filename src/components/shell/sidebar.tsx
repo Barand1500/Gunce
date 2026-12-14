@@ -70,7 +70,7 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
             const list = items.filter((i) => i.group === g.id);
             if (!list.length) return null;
             return (
-              <div key={g.id} className="mt-3 first:mt-1">
+              <div key={g.id} className={cn(g.label ? "mt-3 first:mt-1" : "mt-0.5")}>
                 {g.label && !collapsed && (
                   <p className="px-3 pb-1.5 font-mono text-[10px] tracking-[0.2em] text-muted-foreground/70 uppercase">{g.label}</p>
                 )}
