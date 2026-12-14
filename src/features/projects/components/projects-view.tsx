@@ -19,13 +19,10 @@ export function ProjectsView({ data }: { data: ProjectsData }) {
 
   return (
     <div>
-      <div className="flex flex-col gap-4 pt-2 sm:flex-row sm:items-end sm:justify-between lg:pt-0">
-        <div>
-          <h1 className="font-display text-3xl font-semibold tracking-tight lg:text-4xl">Projeler</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            <span className="font-mono text-foreground">{data.projects.filter((p) => p.status === "ACTIVE").length}</span> proje sürüyor
-          </p>
-        </div>
+      <div className="flex items-center justify-between gap-4">
+        <p className="text-sm text-muted-foreground">
+          <span className="font-mono text-foreground">{data.projects.filter((p) => p.status === "ACTIVE").length}</span> proje sürüyor
+        </p>
         <div className="flex gap-1 rounded-full border border-border bg-card p-1 shadow-soft">
           {TABS.map((t) => (
             <button

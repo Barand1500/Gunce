@@ -86,10 +86,11 @@ export function MobileNav() {
             whileTap={{ scale: 0.88 }}
             onClick={() => openComposer(true)}
             aria-label="Rapor yaz"
-            className="fixed right-4 bottom-[calc(max(env(safe-area-inset-bottom),0.75rem)+5.6rem)] z-40 grid size-13 place-items-center rounded-full text-brand-foreground shadow-[0_12px_28px_-8px_var(--primary)] lg:hidden"
-            style={{ background: "linear-gradient(135deg, var(--sunset-2), var(--sunset-1))" }}
+            className="fixed right-5 bottom-[calc(max(env(safe-area-inset-bottom),0.75rem)+6.9rem)] z-40 grid size-13 place-items-center overflow-hidden rounded-full text-brand-foreground shadow-[0_10px_24px_-10px_color-mix(in_srgb,var(--primary)_70%,transparent)] ring-4 ring-background lg:hidden"
+            style={{ background: "linear-gradient(140deg, var(--sunset-1), var(--sunset-2))" }}
           >
-            <PenLine className="size-5" />
+            <span className="pointer-events-none absolute inset-x-2.5 top-1 h-3 rounded-full bg-white/25 blur-[2px]" />
+            <PenLine className="relative size-5" strokeWidth={2.2} />
           </motion.button>
         )}
       </AnimatePresence>

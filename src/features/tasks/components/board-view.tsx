@@ -186,46 +186,48 @@ export function BoardView({ data }: { data: BoardData }) {
 
   return (
     <div>
-      <div className="flex flex-col gap-4 pt-2 lg:flex-row lg:items-end lg:justify-between lg:pt-0">
-        <div>
-          <h1 className="font-display text-3xl font-semibold tracking-tight lg:text-4xl">Görevler</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Kartları sürükleyerek durumunu değiştir.</p>
+      {/* Araç satırı: proje filtresi (solda, kayar) · kişi filtresi (sağda) */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="scrollbar-none -mx-4 flex min-w-0 gap-2 overflow-x-auto px-4 py-1 lg:mx-0 lg:px-0">
+          {data.projects
+            .filter((p) => p.status !== "DONE")
+            .map((p) => (
+              <button
+                key={p.id}
+                onClick={() => setProjectFilter(projectFilter === p.id ? null : p.id)}
+                className={cn(
+                  "flex h-9 shrink-0 items-center gap-2 rounded-full border px-3.5 text-xs font-medium transition-colors",
+                  projectFilter === p.id
+                    ? "border-primary/40 bg-primary/10 text-foreground"
+                    : "border-border bg-card text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <ColorDot color={p.color} />
+                {p.name}
+              </button>
+            ))}
         </div>
-        <div className="flex items-center gap-1 overflow-x-auto">
-          {assignees.map((u) => (
-            <button
-              key={u.id}
-              onClick={() => setPersonFilter(personFilter === u.id ? null : u.id)}
-              className={cn(
-                "shrink-0 rounded-full transition-all",
-                personFilter && personFilter !== u.id && "opacity-35",
-                personFilter === u.id && "ring-2 ring-primary ring-offset-2 ring-offset-background",
-              )}
-            >
-              <Avatar name={u.name} size="sm" />
-            </button>
-          ))}
+        <div className="flex max-w-full shrink-0 items-center gap-1 self-start rounded-full border border-border bg-card py-0.5 pr-1 pl-3.5 shadow-soft lg:self-auto">
+          <span className="shrink-0 text-xs text-muted-foreground">Kişi</span>
+          {/* İç boşluk: seçili halkanın (ring + offset) kırpılmaması için */}
+          <div className="scrollbar-none flex items-center gap-1.5 overflow-x-auto p-1.5">
+            {assignees.map((u) => (
+              <button
+                key={u.id}
+                onClick={() => setPersonFilter(personFilter === u.id ? null : u.id)}
+                aria-label={u.name}
+                aria-pressed={personFilter === u.id}
+                className={cn(
+                  "shrink-0 rounded-full transition-all hover:-translate-y-0.5",
+                  personFilter && personFilter !== u.id && "opacity-35 hover:opacity-70",
+                  personFilter === u.id && "ring-2 ring-primary ring-offset-2 ring-offset-card",
+                )}
+              >
+                <Avatar name={u.name} size="sm" />
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
-
-      <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
-        {data.projects
-          .filter((p) => p.status !== "DONE")
-          .map((p) => (
-            <button
-              key={p.id}
-              onClick={() => setProjectFilter(projectFilter === p.id ? null : p.id)}
-              className={cn(
-                "flex h-8 shrink-0 items-center gap-2 rounded-full border px-3 text-xs font-medium transition-colors",
-                projectFilter === p.id
-                  ? "border-primary/40 bg-primary/10 text-foreground"
-                  : "border-border bg-card text-muted-foreground hover:text-foreground",
-              )}
-            >
-              <ColorDot color={p.color} />
-              {p.name}
-            </button>
-          ))}
       </div>
 
       <DndContext

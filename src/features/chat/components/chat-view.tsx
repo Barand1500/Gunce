@@ -2,9 +2,11 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect } from "react";
 import { useIsDesktop } from "@/hooks/use-media";
 import type { ChatData } from "@/server/repo";
 import { useThreads } from "../model";
+import { useChat } from "../store";
 import { ThreadList } from "./thread-list";
 import { ThreadPane } from "./thread-pane";
 
@@ -13,6 +15,10 @@ import { ThreadPane } from "./thread-pane";
  * Açık konuşma adres çubuğunda tutulur: /sohbet?k=dm-u-elif
  */
 export function ChatView({ data }: { data: ChatData }) {
+  // Hazır yanıtlar, sabitlemeler, gruplar tarayıcıdan — hidrasyondan sonra
+  useEffect(() => {
+    useChat.persist.rehydrate();
+  }, []);
   const infos = useThreads(data);
   const router = useRouter();
   const pathname = usePathname();
@@ -27,14 +33,14 @@ export function ChatView({ data }: { data: ChatData }) {
   const back = () => router.replace(pathname, { scroll: false });
 
   return (
-    <div className="pt-1 lg:pt-0">
-      <h1 className="mb-3 font-display text-3xl font-semibold tracking-tight lg:hidden">Sohbet</h1>
-
-      <div className="-mx-4 overflow-hidden border-y border-border bg-card lg:mx-0 lg:flex lg:h-[calc(100dvh-6.5rem)] lg:rounded-2xl lg:border lg:shadow-soft">
-        <aside className="lg:w-[340px] lg:shrink-0 lg:border-r lg:border-border">
+    // Sayfa kaymaz: mobilde üst bar ile alt menü arasına sabitlenir, masaüstünde
+    // üst barın altını tam doldurur (main'in alt boşluğu -mb ile dengelenir). Yalnızca listeler kayar.
+    <div className="lg:-mb-6">
+      <div className="fixed inset-x-0 top-[calc(max(env(safe-area-inset-top),0.75rem)+3.3rem)] bottom-0 z-10 flex flex-col overflow-hidden bg-card pb-[calc(max(env(safe-area-inset-bottom),0.75rem)+4.75rem)] lg:static lg:h-[calc(100dvh-6.75rem)] lg:flex-row lg:rounded-2xl lg:border lg:border-border lg:pb-0 lg:shadow-soft">
+        <aside className="flex min-h-0 flex-1 flex-col lg:w-[340px] lg:flex-none lg:shrink-0 lg:border-r lg:border-border">
           <ThreadList infos={infos} data={data} activeId={desktop ? desktopShown?.thread.id : active?.thread.id} onSelect={select} />
         </aside>
-        <section className="hidden min-w-0 flex-1 lg:block">
+        <section className="hidden min-h-0 min-w-0 flex-1 lg:block">
           {desktop && desktopShown && <ThreadPane key={desktopShown.thread.id} info={desktopShown} data={data} />}
         </section>
       </div>
@@ -48,7 +54,7 @@ export function ChatView({ data }: { data: ChatData }) {
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
             transition={{ type: "spring", stiffness: 380, damping: 40 }}
-            className="fixed inset-x-0 top-[calc(max(env(safe-area-inset-top),0.75rem)+3.3rem)] bottom-0 z-20 overflow-hidden border-t pb-[calc(max(env(safe-area-inset-bottom),0.75rem)+4.75rem)] border-border bg-card lg:hidden"
+            className="fixed inset-x-0 top-[calc(max(env(safe-area-inset-top),0.75rem)+3.3rem)] bottom-0 z-20 overflow-hidden border-t border-border bg-card pb-[calc(max(env(safe-area-inset-bottom),0.75rem)+4.75rem)] lg:hidden"
           >
             <ThreadPane info={active} data={data} onBack={back} />
           </motion.div>

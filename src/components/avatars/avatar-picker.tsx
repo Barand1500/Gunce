@@ -11,53 +11,96 @@ import { useProfile } from "@/stores/profile";
 import { useWorkspace } from "@/stores/workspace";
 import { useAvatarId } from "./avatar-registry";
 import { AvatarArt } from "./avatar-art";
-import { AVATARS, avatarById } from "./presets";
+import { ANIMAL_AVATARS, AVATARS, HUMAN_AVATARS, avatarById, type AvatarSpec } from "./presets";
 
-/** 15 hazır avatar arasından seçim ızgarası (ayarlar sayfasında da kullanılır). */
-export function AvatarGrid({ value, onChange, className }: { value?: string; onChange: (id: string) => void; className?: string }) {
+const GROUPS: { label: string; items: AvatarSpec[] }[] = [
+  { label: "İnsanlar", items: HUMAN_AVATARS },
+  { label: "Hayvanlar", items: ANIMAL_AVATARS },
+];
+
+/** Hazır avatarlar arasından seçim ızgarası — insanlar ve hayvanlar (ayarlar sayfasında da kullanılır). */
+export function AvatarGrid({
+  value,
+  onChange,
+  className,
+}: {
+  value?: string;
+  onChange: (id: string) => void;
+  className?: string;
+}) {
   return (
-    <div className={cn("grid grid-cols-5 gap-2.5 sm:gap-3", className)}>
-      {AVATARS.map((a, i) => {
-        const active = a.id === value;
-        return (
-          <motion.button
-            key={a.id}
-            type="button"
-            onClick={() => onChange(a.id)}
-            aria-label={a.name}
-            aria-pressed={active}
-            initial={{ opacity: 0, scale: 0.6, y: 8 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            transition={{ type: "spring", stiffness: 420, damping: 22, delay: i * 0.025 }}
-            whileHover={{ y: -4, rotate: i % 2 ? 4 : -4 }}
-            whileTap={{ scale: 0.88 }}
-            className="group relative flex flex-col items-center gap-1"
-          >
-            <span
-              className={cn(
-                "relative block aspect-square w-full overflow-hidden rounded-full ring-offset-2 ring-offset-card transition-shadow",
-                active ? "ring-[3px] ring-primary" : "ring-1 ring-border group-hover:ring-primary/40",
-              )}
-            >
-              <AvatarArt spec={a} className="size-full" />
-            </span>
-            <AnimatePresence>
-              {active && (
-                <motion.span
-                  initial={{ scale: 0 }}
-                  animate={{ scale: 1 }}
-                  exit={{ scale: 0 }}
-                  className="absolute -top-0.5 -right-0.5 grid size-5 place-items-center rounded-full bg-primary text-primary-foreground ring-2 ring-card"
-                >
-                  <Check className="size-3" strokeWidth={3} />
-                </motion.span>
-              )}
-            </AnimatePresence>
-            <span className={cn("text-[11px] font-medium", active ? "text-foreground" : "text-muted-foreground")}>{a.name}</span>
-          </motion.button>
-        );
-      })}
+    <div className={cn("space-y-4", className)}>
+      {GROUPS.map((g, gi) => (
+        <section key={g.label}>
+          <p className="mb-2 flex items-center gap-2 text-[11px] font-medium tracking-wider text-muted-foreground uppercase">
+            {g.label}
+            <span className="h-px flex-1 bg-border" />
+          </p>
+          <div className="grid grid-cols-5 gap-2.5 sm:gap-3">
+            {g.items.map((a, j) => (
+              <AvatarChoice
+                key={a.id}
+                a={a}
+                i={gi * HUMAN_AVATARS.length + j}
+                active={a.id === value}
+                onChange={onChange}
+              />
+            ))}
+          </div>
+        </section>
+      ))}
     </div>
+  );
+}
+
+function AvatarChoice({
+  a,
+  i,
+  active,
+  onChange,
+}: {
+  a: AvatarSpec;
+  i: number;
+  active: boolean;
+  onChange: (id: string) => void;
+}) {
+  return (
+    <motion.button
+      type="button"
+      onClick={() => onChange(a.id)}
+      aria-label={a.name}
+      aria-pressed={active}
+      initial={{ opacity: 0, scale: 0.6, y: 8 }}
+      animate={{ opacity: 1, scale: 1, y: 0 }}
+      transition={{ type: "spring", stiffness: 420, damping: 22, delay: i * 0.02 }}
+      whileHover={{ y: -4, rotate: i % 2 ? 4 : -4 }}
+      whileTap={{ scale: 0.88 }}
+      className="group relative flex flex-col items-center gap-1"
+    >
+      <span
+        className={cn(
+          "relative block aspect-square w-full overflow-hidden rounded-full ring-offset-2 ring-offset-card transition-shadow",
+          active ? "ring-[3px] ring-primary" : "ring-1 ring-border group-hover:ring-primary/40",
+        )}
+      >
+        <AvatarArt spec={a} className="size-full" />
+      </span>
+      <AnimatePresence>
+        {active && (
+          <motion.span
+            initial={{ scale: 0 }}
+            animate={{ scale: 1 }}
+            exit={{ scale: 0 }}
+            className="absolute -top-0.5 -right-0.5 grid size-5 place-items-center rounded-full bg-primary text-primary-foreground ring-2 ring-card"
+          >
+            <Check className="size-3" strokeWidth={3} />
+          </motion.span>
+        )}
+      </AnimatePresence>
+      <span className={cn("text-[11px] font-medium", active ? "text-foreground" : "text-muted-foreground")}>
+        {a.name}
+      </span>
+    </motion.button>
   );
 }
 
@@ -93,8 +136,17 @@ export function AvatarPicker({ name }: { name: string }) {
             </motion.div>
           </AnimatePresence>
           <div className="min-w-0 flex-1">
-            <p className="font-display text-lg font-semibold tracking-tight">{spec?.name ?? "Avatar yok"}</p>
-            <p className="text-sm text-muted-foreground">Herkes seni böyle görecek.</p>
+            <p className="truncate font-display text-lg font-semibold tracking-tight">{name}</p>
+            <p className="text-sm text-muted-foreground">
+              {spec ? (
+                <>
+                  <span className="font-medium text-foreground/80">{spec.name}</span> avatarı · Herkes seni böyle
+                  görecek.
+                </>
+              ) : (
+                "Henüz avatar seçmedin."
+              )}
+            </p>
           </div>
           <Button
             variant="ghost"
@@ -108,7 +160,11 @@ export function AvatarPicker({ name }: { name: string }) {
             <Shuffle className="size-4" />
           </Button>
         </div>
-        <AvatarGrid value={selected} onChange={setDraft} className="mt-5" />
+        <AvatarGrid
+          value={selected}
+          onChange={setDraft}
+          className="mt-5 max-h-[52dvh] overflow-y-auto px-1 pt-1 pb-1 sm:max-h-[min(64dvh,38rem)]"
+        />
         <div className="mt-6 flex justify-end gap-2">
           <Button variant="ghost" onClick={close}>
             Vazgeç

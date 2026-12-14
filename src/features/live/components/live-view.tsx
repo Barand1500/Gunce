@@ -3,6 +3,7 @@
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import { CalendarRange, Eye, MessageCircle, Pause, Play, Sparkles } from "lucide-react";
 import Link from "next/link";
+import { memo, useMemo } from "react";
 import { SCREENS } from "@/components/shell/nav";
 import { Avatar } from "@/components/ui/avatar";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -16,6 +17,9 @@ import type { Presence, ScreenKey } from "@/server/types";
 import { AT, useLivePresence } from "../use-live";
 
 const ROOMS: ScreenKey[] = ["panel", "akis", "gorevler", "projeler", "cizelge", "sohbet", "dosyalar", "mola", "canli"];
+
+// Her tikte tüm sayfa yeniden çizilir; çizelge ağır olduğu için yalnızca props değişince çizilsin
+const StillTimeline = memo(Timeline);
 
 const STATUS = {
   ONLINE: { label: "Çevrimiçi", dot: "bg-success", ring: "ring-success" },
@@ -40,13 +44,23 @@ function RoomAvatar({ name, p }: { name: string; p: Presence }) {
   return (
     <motion.div
       layoutId={`room-${p.userId}`}
-      layout
-      transition={{ type: "spring", stiffness: 260, damping: 24 }}
+      transition={{ type: "spring", stiffness: 300, damping: 30 }}
       className="group relative"
       title={`${name} · ${p.detail}`}
     >
-      <motion.div animate={{ y: [0, -3, 0] }} transition={{ duration: 2.4, repeat: Infinity, delay: (name.length % 5) * 0.3 }}>
-        <Avatar name={name} size="md" className={cn("ring-2 ring-offset-2 ring-offset-card", STATUS[p.status].ring, p.status === "IDLE" && "opacity-70")} />
+      <motion.div
+        animate={{ y: [0, -3, 0] }}
+        transition={{ duration: 2.4, repeat: Infinity, delay: (name.length % 5) * 0.3 }}
+      >
+        <Avatar
+          name={name}
+          size="md"
+          className={cn(
+            "ring-2 ring-offset-2 ring-offset-card",
+            STATUS[p.status].ring,
+            p.status === "IDLE" && "opacity-70",
+          )}
+        />
       </motion.div>
       <span className="pointer-events-none absolute -bottom-5 left-1/2 -translate-x-1/2 text-[10px] font-medium whitespace-nowrap text-muted-foreground">
         {firstName(name)}
@@ -66,11 +80,20 @@ function DayStrip({ userId, data, now }: { userId: string; data: LiveData; now: 
         .map((b) => (
           <span
             key={b.id}
-            className={cn("absolute inset-y-0 rounded-full", KINDS[b.kind].dot, Date.parse(b.end) < Date.parse(now) && "opacity-45")}
-            style={{ left: `${((clockHours(b.start) - DAY_START) / span) * 100}%`, width: `${((clockHours(b.end) - clockHours(b.start)) / span) * 100}%` }}
+            className={cn(
+              "absolute inset-y-0 rounded-full",
+              KINDS[b.kind].dot,
+              Date.parse(b.end) < Date.parse(now) && "opacity-45",
+            )}
+            style={{
+              left: `${((clockHours(b.start) - DAY_START) / span) * 100}%`,
+              width: `${((clockHours(b.end) - clockHours(b.start)) / span) * 100}%`,
+            }}
           />
         ))}
-      {nowPct > 0 && nowPct < 100 && <span className="absolute inset-y-0 w-0.5 bg-foreground" style={{ left: `${nowPct}%` }} />}
+      {nowPct > 0 && nowPct < 100 && (
+        <span className="absolute inset-y-0 w-0.5 bg-foreground" style={{ left: `${nowPct}%` }} />
+      )}
     </div>
   );
 }
@@ -84,32 +107,30 @@ export function LiveView({ data }: { data: LiveData }) {
     IDLE: presence.filter((p) => p.status === "IDLE").length,
     OFFLINE: presence.filter((p) => p.status === "OFFLINE").length,
   };
-  const team = data.users.filter((u) => u.branchId === "nev");
-  const people = presence
-    .filter((p) => p.userId !== data.viewer.id)
-    .sort((a, b) => (a.status === "OFFLINE" ? 1 : 0) - (b.status === "OFFLINE" ? 1 : 0));
+  const team = useMemo(() => data.users.filter((u) => u.branchId === "nev"), [data.users]);
+  // Sıra sabit: kartlar her durum değişiminde yer değiştirmesin (takılmanın ana nedenlerinden biriydi)
+  const people = presence.filter((p) => p.userId !== data.viewer.id);
   const highlight = events[0];
 
   return (
     <div className="space-y-5 lg:space-y-6">
-      {/* Başlık */}
-      <div className="flex flex-col gap-4 pt-2 lg:flex-row lg:items-end lg:justify-between lg:pt-0">
-        <div>
-          <div className="flex items-center gap-3">
-            <h1 className="font-display text-3xl font-semibold tracking-tight lg:text-4xl">Canlı takip</h1>
-            <LiveBadge />
-          </div>
-          <div className="mt-1.5 h-5 overflow-hidden text-sm text-muted-foreground">
-            <AnimatePresence mode="wait">
+      {/* Araç satırı: canlı şerit · durum sayıları · duraklat */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="shadow-soft flex h-10 min-w-0 items-center gap-3 rounded-full border border-border bg-card pr-4 pl-1.5 lg:max-w-xl lg:flex-1">
+          <LiveBadge />
+          <div className="relative h-5 min-w-0 flex-1 overflow-hidden text-sm text-muted-foreground">
+            <AnimatePresence mode="wait" initial={false}>
               {highlight && (
                 <motion.p
                   key={highlight.id}
                   initial={{ y: 14, opacity: 0 }}
                   animate={{ y: 0, opacity: 1 }}
                   exit={{ y: -14, opacity: 0 }}
-                  className="truncate"
+                  transition={{ duration: 0.25 }}
+                  className="absolute inset-0 truncate leading-5"
                 >
-                  <span className="font-medium text-foreground">{firstName(userOf(highlight.userId).name)}</span> şu an {AT[highlight.screen]} · {highlight.detail}
+                  <span className="font-medium text-foreground">{firstName(userOf(highlight.userId).name)}</span> şu an{" "}
+                  {AT[highlight.screen]} · {highlight.detail}
                 </motion.p>
               )}
             </AnimatePresence>
@@ -117,9 +138,17 @@ export function LiveView({ data }: { data: LiveData }) {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {(Object.keys(counts) as (keyof typeof counts)[]).map((k) => (
-            <span key={k} className="flex h-9 items-center gap-2 rounded-full border border-border bg-card px-3.5 text-sm">
+            <span
+              key={k}
+              className="flex h-9 items-center gap-2 rounded-full border border-border bg-card px-3.5 text-sm"
+            >
               <span className={cn("size-2 rounded-full", STATUS[k].dot)} />
-              <motion.span key={counts[k]} initial={{ scale: 1.4 }} animate={{ scale: 1 }} className="font-mono font-semibold">
+              <motion.span
+                key={counts[k]}
+                initial={{ scale: 1.4 }}
+                animate={{ scale: 1 }}
+                className="font-mono font-semibold"
+              >
                 {counts[k]}
               </motion.span>
               <span className="text-muted-foreground">{STATUS[k].label}</span>
@@ -138,7 +167,11 @@ export function LiveView({ data }: { data: LiveData }) {
       <div className="grid gap-5 lg:grid-cols-12">
         {/* Ofis haritası */}
         <Card className="overflow-hidden lg:col-span-8">
-          <CardHeader title="Ofis haritası" icon={Sparkles} action={<span className="text-xs text-muted-foreground">Herkes hangi ekranda?</span>} />
+          <CardHeader
+            title="Ofis haritası"
+            icon={Sparkles}
+            action={<span className="text-xs text-muted-foreground">Herkes hangi ekranda?</span>}
+          />
           <LayoutGroup>
             <div className="grid grid-cols-2 gap-2.5 p-4 pt-1 sm:grid-cols-3 lg:gap-3 lg:p-5 lg:pt-1">
               {ROOMS.map((r) => {
@@ -146,23 +179,38 @@ export function LiveView({ data }: { data: LiveData }) {
                 const here = presence.filter((p) => p.screen === r && p.status !== "OFFLINE");
                 const fun = r === "mola";
                 return (
-                  <motion.div
+                  <div
                     key={r}
-                    layout
                     className={cn(
                       "relative min-h-[8.5rem] overflow-hidden rounded-2xl border p-3 transition-colors duration-500",
                       here.length ? "border-border bg-muted/40" : "border-dashed border-border/80 bg-transparent",
                       fun && here.length && "border-primary/30",
                     )}
-                    style={fun && here.length ? { background: "linear-gradient(140deg, color-mix(in srgb, var(--sunset-3) 22%, transparent), color-mix(in srgb, var(--sunset-1) 14%, transparent))" } : undefined}
+                    style={
+                      fun && here.length
+                        ? {
+                            background:
+                              "linear-gradient(140deg, color-mix(in srgb, var(--sunset-3) 22%, transparent), color-mix(in srgb, var(--sunset-1) 14%, transparent))",
+                          }
+                        : undefined
+                    }
                   >
                     <div className="flex items-center gap-2">
-                      <span className={cn("grid size-7 place-items-center rounded-lg", here.length ? "bg-card text-primary shadow-soft" : "text-muted-foreground")}>
+                      <span
+                        className={cn(
+                          "grid size-7 place-items-center rounded-lg",
+                          here.length ? "shadow-soft bg-card text-primary" : "text-muted-foreground",
+                        )}
+                      >
                         <S.icon className="size-3.5" />
                       </span>
-                      <span className={cn("text-xs font-semibold", !here.length && "text-muted-foreground")}>{S.label}</span>
+                      <span className={cn("text-xs font-semibold", !here.length && "text-muted-foreground")}>
+                        {S.label}
+                      </span>
                       <span className="flex-1" />
-                      {here.length > 0 && <span className="font-mono text-[11px] text-muted-foreground">{here.length}</span>}
+                      {here.length > 0 && (
+                        <span className="font-mono text-[11px] text-muted-foreground">{here.length}</span>
+                      )}
                     </div>
                     <div className="mt-3 flex flex-wrap gap-x-3 gap-y-6 pb-4">
                       {here.map((p) => (
@@ -171,8 +219,10 @@ export function LiveView({ data }: { data: LiveData }) {
                       {!here.length && <span className="text-xs text-muted-foreground/60">Boş</span>}
                     </div>
                     {fun && here.length > 0 && <span className="absolute right-2 bottom-1.5 text-lg">🎈</span>}
-                    {r === "canli" && here.length > 0 && <Eye className="absolute right-2.5 bottom-2.5 size-4 text-muted-foreground/50" />}
-                  </motion.div>
+                    {r === "canli" && here.length > 0 && (
+                      <Eye className="absolute right-2.5 bottom-2.5 size-4 text-muted-foreground/50" />
+                    )}
+                  </div>
                 );
               })}
             </div>
@@ -185,7 +235,8 @@ export function LiveView({ data }: { data: LiveData }) {
                 .map((p) => (
                   <span key={p.userId} className="flex items-center gap-1.5">
                     <Avatar name={userOf(p.userId).name} size="xs" className="opacity-60 grayscale" />
-                    {firstName(userOf(p.userId).name)} · <span suppressHydrationWarning>{relativeTime(p.since, now)}</span>
+                    {firstName(userOf(p.userId).name)} ·{" "}
+                    <span suppressHydrationWarning>{relativeTime(p.since, now)}</span>
                   </span>
                 ))}
             </div>
@@ -195,7 +246,7 @@ export function LiveView({ data }: { data: LiveData }) {
         {/* Son hareketler */}
         <Card className="flex flex-col lg:col-span-4">
           <CardHeader title="Son hareketler" icon={Sparkles} />
-          <ul className="relative max-h-[30rem] flex-1 overflow-y-auto px-5 pb-4">
+          <ul className="relative h-[24rem] overflow-y-auto px-5 pb-4 lg:h-auto lg:min-h-0 lg:flex-1 lg:basis-0">
             <span className="absolute top-2 bottom-4 left-[2.15rem] w-px bg-border" />
             <AnimatePresence initial={false}>
               {events.slice(0, 14).map((e) => {
@@ -203,11 +254,10 @@ export function LiveView({ data }: { data: LiveData }) {
                 return (
                   <motion.li
                     key={e.id}
-                    layout
-                    initial={{ opacity: 0, x: 20, height: 0 }}
-                    animate={{ opacity: 1, x: 0, height: "auto" }}
-                    exit={{ opacity: 0 }}
-                    transition={{ type: "spring", stiffness: 300, damping: 30 }}
+                    initial={{ opacity: 0, x: 20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, transition: { duration: 0 } }}
+                    transition={{ duration: 0.3, ease: "easeOut" }}
                     className="relative flex gap-3 py-2.5"
                   >
                     <Avatar name={userOf(e.userId).name} size="sm" className="relative ring-4 ring-card" />
@@ -240,19 +290,25 @@ export function LiveView({ data }: { data: LiveData }) {
             return (
               <motion.div
                 key={p.userId}
-                layout
                 initial={{ opacity: 0, y: 16 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: i * 0.04, layout: { type: "spring", stiffness: 300, damping: 30 } }}
+                transition={{ delay: i * 0.04 }}
               >
                 <Card className={cn("h-full p-4", off && "opacity-70")}>
                   <div className="flex items-center gap-3">
                     <div className="relative">
                       <Avatar name={u.name} size="lg" className={cn(off && "grayscale")} />
-                      <span className={cn("absolute right-0 bottom-0 size-3.5 rounded-full ring-[3px] ring-card", STATUS[p.status].dot)} />
+                      <span
+                        className={cn(
+                          "absolute right-0 bottom-0 size-3.5 rounded-full ring-[3px] ring-card",
+                          STATUS[p.status].dot,
+                        )}
+                      />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <Link href={`/ekip/${u.id}`} className="block truncate font-medium hover:text-primary">{u.name}</Link>
+                      <Link href={`/ekip/${u.id}`} className="block truncate font-medium hover:text-primary">
+                        {u.name}
+                      </Link>
                       <p className="truncate text-xs text-muted-foreground">{u.title}</p>
                     </div>
                   </div>
@@ -273,7 +329,10 @@ export function LiveView({ data }: { data: LiveData }) {
                           <p className="flex items-center gap-1.5 text-xs font-semibold text-primary">
                             <S.icon className="size-3.5" />
                             {AT[p.screen]}
-                            <span className="ml-auto font-mono font-normal text-muted-foreground" suppressHydrationWarning>
+                            <span
+                              className="ml-auto font-mono font-normal text-muted-foreground"
+                              suppressHydrationWarning
+                            >
                               {formatDuration(Math.max(0, Date.parse(now) - Date.parse(p.since)))}
                             </span>
                           </p>
@@ -317,7 +376,7 @@ export function LiveView({ data }: { data: LiveData }) {
             Çizelgeye git
           </Link>
         </div>
-        <Timeline users={team} blocks={data.schedule} projects={data.projects} now={now} hourWidth={96} compact />
+        <StillTimeline users={team} blocks={data.schedule} projects={data.projects} now={now} hourWidth={96} compact animateIn={false} />
       </section>
     </div>
   );

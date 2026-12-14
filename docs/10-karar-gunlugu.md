@@ -20,3 +20,6 @@
 | 2026-12-14 | Sohbet/canlı/oyun gerçek zamanlılığı Aşama 8'de | Şimdilik istemcide simülasyon; arayüz değişmeden bağlanacak |
 | 2026-12-14 | Hızlı onay ayrı sayfa (`/onay`), kaydırmalı kartlar | Akıştaki onay korunur; patron mobilde toplu kontrolü hızlı yapar |
 | 2026-12-14 | Günce izi: hafta sonları seriyi bozmaz | Hafta sonu çalışmayan kişi cezalandırılmasın |
+| 2026-12-14 | Sayfa başlıkları kaldırıldı; açıklama üst barda ekmek kırıntısının altında (`nav.ts` → `desc`) | Tekrarı önlemek; mobilde içeriğin başında kısa giriş |
+| 2026-12-14 | 5 hayvan avatarı (Tilki, Tekir, Ayıcık, Baykuş, Panda), toplam 20 | Daha fazla seçenek; yine SVG ve token renkleri |
+| 2026-12-14 | Sohbet grupları, sabitleme ve hazır yanıtlar şimdilik tarayıcıda (localStorage) | Veritabanı Aşama 1'de; arayüz aynı kalacak |

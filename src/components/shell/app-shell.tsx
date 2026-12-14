@@ -12,7 +12,7 @@ import { ReminderModal } from "./reminder-modal";
 import { ShellProvider } from "./shell-context";
 import { Sidebar } from "./sidebar";
 import { Toaster } from "./toaster";
-import { MobileHeader, Topbar } from "./topbar";
+import { MobileHeader, MobilePageIntro, Topbar } from "./topbar";
 
 export function AppShell({ shell, children }: { shell: ShellData; children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
@@ -34,7 +34,10 @@ export function AppShell({ shell, children }: { shell: ShellData; children: Reac
         >
           <MobileHeader />
           <Topbar />
-          <main className="mx-auto w-full max-w-[1440px] px-4 pt-4 pb-32 lg:px-8 lg:pt-0 lg:pb-12">{children}</main>
+          <main className="mx-auto w-full max-w-[1440px] px-4 pt-4 pb-32 lg:px-8 lg:pt-0 lg:pb-12">
+            <MobilePageIntro />
+            {children}
+          </main>
         </motion.div>
         <MobileNav />
         <ReportComposer />

@@ -22,7 +22,7 @@ export function ProfileSection() {
         <Avatar name={viewer.name} size="2xl" className="shadow-soft" />
         <p className="mt-1 font-medium">{viewer.name}</p>
         <p className="text-xs text-muted-foreground">
-          {ROLE_LABEL[viewer.role]} · {avatarById(current)?.name ?? "—"}
+          {ROLE_LABEL[viewer.role]} · {avatarById(current) ? `${avatarById(current)?.name} avatarı` : "Avatar yok"}
         </p>
       </div>
       <AvatarGrid

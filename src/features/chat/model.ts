@@ -16,18 +16,22 @@ export type ThreadInfo = {
   messages: ChatMessage[];
   last?: ChatMessage;
   unread: number;
+  /** Sabit mi (kullanıcı tercihi sunucu değerini ezer) */
+  pinned: boolean;
 };
 
 /** Sunucu mesajlarını istemcide gönderilenlerle birleştirir; konuşma özetlerini çıkarır. */
 export function useThreads(data: ChatData) {
   const sent = useChat((s) => s.sent);
   const readAt = useChat((s) => s.readAt);
+  const pins = useChat((s) => s.pins);
+  const groups = useChat((s) => s.groups);
 
   return useMemo(() => {
     const all = [...data.messages, ...sent].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
     const userOf = (id: string) => data.users.find((u) => u.id === id);
 
-    const infos: ThreadInfo[] = data.threads.map((thread) => {
+    const infos: ThreadInfo[] = [...data.threads, ...groups].map((thread) => {
       const otherId = thread.kind === "DM" ? thread.memberIds.find((id) => id !== data.viewer.id) : undefined;
       const other = otherId ? userOf(otherId) : undefined;
       const messages = all.filter((m) => m.threadId === thread.id);
@@ -43,15 +47,16 @@ export function useThreads(data: ChatData) {
         messages,
         last: messages.at(-1),
         unread,
+        pinned: pins[thread.id] ?? !!thread.pinned,
       };
     });
 
     infos.sort((a, b) => {
-      if (!!a.thread.pinned !== !!b.thread.pinned) return a.thread.pinned ? -1 : 1;
+      if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
       return (b.last?.createdAt ?? "").localeCompare(a.last?.createdAt ?? "");
     });
     return infos;
-  }, [data, sent, readAt]);
+  }, [data, sent, readAt, pins, groups]);
 }
 
 /** "çevrimiçi · Görevler ekranında" / "son görülme 2 saat önce" */

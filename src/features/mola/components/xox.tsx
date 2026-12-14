@@ -119,7 +119,7 @@ export function Xox({ opponents, viewerName, onWin }: { opponents: Person[]; vie
   return (
     <div className="flex flex-col items-center">
       {/* Rakip seçimi */}
-      <div className="flex w-full max-w-md items-center gap-2 overflow-x-auto pb-1">
+      <div className="scrollbar-none flex w-full max-w-md items-center gap-1.5 overflow-x-auto py-1">
         <span className="shrink-0 text-xs text-muted-foreground">Rakip</span>
         {opponents.map((p) => (
           <button
@@ -128,11 +128,11 @@ export function Xox({ opponents, viewerName, onWin }: { opponents: Person[]; vie
             aria-label={`${p.name} ile oyna`}
             aria-pressed={opp.id === p.id}
             className={cn(
-              "shrink-0 rounded-full transition-all",
-              opp.id === p.id ? "ring-2 ring-primary ring-offset-2 ring-offset-card" : "opacity-50 hover:opacity-100",
+              "shrink-0 rounded-full p-[3px] transition-all",
+              opp.id === p.id ? "bg-primary shadow-[0_4px_12px_-4px_var(--primary)]" : "opacity-50 hover:opacity-100",
             )}
           >
-            <Avatar name={p.name} size="sm" />
+            <Avatar name={p.name} size="sm" className="ring-2 ring-card" />
           </button>
         ))}
       </div>

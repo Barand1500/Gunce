@@ -279,9 +279,8 @@ export function ReviewView({ data }: { data: ReviewData }) {
   return (
     <div className="mx-auto flex max-w-md flex-col">
       {/* Başlık */}
-      <div className="pt-2 text-center lg:pt-0">
-        <h1 className="font-display text-3xl font-semibold tracking-tight">Hızlı onay</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
+      <div className="text-center">
+        <p className="text-sm text-muted-foreground">
           {queue.length ? `${queue.length} rapor seni bekliyor` : "Bekleyen rapor yok"}
         </p>
         <div className="mx-auto mt-3 flex max-w-[14rem] gap-1">

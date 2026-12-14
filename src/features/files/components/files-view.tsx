@@ -111,28 +111,27 @@ export function FilesView({ data }: { data: FilesData }) {
   const allShownSelected = shown.length > 0 && shown.every((f) => selected.has(f.id));
 
   return (
-    <div className="space-y-8 pt-2 lg:pt-0">
-      {/* Başlık */}
-      <div className="flex items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-3xl font-semibold tracking-tight lg:text-4xl">Dosyalar</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Raporlardan ve projelerden gelen her şey, tek yerde.</p>
-        </div>
-        <input ref={inputRef} type="file" multiple hidden onChange={(e) => (onUpload(e.target.files), (e.target.value = ""))} />
-        <Button onClick={() => inputRef.current?.click()} className="shrink-0">
-          <Upload className="size-4" />
-          <span className="hidden sm:inline">Yükle</span>
-        </Button>
-      </div>
-
-      {/* Depolama özeti */}
-      <StorageCard by={usage.by} total={usage.total} quota={data.quota} count={files.length} />
+    <div className="space-y-8">
+      <input ref={inputRef} type="file" multiple hidden onChange={(e) => (onUpload(e.target.files), (e.target.value = ""))} />
+      {/* Depolama özeti — Yükle düğmesi kartın içinde */}
+      <StorageCard
+        by={usage.by}
+        total={usage.total}
+        quota={data.quota}
+        count={files.length}
+        action={
+          <Button onClick={() => inputRef.current?.click()} className="shrink-0">
+            <Upload className="size-4" />
+            Yükle
+          </Button>
+        }
+      />
 
       {/* Klasörler */}
       <section>
         <h2 className="mb-1 font-display text-lg font-semibold tracking-tight">Klasörler</h2>
         <p className="text-xs text-muted-foreground">Üzerine gel, aç, içindekilere dokun.</p>
-        <div className="-mx-4 mt-2 flex pt-6 lg:pt-8 snap-x snap-mandatory gap-2 overflow-x-auto px-4 pb-4 lg:mx-0 lg:grid lg:grid-cols-3 lg:gap-x-6 lg:gap-y-2 lg:overflow-visible lg:px-0 2xl:grid-cols-5 2xl:gap-x-4">
+        <div className="scrollbar-none -mx-4 mt-2 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-4 lg:mx-0 lg:grid lg:grid-cols-[repeat(auto-fill,minmax(20rem,1fr))] lg:justify-items-center lg:gap-x-6 lg:gap-y-4 lg:overflow-visible lg:px-0">
           {folders.map((p, i) => {
             const own = files.filter((f) => f.projectId === p.id);
             const latest = own.slice(0, 6).reverse();
@@ -373,24 +372,37 @@ function Preview({ file: f, data, onDownload }: { file: FileItem; data: FilesDat
   );
 }
 
-function StorageCard({ by, total, quota, count }: { by: Record<Category, number>; total: number; quota: number; count: number }) {
+function StorageCard({
+  by,
+  total,
+  quota,
+  count,
+  action,
+}: {
+  by: Record<Category, number>;
+  total: number;
+  quota: number;
+  count: number;
+  action?: React.ReactNode;
+}) {
   const pct = Math.min(100, (total / quota) * 100);
   return (
     <Card className="p-5 lg:p-6">
       <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:gap-10">
         <div className="flex items-center gap-4">
-          <span className="grid size-12 place-items-center rounded-2xl bg-primary/10 text-primary">
+          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary">
             <HardDrive className="size-5" />
           </span>
           <div>
             <p className="text-xs text-muted-foreground">Depolama</p>
-            <p className="font-display text-2xl font-semibold tracking-tight">
-              {formatBytes(total)} <span className="text-base font-normal text-muted-foreground">/ {formatBytes(quota)}</span>
+            <p className="font-display text-xl font-semibold tracking-tight whitespace-nowrap sm:text-2xl">
+              {formatBytes(total)} <span className="text-sm font-normal text-muted-foreground sm:text-base">/ {formatBytes(quota)}</span>
             </p>
             <p className="text-xs text-muted-foreground">
               {count} dosya · %{pct < 1 ? pct.toFixed(1) : Math.round(pct)} dolu
             </p>
           </div>
+          {action && <div className="ml-auto lg:hidden">{action}</div>}
         </div>
         <div className="flex-1">
           {/* Kategori segmentleri — kotaya oranlı, aralarında 2px boşluk */}
@@ -419,6 +431,7 @@ function StorageCard({ by, total, quota, count }: { by: Record<Category, number>
             ))}
           </ul>
         </div>
+        {action && <div className="hidden lg:block">{action}</div>}
       </div>
     </Card>
   );

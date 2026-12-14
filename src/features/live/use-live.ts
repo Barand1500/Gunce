@@ -68,7 +68,10 @@ export function useLivePresence(initial: Presence[], initialEvents: ActivityEven
         ev = { id: `live-${Date.now()}`, userId: p.userId, screen: "panel", detail: "Giriş yaptı 👋", at };
       } else {
         const movable = prev.filter((p) => p.userId !== viewerId && p.status !== "OFFLINE");
-        if (!movable.length) return;
+        if (!movable.length) {
+          timer = setTimeout(step, 4000);
+          return;
+        }
         const p = pick(movable);
         if (Math.random() < 0.15) {
           // Boşta ↔ çevrimiçi

@@ -101,7 +101,8 @@ export function LoginView() {
                 ))}
               </motion.div>
 
-              <motion.div variants={fadeUp} className="mt-6">
+              {/* Sabit yükseklik: yöntem değişince başlık ve sekmeler yerinden oynamaz */}
+              <motion.div variants={fadeUp} className="mt-6 min-h-[17.5rem]">
                 <AnimatePresence mode="wait" initial={false}>
                   <motion.div
                     key={mode}

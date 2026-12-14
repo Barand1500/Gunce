@@ -14,23 +14,40 @@ export function Topbar() {
   const current = activeNav(usePathname());
 
   return (
-    <header className="sticky top-0 z-30 hidden h-[4.75rem] items-center gap-3 px-8 lg:flex">
+    <header className="sticky top-0 z-30 hidden h-[5.25rem] items-center gap-3 px-8 lg:flex">
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-background via-background/80 to-background/0 backdrop-blur-md [mask-image:linear-gradient(to_bottom,black_55%,transparent)]" />
-      <div className="relative flex flex-1 items-center gap-2 text-sm text-muted-foreground">
-        <span>Günce</span>
-        <span className="text-border">/</span>
+      <div className="relative min-w-0 flex-1">
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <span>Günce</span>
+          <span className="text-border">/</span>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.span
+              key={current?.href}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.18 }}
+              className="flex items-center gap-1.5 font-medium text-foreground"
+            >
+              {current && <current.icon className="size-4 text-primary" />}
+              {current?.label}
+            </motion.span>
+          </AnimatePresence>
+        </div>
         <AnimatePresence mode="wait" initial={false}>
-          <motion.span
-            key={current?.href}
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.18 }}
-            className="flex items-center gap-1.5 font-medium text-foreground"
-          >
-            {current && <current.icon className="size-4 text-primary" />}
-            {current?.label}
-          </motion.span>
+          {current && (
+            <motion.p
+              key={current.href}
+              initial={{ opacity: 0, x: -8 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.25, delay: 0.05 }}
+              className="mt-1 flex items-center gap-2 truncate font-serif text-[1.05rem] text-muted-foreground italic"
+            >
+              <span className="h-4 w-0.5 shrink-0 rounded-full bg-primary/50" />
+              {current.desc}
+            </motion.p>
+          )}
         </AnimatePresence>
       </div>
       <ThemeToggle className="relative" />
@@ -51,5 +68,22 @@ export function MobileHeader() {
       <NotificationsButton />
       <MobileProfileButton />
     </header>
+  );
+}
+
+/** Mobilde üst barda konum yok: sayfa adı ve açıklaması içeriğin başında. */
+export function MobilePageIntro() {
+  const pathname = usePathname();
+  const current = activeNav(pathname);
+  // Panelde selamlama var; detay sayfalarında kendi başlıkları var
+  if (!current || current.href === "/panel" || pathname !== current.href) return null;
+  return (
+    <div className="mb-4 pt-1 lg:hidden">
+      <p className="flex items-center gap-1.5 text-xs font-medium tracking-wide text-primary uppercase">
+        <current.icon className="size-3.5" />
+        {current.label}
+      </p>
+      <p className="mt-1 font-serif text-xl leading-snug text-foreground/80 italic">{current.desc}</p>
+    </div>
   );
 }

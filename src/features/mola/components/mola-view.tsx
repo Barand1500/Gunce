@@ -18,9 +18,23 @@ import { Xox } from "./xox";
 
 const GAMES: { id: GameKey; label: string; hint: string; icon: LucideIcon; emoji: string; tint: string }[] = [
   { id: "balon", label: "Balon patlatma", hint: "Pıt pıt pıt…", icon: Sparkles, emoji: "🫧", tint: "from-chart-3/20" },
-  { id: "xox", label: "XOX düellosu", hint: "Bir arkadaşına meydan oku", icon: Grid3x3, emoji: "⭕", tint: "from-primary/20" },
+  {
+    id: "xox",
+    label: "XOX düellosu",
+    hint: "Bir arkadaşına meydan oku",
+    icon: Grid3x3,
+    emoji: "⭕",
+    tint: "from-primary/20",
+  },
   { id: "refleks", label: "Refleks", hint: "Ne kadar hızlısın?", icon: Zap, emoji: "⚡", tint: "from-warning/25" },
-  { id: "siralama", label: "Öğle yemeği", hint: "Tier listesi yap", icon: Utensils, emoji: "🍽️", tint: "from-chart-4/20" },
+  {
+    id: "siralama",
+    label: "Öğle yemeği",
+    hint: "Tier listesi yap",
+    icon: Utensils,
+    emoji: "🍽️",
+    tint: "from-chart-4/20",
+  },
 ];
 
 /** Türkçe yönelme eki: Elif'e, Emre'ye, Can'a, Burak'a */
@@ -36,7 +50,7 @@ function dative(name: string) {
 function SteamingTea() {
   return (
     <span aria-hidden className="relative inline-block">
-      <span className="text-4xl lg:text-5xl">🍵</span>
+      <span className="text-3xl">🍵</span>
       {[0, 1, 2].map((i) => (
         <motion.span
           key={i}
@@ -95,18 +109,12 @@ export function MolaView({ data }: { data: MolaData }) {
   const current = GAMES.find((g) => g.id === game)!;
 
   return (
-    <div className="pt-2 lg:pt-0">
-      {/* Başlık */}
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div className="flex items-end gap-3">
+    <div>
+      {/* Araç satırı: odadakiler · davet */}
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <SteamingTea />
-          <div>
-            <h1 className="font-display text-3xl font-semibold tracking-tight lg:text-4xl">Mola odası</h1>
-            <p className="mt-1 font-serif text-lg text-muted-foreground italic">Biraz nefes al.</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2.5 rounded-full border border-border bg-card py-1 pr-3 pl-1 shadow-soft">
+          <div className="shadow-soft flex items-center gap-2.5 rounded-full border border-border bg-card py-1 pr-3 pl-1">
             <div className="flex -space-x-2">
               <AnimatePresence>
                 {inRoom.map((u, i) => (
@@ -130,19 +138,19 @@ export function MolaView({ data }: { data: MolaData }) {
               Şu an odada {inRoom.length}
             </span>
           </div>
-          <button
-            onClick={() => setInviteOpen(true)}
-            className="flex h-10 items-center gap-2 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground shadow-[0_8px_20px_-8px_var(--primary)] transition-transform active:scale-[0.97]"
-          >
-            <UserPlus className="size-4" />
-            <span className="hidden sm:inline">Arkadaşını davet et</span>
-            <span className="sm:hidden">Davet et</span>
-          </button>
         </div>
+        <button
+          onClick={() => setInviteOpen(true)}
+          className="flex h-10 items-center gap-2 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground shadow-[0_8px_20px_-8px_var(--primary)] transition-transform active:scale-[0.97]"
+        >
+          <UserPlus className="size-4" />
+          <span className="hidden sm:inline">Arkadaşını davet et</span>
+          <span className="sm:hidden">Davet et</span>
+        </button>
       </div>
 
       {/* Mobil oyun seçici */}
-      <div className="-mx-4 mt-5 flex gap-2 overflow-x-auto px-4 pb-1 lg:hidden">
+      <div className="-mx-4 mt-5 flex scrollbar-none gap-2 overflow-x-auto px-4 pb-1 lg:hidden">
         {GAMES.map((g) => (
           <button
             key={g.id}
@@ -153,14 +161,16 @@ export function MolaView({ data }: { data: MolaData }) {
               game === g.id ? "border-primary/40 text-foreground" : "border-border bg-card text-muted-foreground",
             )}
           >
-            {game === g.id && <motion.span layoutId="mola-chip" className="absolute inset-0 rounded-full bg-primary/10" />}
+            {game === g.id && (
+              <motion.span layoutId="mola-chip" className="absolute inset-0 rounded-full bg-primary/10" />
+            )}
             <span className="relative">{g.emoji}</span>
             <span className="relative">{g.label}</span>
           </button>
         ))}
       </div>
 
-      <div className="mt-5 grid gap-5 lg:mt-7 lg:grid-cols-[15rem_minmax(0,1fr)_18rem] xl:grid-cols-[16rem_minmax(0,1fr)_20rem]">
+      <div className="mt-5 grid gap-5 lg:mt-6 lg:grid-cols-[15rem_minmax(0,1fr)_18rem] xl:grid-cols-[16rem_minmax(0,1fr)_20rem]">
         {/* Masaüstü oyun kartları */}
         <div className="hidden flex-col gap-2.5 lg:flex">
           {GAMES.map((g, i) => {
@@ -175,11 +185,17 @@ export function MolaView({ data }: { data: MolaData }) {
                 transition={{ delay: i * 0.06 }}
                 whileHover={{ y: -2 }}
                 className={cn(
-                  "group relative flex items-center gap-3 overflow-hidden rounded-2xl border bg-card p-3.5 text-left shadow-soft transition-colors",
+                  "group shadow-soft relative flex items-center gap-3 overflow-hidden rounded-2xl border bg-card p-3.5 text-left transition-colors",
                   active ? "border-primary/40" : "border-border hover:border-muted-foreground/30",
                 )}
               >
-                <span className={cn("pointer-events-none absolute inset-0 bg-gradient-to-br to-transparent opacity-0 transition-opacity", g.tint, active && "opacity-100")} />
+                <span
+                  className={cn(
+                    "pointer-events-none absolute inset-0 bg-gradient-to-br to-transparent opacity-0 transition-opacity",
+                    g.tint,
+                    active && "opacity-100",
+                  )}
+                />
                 <motion.span
                   className="relative grid size-11 shrink-0 place-items-center rounded-xl bg-muted text-2xl"
                   animate={active ? { rotate: [0, -10, 10, 0] } : { rotate: 0 }}
@@ -191,14 +207,19 @@ export function MolaView({ data }: { data: MolaData }) {
                   <span className="block text-sm font-semibold">{g.label}</span>
                   <span className="block truncate text-xs text-muted-foreground">{g.hint}</span>
                 </span>
-                {active && <motion.span layoutId="mola-bar" className="absolute top-3 bottom-3 left-0 w-[3px] rounded-full bg-primary" />}
+                {active && (
+                  <motion.span
+                    layoutId="mola-bar"
+                    className="absolute top-3 bottom-3 left-0 w-[3px] rounded-full bg-primary"
+                  />
+                )}
               </motion.button>
             );
           })}
         </div>
 
         {/* Oyun alanı */}
-        <div className="grain relative lg:min-h-[30rem] overflow-hidden rounded-[1.75rem] border border-border bg-card p-4 shadow-soft sm:p-6">
+        <div className="grain shadow-soft relative overflow-hidden rounded-[1.75rem] border border-border bg-card p-4 sm:p-6 lg:min-h-[30rem]">
           <div className="mb-5 flex items-center gap-2">
             <current.icon className="size-4 text-primary" />
             <h2 className="font-display text-lg font-semibold tracking-tight">{current.label}</h2>
@@ -206,17 +227,25 @@ export function MolaView({ data }: { data: MolaData }) {
           <AnimatePresence mode="wait">
             <motion.div
               key={game}
-              initial={{ opacity: 0, y: 12, filter: "blur(4px)" }}
-              animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-              exit={{ opacity: 0, y: -8, filter: "blur(4px)" }}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0, transitionEnd: { transform: "none" } }}
+              exit={{ opacity: 0, y: -8 }}
               transition={{ duration: 0.25 }}
             >
               {game === "balon" && <BubbleWrap onPop={() => setMyBalon((n) => n + 1)} teamTotal={balonTeam} />}
               {game === "xox" && (
-                <Xox opponents={teammates.map(({ id, name }) => ({ id, name }))} viewerName={viewer.name} onWin={() => setMyXox((n) => n + 1)} />
+                <Xox
+                  opponents={teammates.map(({ id, name }) => ({ id, name }))}
+                  viewerName={viewer.name}
+                  onWin={() => setMyXox((n) => n + 1)}
+                />
               )}
               {game === "refleks" && (
-                <Reflex best={myReflex} teamBest={teamBestReflex} onResult={(ms) => setMyReflex((b) => (b === null ? ms : Math.min(b, ms)))} />
+                <Reflex
+                  best={myReflex}
+                  teamBest={teamBestReflex}
+                  onResult={(ms) => setMyReflex((b) => (b === null ? ms : Math.min(b, ms)))}
+                />
               )}
               {game === "siralama" && <TierList />}
             </motion.div>
@@ -227,9 +256,11 @@ export function MolaView({ data }: { data: MolaData }) {
         <div className="space-y-4">
           {game === "balon" && <Leaderboard title="Balon ustaları" rows={rowsFor("balon", myBalon)} unit="🫧" />}
           {game === "xox" && <Leaderboard title="XOX galibiyetleri" rows={rowsFor("xox", myXox)} />}
-          {game === "refleks" && <Leaderboard title="En hızlılar" rows={rowsFor("refleks", myReflex)} unit="ms" lowerIsBetter />}
+          {game === "refleks" && (
+            <Leaderboard title="En hızlılar" rows={rowsFor("refleks", myReflex)} unit="ms" lowerIsBetter />
+          )}
           {game === "siralama" && (
-            <div className="rounded-2xl border border-border bg-card p-4 shadow-soft">
+            <div className="shadow-soft rounded-2xl border border-border bg-card p-4">
               <h3 className="font-display text-[0.95rem] font-semibold tracking-tight">Ekibin favorisi</h3>
               <div className="mt-3 flex items-center gap-3 rounded-xl bg-muted/50 p-3">
                 <span className="text-3xl">🏺</span>
@@ -260,7 +291,12 @@ export function MolaView({ data }: { data: MolaData }) {
               >
                 <span className="relative">
                   <Avatar name={u.name} size="lg" />
-                  <span className={cn("absolute right-0 bottom-0 size-3 rounded-full ring-2 ring-card", online ? "bg-success" : "bg-muted-foreground/40")} />
+                  <span
+                    className={cn(
+                      "absolute right-0 bottom-0 size-3 rounded-full ring-2 ring-card",
+                      online ? "bg-success" : "bg-muted-foreground/40",
+                    )}
+                  />
                 </span>
                 <span className="text-sm font-medium">{firstName(u.name)}</span>
                 <span className="flex items-center gap-1 text-xs text-muted-foreground transition-colors group-hover:text-primary">

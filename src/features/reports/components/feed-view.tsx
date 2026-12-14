@@ -41,7 +41,9 @@ export function FeedView({ data }: { data: FeedData }) {
     return [...map.values()];
   }, [visible]);
 
-  const counts = Object.fromEntries(FILTERS.map((f) => [f.id, reports.filter((r) => f.id === "ALL" || r.status === f.id).length]));
+  const counts = Object.fromEntries(
+    FILTERS.map((f) => [f.id, reports.filter((r) => f.id === "ALL" || r.status === f.id).length]),
+  );
 
   const setPerson = (id: string | null) => {
     const sp = new URLSearchParams(params);
@@ -53,52 +55,62 @@ export function FeedView({ data }: { data: FeedData }) {
   return (
     <div className="mx-auto grid max-w-6xl gap-6 lg:grid-cols-[1fr_280px]">
       <div className="min-w-0">
-        <div className="flex items-end justify-between gap-4 pt-2 lg:pt-0">
-          <div>
-            <h1 className="font-display text-3xl font-semibold tracking-tight lg:text-4xl">Akış</h1>
-            <p className="mt-1 text-sm text-muted-foreground">Ekibin günü, tek ekranda.</p>
-          </div>
-          <Link
-            href="/onay"
-            className="flex h-10 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-medium transition-colors hover:bg-muted"
-          >
-            <Layers className="size-4 text-primary" /> Hızlı onay
-          </Link>
-          <button
-            onClick={() => openComposer(true)}
-            className="hidden h-10 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-medium shadow-soft transition-colors hover:border-primary hover:text-primary sm:flex"
-          >
-            <PenLine className="size-4" />
-            Rapor yaz
-          </button>
-        </div>
-
         {/* Filtreler */}
-        <div className="sticky top-[4.5rem] z-20 -mx-4 mt-5 bg-background/85 px-4 py-2 backdrop-blur-md lg:top-[4.5rem] lg:mx-0 lg:px-0">
-          <div className="flex gap-1 overflow-x-auto">
-            {FILTERS.map((f) => (
-              <button
-                key={f.id}
-                onClick={() => setFilter(f.id)}
-                className={cn(
-                  "relative flex h-9 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-medium transition-colors",
-                  filter === f.id ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {filter === f.id && (
-                  <motion.span layoutId="feed-filter" className="absolute inset-0 rounded-full bg-foreground" transition={{ type: "spring", stiffness: 420, damping: 34 }} />
-                )}
-                <span className={cn("relative", filter === f.id && "text-background")}>{f.label}</span>
-                <span className={cn("relative font-mono text-[11px]", filter === f.id ? "text-background/70" : "text-muted-foreground/70")}>
-                  {counts[f.id]}
-                </span>
-              </button>
-            ))}
+        <div className="sticky top-[4.5rem] z-20 -mx-4 bg-background/85 px-4 py-2 backdrop-blur-md lg:top-[5.25rem] lg:mx-0 lg:px-0">
+          <div className="flex items-center gap-2">
+            <div className="flex min-w-0 flex-1 scrollbar-none gap-1 overflow-x-auto">
+              {FILTERS.map((f) => (
+                <button
+                  key={f.id}
+                  onClick={() => setFilter(f.id)}
+                  className={cn(
+                    "relative flex h-9 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-medium transition-colors",
+                    filter === f.id ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {filter === f.id && (
+                    <motion.span
+                      layoutId="feed-filter"
+                      className="absolute inset-0 rounded-full bg-foreground"
+                      transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                    />
+                  )}
+                  <span className={cn("relative", filter === f.id && "text-background")}>{f.label}</span>
+                  <span
+                    className={cn(
+                      "relative font-mono text-[11px]",
+                      filter === f.id ? "text-background/70" : "text-muted-foreground/70",
+                    )}
+                  >
+                    {counts[f.id]}
+                  </span>
+                </button>
+              ))}
+            </div>
+            <Link
+              href="/onay"
+              aria-label="Hızlı onay"
+              className="flex h-9 shrink-0 items-center gap-2 rounded-full border border-border bg-card px-3 text-sm font-medium transition-colors hover:bg-muted sm:px-4"
+            >
+              <Layers className="size-4 text-primary" />
+              <span className="hidden sm:inline">Hızlı onay</span>
+            </Link>
+            <button
+              onClick={() => openComposer(true)}
+              className="shadow-soft hidden h-9 shrink-0 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-medium transition-colors hover:border-primary hover:text-primary sm:flex"
+            >
+              <PenLine className="size-4" />
+              Rapor yaz
+            </button>
           </div>
           {/* Mobil kişi filtresi */}
-          <div className="mt-2 flex gap-2 overflow-x-auto pb-1 lg:hidden">
+          <div className="mt-2 flex scrollbar-none gap-2 overflow-x-auto p-1 lg:hidden">
             {team.map((u) => (
-              <button key={u.id} onClick={() => setPerson(person === u.id ? null : u.id)} className={cn("shrink-0 rounded-full transition-opacity", person && person !== u.id && "opacity-35")}>
+              <button
+                key={u.id}
+                onClick={() => setPerson(person === u.id ? null : u.id)}
+                className={cn("shrink-0 rounded-full transition-opacity", person && person !== u.id && "opacity-35")}
+              >
                 <Avatar name={u.name} size="sm" />
               </button>
             ))}
@@ -108,7 +120,10 @@ export function FeedView({ data }: { data: FeedData }) {
         {person && (
           <div className="mt-3 flex items-center gap-2 text-sm">
             <span className="text-muted-foreground">Kişi:</span>
-            <button onClick={() => setPerson(null)} className="flex items-center gap-1.5 rounded-full bg-primary/12 px-3 py-1 font-medium text-primary">
+            <button
+              onClick={() => setPerson(null)}
+              className="flex items-center gap-1.5 rounded-full bg-primary/12 px-3 py-1 font-medium text-primary"
+            >
               {data.users.find((u) => u.id === person)?.name}
               <X className="size-3.5" />
             </button>
@@ -128,7 +143,15 @@ export function FeedView({ data }: { data: FeedData }) {
               </div>
               <div className="space-y-4">
                 {g.map((r, i) => (
-                  <ReportCard key={r.id} report={r} users={data.users} projects={data.projects} viewer={data.viewer} now={data.now} index={i} />
+                  <ReportCard
+                    key={r.id}
+                    report={r}
+                    users={data.users}
+                    projects={data.projects}
+                    viewer={data.viewer}
+                    now={data.now}
+                    index={i}
+                  />
                 ))}
               </div>
             </section>
@@ -138,7 +161,7 @@ export function FeedView({ data }: { data: FeedData }) {
 
       {/* Masaüstü yan panel: kişiler */}
       <aside className="hidden lg:block">
-        <div className="sticky top-[5.5rem] rounded-2xl border border-border bg-card p-4 shadow-soft">
+        <div className="shadow-soft sticky top-[5.5rem] rounded-2xl border border-border bg-card p-4">
           <p className="px-2 pb-2 font-mono text-[10px] tracking-[0.2em] text-muted-foreground/80 uppercase">Ekip</p>
           {team.map((u) => {
             const count = reports.filter((r) => r.userId === u.id).length;
@@ -147,7 +170,10 @@ export function FeedView({ data }: { data: FeedData }) {
               <button
                 key={u.id}
                 onClick={() => setPerson(active ? null : u.id)}
-                className={cn("flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition-colors", active ? "bg-primary/10" : "hover:bg-muted/60")}
+                className={cn(
+                  "flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition-colors",
+                  active ? "bg-primary/10" : "hover:bg-muted/60",
+                )}
               >
                 <Avatar name={u.name} size="sm" />
                 <div className="min-w-0 flex-1">

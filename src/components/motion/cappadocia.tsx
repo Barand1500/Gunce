@@ -38,13 +38,22 @@ const NEAR = [
   [364, 62, 80, 1],
 ] as const;
 
+/**
+ * Balonlar vadiden (yakın peribacalarının arkasından) havalanır, yükseldikçe küçülür
+ * ve solarak uzaklaşır; sonra döngü baştan başlar. Hiçbiri kenarda kesilmez.
+ * x: yatay konum · s: başlangıç ölçeği · drift: yükselirken yana kayma
+ */
 const BALLOONS = [
-  { x: 262, y: 74, s: 1, main: "var(--brand-foreground)", stripe: "var(--sunset-1)", dur: 7, delay: 0.2 },
-  { x: 344, y: 44, s: 0.7, main: "var(--sunset-3)", stripe: "var(--sunset-2)", dur: 8.5, delay: 0.5 },
-  { x: 176, y: 112, s: 0.56, main: "var(--sunset-1)", stripe: "var(--brand-foreground)", dur: 6.4, delay: 0.8 },
-  { x: 372, y: 124, s: 0.42, main: "var(--brand-foreground)", stripe: "var(--sunset-3)", dur: 9, delay: 1.1 },
-  { x: 74, y: 150, s: 0.36, main: "var(--sunset-3)", stripe: "var(--sunset-4)", dur: 10, delay: 1.3 },
+  { x: 262, s: 1, drift: -18, main: "var(--brand-foreground)", stripe: "var(--sunset-1)", dur: 19, delay: 0 },
+  { x: 350, s: 0.72, drift: 10, main: "var(--sunset-3)", stripe: "var(--sunset-2)", dur: 23, delay: 2.2 },
+  { x: 168, s: 0.62, drift: 14, main: "var(--sunset-1)", stripe: "var(--brand-foreground)", dur: 17, delay: 5 },
+  { x: 60, s: 0.5, drift: 12, main: "var(--sunset-3)", stripe: "var(--sunset-4)", dur: 25, delay: 8.5 },
+  { x: 392, s: 0.46, drift: -16, main: "var(--brand-foreground)", stripe: "var(--sunset-3)", dur: 21, delay: 11 },
 ];
+
+/** Balonun yolculuğu: vadide (y=232) doğar, ufkun üstünde (y=56) kaybolur. */
+const RISE_FROM = 232;
+const RISE_TO = 56;
 
 const ENVELOPE = "M0 -30C17 -30 25 -17 25 -5C25 8 13 15 7 23L-7 23C-13 15-25 8-25-5C-25-17-17-30 0-30Z";
 
@@ -67,7 +76,13 @@ export function Cappadocia({ className, compact = false, delay = 0 }: { classNam
   const sunId = `sun-${useId().replace(/:/g, "")}`;
 
   return (
-    <svg viewBox="0 0 400 260" preserveAspectRatio="xMidYMax slice" className={cn("pointer-events-none", className)} aria-hidden>
+    <svg
+      viewBox="0 0 400 260"
+      preserveAspectRatio="xMidYMax slice"
+      overflow="visible"
+      className={cn("pointer-events-none overflow-visible", className)}
+      aria-hidden
+    >
       <defs>
         <radialGradient id={sunId} cx="50%" cy="50%" r="50%">
           <stop offset="0" stopColor="var(--sunset-3)" stopOpacity="0.95" />
@@ -98,21 +113,31 @@ export function Cappadocia({ className, compact = false, delay = 0 }: { classNam
 
       {/* Balonlar */}
       {balloons.map((b, i) => (
-        <motion.g
-          key={i}
-          initial={{ opacity: 0, y: 70 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 2.4, delay: delay + 0.4 + b.delay, ease: [0.22, 1, 0.36, 1] }}
-        >
+        <g key={i} transform={`translate(${b.x} 0)`}>
           <motion.g
-            animate={{ y: [0, -9, 0], x: [0, 4, 0] }}
-            transition={{ duration: b.dur, repeat: Infinity, ease: "easeInOut", delay: b.delay }}
+            initial={{ opacity: 0, x: 0, y: RISE_FROM, scale: b.s }}
+            animate={{
+              opacity: [0, 1, 1, 0],
+              x: [0, b.drift * 0.25, b.drift * 0.75, b.drift],
+              y: [RISE_FROM, RISE_FROM - 40, RISE_TO + 40, RISE_TO],
+              scale: [b.s, b.s * 0.92, b.s * 0.62, b.s * 0.48],
+            }}
+            transition={{
+              duration: b.dur,
+              delay: delay + 0.4 + b.delay,
+              repeat: Infinity,
+              ease: "linear",
+              times: [0, 0.14, 0.78, 1],
+            }}
           >
-            <g transform={`translate(${b.x} ${b.y}) scale(${b.s})`} opacity={b.s < 0.5 ? 0.75 : 0.96}>
+            <motion.g
+              animate={{ rotate: [-2, 2, -2] }}
+              transition={{ duration: 5 + i, repeat: Infinity, ease: "easeInOut" }}
+            >
               <Balloon main={b.main} stripe={b.stripe} />
-            </g>
+            </motion.g>
           </motion.g>
-        </motion.g>
+        </g>
       ))}
 
       {/* Yakın peribacaları + yanan pencereler */}

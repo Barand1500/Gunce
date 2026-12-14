@@ -25,7 +25,9 @@ export function ThemeToggle({ className }: { className?: string }) {
   const { resolvedTheme, setTheme } = useTheme();
   const mounted = useSyncExternalStore(noop, () => true, () => false);
   const dark = mounted && resolvedTheme === "dark";
-  const maskId = `moon-${useId().replace(/:/g, "")}`;
+  const uid = useId().replace(/:/g, "");
+  const maskId = `moon-${uid}`;
+  const sunId = `sun-${uid}`;
 
   return (
     <motion.button
@@ -39,7 +41,7 @@ export function ThemeToggle({ className }: { className?: string }) {
       )}
       style={{ background: "linear-gradient(160deg, var(--sky-day-1), var(--sky-day-2))" }}
     >
-      {/* Güneş */}
+      {/* Güneş — dolu, parlak bir disk; ince ışınlar yavaşça döner */}
       <motion.svg
         viewBox="0 0 40 40"
         className="absolute inset-0 size-full"
@@ -47,16 +49,44 @@ export function ThemeToggle({ className }: { className?: string }) {
         animate={{ y: dark ? "70%" : "0%", opacity: dark ? 0 : 1 }}
         transition={spring}
       >
+        <defs>
+          <radialGradient id={sunId} cx="40%" cy="38%" r="65%">
+            <stop offset="0" stopColor="#fff8e1" />
+            <stop offset="0.45" stopColor="var(--moon)" />
+            <stop offset="1" stopColor="var(--sun)" />
+          </radialGradient>
+        </defs>
+        <circle cx="20" cy="18" r="11" fill="white" opacity="0.22" />
         <motion.g
-          style={{ transformOrigin: "20px 20px" }}
+          style={{ transformOrigin: "20px 18px" }}
           animate={{ rotate: 360 }}
-          transition={{ duration: 24, repeat: Infinity, ease: "linear" }}
+          transition={{ duration: 30, repeat: Infinity, ease: "linear" }}
         >
           {Array.from({ length: 8 }, (_, i) => (
-            <rect key={i} x="19" y="5.5" width="2" height="4.2" rx="1" fill="var(--sun)" transform={`rotate(${i * 45} 20 20)`} />
+            <rect
+              key={i}
+              x="19.3"
+              y="4.6"
+              width="1.4"
+              height="3.2"
+              rx="0.7"
+              fill="white"
+              opacity="0.85"
+              transform={`rotate(${i * 45} 20 18)`}
+            />
           ))}
         </motion.g>
-        <circle cx="20" cy="20" r="6.4" fill="none" stroke="var(--sun)" strokeWidth="2.4" />
+        <circle cx="20" cy="18" r="6.6" fill={`url(#${sunId})`} />
+        {/* Küçük bulut */}
+        <motion.g
+          animate={{ x: [0, 2.5, 0] }}
+          transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
+          fill="white"
+        >
+          <ellipse cx="25.5" cy="28.5" rx="7" ry="3" opacity="0.95" />
+          <circle cx="23.5" cy="26.4" r="3" opacity="0.95" />
+          <circle cx="27.6" cy="26.8" r="2.4" opacity="0.95" />
+        </motion.g>
       </motion.svg>
 
       {/* Gece perdesi */}
@@ -67,15 +97,20 @@ export function ThemeToggle({ className }: { className?: string }) {
         transition={spring}
         style={{ background: "linear-gradient(160deg, var(--sky-night-1), var(--sky-night-2))" }}
       >
-        {STARS.map(([x, y, r], i) => (
-          <motion.span
-            key={i}
-            className="absolute rounded-full bg-white"
-            style={{ left: `${x}%`, top: `${y}%`, width: r * 2, height: r * 2 }}
-            animate={dark ? { opacity: [0.25, 1, 0.25] } : { opacity: 0 }}
-            transition={{ duration: 2.2 + i * 0.4, repeat: Infinity, delay: i * 0.3 }}
-          />
-        ))}
+        <svg viewBox="0 0 100 100" className="absolute inset-0 size-full">
+          {STARS.map(([x, y, r], i) => (
+            <motion.circle
+              key={i}
+              cx={x}
+              cy={y}
+              r={r * 2.4}
+              fill="white"
+              initial={false}
+              animate={dark ? { opacity: [0.25, 1, 0.25] } : { opacity: 0 }}
+              transition={{ duration: 2.2 + i * 0.4, repeat: Infinity, delay: i * 0.3 }}
+            />
+          ))}
+        </svg>
         {/* Hilal ay */}
         <motion.svg
           viewBox="0 0 40 40"

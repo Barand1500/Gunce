@@ -1,16 +1,23 @@
-import type { AvatarSpec } from "./presets";
+import { AnimalArt } from "./animal-art";
+import type { AvatarSpec, HumanSpec } from "./presets";
+
+/** Hazır avatar: insan ya da hayvan çizimi. */
+export function AvatarArt({ spec, className, title }: { spec: AvatarSpec; className?: string; title?: string }) {
+  if (spec.kind === "animal") return <AnimalArt spec={spec} className={className} title={title} />;
+  return <HumanArt spec={spec} className={className} title={title} />;
+}
 
 /**
  * Hazır avatar çizimi (80×80 SVG). Parçalar katman katman çizilir:
  * zemin → arka saç → gövde → kulak/kafa → ön saç → yüz → aksesuar.
  * Tüm renkler CSS değişkeni olduğu için tema değişince avatar da uyum sağlar.
  */
-export function AvatarArt({ spec, className, title }: { spec: AvatarSpec; className?: string; title?: string }) {
+function HumanArt({ spec, className, title }: { spec: HumanSpec; className?: string; title?: string }) {
   const skin = `var(--av-skin-${spec.skin})`;
   const hair = `var(--av-hair-${spec.hair})`;
   const ink = "var(--av-ink)";
   const hat = spec.hat ?? "var(--chart-1)";
-  const has = (x: AvatarSpec["extras"][number]) => spec.extras.includes(x);
+  const has = (x: HumanSpec["extras"][number]) => spec.extras.includes(x);
   const s = spec.hairStyle;
   const hijab = s === "hijab";
 

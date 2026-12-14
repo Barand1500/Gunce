@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { ZoomIn, ZoomOut } from "lucide-react";
+import { CalendarDays, ZoomIn, ZoomOut } from "lucide-react";
 import { useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { ColorDot } from "@/components/ui/badge";
@@ -17,14 +17,33 @@ import { Timeline } from "./timeline";
 const HOUR_PX = 64;
 
 /** Mobil: seçili kişinin günü, dikey ajanda olarak. */
-function Agenda({ blocks, now, data, onSelect }: { blocks: ScheduleBlock[]; now: string; data: ScheduleData; onSelect: (b: ScheduleBlock) => void }) {
+function Agenda({
+  blocks,
+  now,
+  data,
+  onSelect,
+}: {
+  blocks: ScheduleBlock[];
+  now: string;
+  data: ScheduleData;
+  onSelect: (b: ScheduleBlock) => void;
+}) {
   const hours = Array.from({ length: DAY_END - DAY_START + 1 }, (_, i) => DAY_START + i);
   const nowH = clockHours(now);
   return (
-    <div className="relative rounded-2xl border border-border bg-card p-3" style={{ height: (DAY_END - DAY_START) * HOUR_PX + 28 }}>
+    <div
+      className="relative rounded-2xl border border-border bg-card p-3"
+      style={{ height: (DAY_END - DAY_START) * HOUR_PX + 28 }}
+    >
       {hours.map((h) => (
-        <div key={h} className="absolute inset-x-3 flex items-center gap-2" style={{ top: 14 + (h - DAY_START) * HOUR_PX }}>
-          <span className="w-10 -translate-y-1/2 font-mono text-[10px] text-muted-foreground">{String(h).padStart(2, "0")}:00</span>
+        <div
+          key={h}
+          className="absolute inset-x-3 flex items-center gap-2"
+          style={{ top: 14 + (h - DAY_START) * HOUR_PX }}
+        >
+          <span className="w-10 -translate-y-1/2 font-mono text-[10px] text-muted-foreground">
+            {String(h).padStart(2, "0")}:00
+          </span>
           <span className="h-px flex-1 -translate-y-1/2 bg-border/70" />
         </div>
       ))}
@@ -58,7 +77,10 @@ function Agenda({ blocks, now, data, onSelect }: { blocks: ScheduleBlock[]; now:
         );
       })}
       {nowH >= DAY_START && nowH <= DAY_END && (
-        <div className="pointer-events-none absolute right-3 left-14 z-10 h-px bg-primary" style={{ top: 14 + (nowH - DAY_START) * HOUR_PX }}>
+        <div
+          className="pointer-events-none absolute right-3 left-14 z-10 h-px bg-primary"
+          style={{ top: 14 + (nowH - DAY_START) * HOUR_PX }}
+        >
           <span className="absolute -top-[3px] -left-1 size-[7px] rounded-full bg-primary" />
         </div>
       )}
@@ -86,15 +108,45 @@ export function ScheduleView({ data }: { data: ScheduleData }) {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col gap-4 pt-2 lg:flex-row lg:items-end lg:justify-between lg:pt-0">
-        <div>
-          <h1 className="font-display text-3xl font-semibold tracking-tight lg:text-4xl">Çizelge</h1>
-          <p className="mt-1 text-sm text-muted-foreground" suppressHydrationWarning>
-            {formatDate(data.now, { day: "numeric", month: "long", weekday: "long" })} · ekibin günü
-          </p>
+      {/* Araç satırı: gün · tür filtreleri · yakınlaştırma */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center">
+          <span className="flex h-9 shrink-0 items-center gap-2 self-start rounded-full bg-foreground px-4 text-xs font-semibold text-background sm:self-auto">
+            <CalendarDays className="size-3.5" />
+            <span suppressHydrationWarning>
+              {formatDate(data.now, { day: "numeric", month: "long", weekday: "long" })}
+            </span>
+          </span>
+          <div className="-mx-4 flex scrollbar-none gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:px-0">
+            {(Object.keys(KINDS) as ScheduleBlock["kind"][]).map((k) => {
+              const on = !filter.size || filter.has(k);
+              return (
+                <button
+                  key={k}
+                  onClick={() => toggle(k)}
+                  aria-pressed={filter.has(k)}
+                  className={cn(
+                    "flex h-9 shrink-0 items-center gap-2 rounded-full border px-3.5 text-xs font-medium transition-all",
+                    filter.has(k) ? "border-primary/40 bg-primary/10" : "border-border bg-card",
+                    on ? "text-foreground" : "text-muted-foreground opacity-60",
+                  )}
+                >
+                  <span className={cn("size-2 rounded-full", KINDS[k].dot)} />
+                  {KINDS[k].label}
+                </button>
+              );
+            })}
+          </div>
         </div>
-        <div className="hidden items-center gap-3 lg:flex">
-          <ZoomOut className="size-4 text-muted-foreground" />
+        <div className="shadow-soft hidden shrink-0 items-center gap-3 rounded-full border border-border bg-card px-4 py-2 lg:flex">
+          <button
+            type="button"
+            aria-label="Uzaklaştır"
+            onClick={() => setZoom((z) => Math.max(70, z - 20))}
+            className="text-muted-foreground hover:text-foreground"
+          >
+            <ZoomOut className="size-4" />
+          </button>
           <input
             type="range"
             min={70}
@@ -102,47 +154,47 @@ export function ScheduleView({ data }: { data: ScheduleData }) {
             value={zoom}
             onChange={(e) => setZoom(Number(e.target.value))}
             aria-label="Yakınlaştır"
-            className="h-1.5 w-40 cursor-pointer appearance-none rounded-full bg-muted accent-primary"
+            className="h-1.5 w-36 cursor-pointer appearance-none rounded-full bg-muted accent-primary"
           />
-          <ZoomIn className="size-4 text-muted-foreground" />
+          <button
+            type="button"
+            aria-label="Yakınlaştır"
+            onClick={() => setZoom((z) => Math.min(180, z + 20))}
+            className="text-muted-foreground hover:text-foreground"
+          >
+            <ZoomIn className="size-4" />
+          </button>
         </div>
-      </div>
-
-      {/* Tür filtreleri */}
-      <div className="flex gap-2 overflow-x-auto pb-1">
-        {(Object.keys(KINDS) as ScheduleBlock["kind"][]).map((k) => {
-          const on = !filter.size || filter.has(k);
-          return (
-            <button
-              key={k}
-              onClick={() => toggle(k)}
-              className={cn(
-                "flex h-8 shrink-0 items-center gap-2 rounded-full border px-3 text-xs font-medium transition-all",
-                filter.has(k) ? "border-primary/40 bg-primary/10" : "border-border bg-card",
-                on ? "text-foreground" : "text-muted-foreground opacity-60",
-              )}
-            >
-              <span className={cn("size-2 rounded-full", KINDS[k].dot)} />
-              {KINDS[k].label}
-            </button>
-          );
-        })}
       </div>
 
       {/* Masaüstü */}
       <div className="hidden lg:block">
-        <Timeline users={data.users} blocks={blocks} projects={data.projects} now={now} hourWidth={zoom} onSelect={setOpened} />
+        <Timeline
+          users={data.users}
+          blocks={blocks}
+          projects={data.projects}
+          now={now}
+          hourWidth={zoom}
+          onSelect={setOpened}
+        />
       </div>
 
       {/* Mobil */}
       <div className="space-y-4 lg:hidden">
-        <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
+        <div className="scrollbar-none -mx-4 flex gap-3 overflow-x-auto px-4 py-1">
           {data.users.map((u) => (
             <button key={u.id} onClick={() => setPerson(u.id)} className="flex shrink-0 flex-col items-center gap-1">
-              <span className={cn("rounded-full p-0.5 transition-all", person === u.id ? "ring-2 ring-primary" : "opacity-60")}>
+              <span
+                className={cn(
+                  "rounded-full p-0.5 transition-all",
+                  person === u.id ? "ring-2 ring-primary" : "opacity-60",
+                )}
+              >
                 <Avatar name={u.name} size="lg" />
               </span>
-              <span className={cn("text-[11px]", person === u.id ? "font-semibold" : "text-muted-foreground")}>{firstName(u.name)}</span>
+              <span className={cn("text-[11px]", person === u.id ? "font-semibold" : "text-muted-foreground")}>
+                {firstName(u.name)}
+              </span>
             </button>
           ))}
         </div>
@@ -166,7 +218,8 @@ export function ScheduleView({ data }: { data: ScheduleData }) {
               <div>
                 <p className="font-display text-xl font-semibold tracking-tight">{opened.title}</p>
                 <p className="text-sm text-muted-foreground">
-                  {formatTime(opened.start)} – {formatTime(opened.end)} · {formatDuration(Date.parse(opened.end) - Date.parse(opened.start))}
+                  {formatTime(opened.start)} – {formatTime(opened.end)} ·{" "}
+                  {formatDuration(Date.parse(opened.end) - Date.parse(opened.start))}
                 </p>
               </div>
             </div>

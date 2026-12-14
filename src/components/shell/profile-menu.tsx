@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { LogOut, Monitor, Moon, Search, Smile, Sun } from "lucide-react";
+import { ChevronDown, LogOut, Monitor, Moon, Search, Smile, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -119,8 +119,8 @@ function MenuBody({ onNavigate }: { onNavigate: () => void }) {
 }
 
 /**
- * Masaüstü profil kapsülü: avatar + ad + Ctrl K.
- * Tıklanınca aynı kapsül büyüyerek menüye dönüşür (layout animasyonu).
+ * Masaüstü profil kapsülü: avatar + ad + rol.
+ * Tıklanınca altında menü paneli açılır (kapsül yerinde sabit kalır).
  */
 export function ProfileCapsule() {
   const { viewer } = useShell();
@@ -140,45 +140,42 @@ export function ProfileCapsule() {
   }, [open]);
 
   return (
-    <div ref={ref} className="relative h-12 w-[19rem]">
-      <motion.div
-        layout
-        transition={{ type: "spring", stiffness: 420, damping: 36 }}
-        style={{ borderRadius: open ? 22 : 999 }}
+    <div ref={ref} className="relative">
+      <button
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        aria-label="Profil menüsü"
         className={cn(
-          "absolute top-0 right-0 z-50 overflow-hidden border border-border bg-glass backdrop-blur-xl",
-          open ? "w-[22rem] bg-card shadow-[0_30px_70px_-20px_rgb(var(--shadow-color)/0.4)]" : "w-full shadow-soft",
+          "flex h-12 w-[17rem] items-center gap-3 rounded-full border bg-glass pr-3 pl-1.5 text-left shadow-soft backdrop-blur-xl transition-colors",
+          open ? "border-primary/40 bg-card" : "border-border hover:bg-card",
         )}
       >
-        <motion.button
-          layout="position"
-          onClick={() => setOpen((v) => !v)}
-          aria-expanded={open}
-          aria-label="Profil menüsü"
-          className="flex h-12 w-full items-center gap-3 pr-2 pl-1.5 text-left"
-        >
-          <Avatar name={viewer.name} size="md" className="size-9" />
-          <span className="min-w-0 flex-1 leading-tight">
-            <span className="block truncate text-sm font-medium">{viewer.name}</span>
-            <span className="block truncate text-xs text-muted-foreground">{open ? viewer.email : ROLE_LABEL[viewer.role]}</span>
-          </span>
-          <kbd className="rounded-lg border border-border bg-muted/80 px-2 py-1 font-mono text-[10px] text-muted-foreground">Ctrl K</kbd>
-        </motion.button>
-        <AnimatePresence initial={false}>
-          {open && (
-            <motion.div
-              key="body"
-              initial={{ opacity: 0, y: -6, filter: "blur(4px)" }}
-              animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-              exit={{ opacity: 0, transition: { duration: 0.1 } }}
-              transition={{ duration: 0.25, delay: 0.06 }}
-              className="pb-1"
-            >
-              <MenuBody onNavigate={() => setOpen(false)} />
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </motion.div>
+        <Avatar name={viewer.name} size="md" className="size-9" />
+        <span className="min-w-0 flex-1 leading-tight">
+          <span className="block truncate text-sm font-medium">{viewer.name}</span>
+          <span className="block truncate text-xs text-muted-foreground">{ROLE_LABEL[viewer.role]}</span>
+        </span>
+        <ChevronDown className={cn("size-4 text-muted-foreground transition-transform duration-300", open && "rotate-180")} />
+      </button>
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            key="menu"
+            role="menu"
+            initial={{ opacity: 0, y: -8, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -6, scale: 0.98, transition: { duration: 0.14 } }}
+            transition={{ type: "spring", stiffness: 460, damping: 34 }}
+            className="absolute top-[calc(100%+0.5rem)] right-0 z-50 w-[22rem] origin-top-right overflow-hidden rounded-[22px] border border-border bg-card pb-1 shadow-[0_30px_70px_-20px_rgb(var(--shadow-color)/0.4)]"
+          >
+            <div className="px-4 pt-3.5 pb-2">
+              <p className="truncate text-xs text-muted-foreground">{viewer.email}</p>
+            </div>
+            <MenuBody onNavigate={() => setOpen(false)} />
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

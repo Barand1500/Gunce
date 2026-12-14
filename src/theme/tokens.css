@@ -85,6 +85,17 @@
   --av-bg-4: #f0e0b4;
   --av-bg-5: #e5d9f0;
   --av-bg-6: #f4d0d6;
+  /* Hayvan avatarları — kürk renkleri */
+  --av-fur-fox: #e27a3e;
+  --av-fur-cream: #fcf1e3;
+  --av-fur-cat: #a3a0ab;
+  --av-fur-cat-dark: #7b7783;
+  --av-fur-bear: #a56b43;
+  --av-fur-bear-light: #ddb084;
+  --av-fur-owl: #8c6a4c;
+  --av-fur-owl-light: #eed9b6;
+  --av-fur-panda: #2c2725;
+  --av-nose: #3b2721;
 
   /* Gece / gündüz düğmesi gökyüzü */
   --sky-day-1: #f7d9a8;
@@ -176,6 +187,17 @@
   --av-bg-4: #5a4b26;
   --av-bg-5: #463a58;
   --av-bg-6: #5a3038;
+  /* Hayvan avatarları — kürk renkleri */
+  --av-fur-fox: #d06f37;
+  --av-fur-cream: #f1e2cf;
+  --av-fur-cat: #96939e;
+  --av-fur-cat-dark: #6d6974;
+  --av-fur-bear: #96613c;
+  --av-fur-bear-light: #cfa177;
+  --av-fur-owl: #7f6045;
+  --av-fur-owl-light: #e0caa6;
+  --av-fur-panda: #1f1b1a;
+  --av-nose: #2f1f1a;
 
   --file-doc: #5b8ff0;
   --file-pdf: #ef5f52;

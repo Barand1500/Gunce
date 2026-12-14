@@ -136,6 +136,9 @@ export type ChatThread = {
   name?: string;
   memberIds: string[];
   pinned?: boolean;
+  /** Grup simgesi (emoji) ve rengi (GROUP_COLORS anahtarı) */
+  emoji?: string;
+  color?: string;
 };
 export type ChatMessage = {
   id: string;

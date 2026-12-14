@@ -25,23 +25,25 @@ export type NavItem = {
   group: "work" | "team" | "archive" | "system";
   /** Mobil alt menüde doğrudan görünsün */
   mobile?: boolean;
+  /** Sayfa açıklaması (üst barda, başlığın altında) */
+  desc: string;
   /** Yalnızca bu roller görür */
   roles?: Role[];
 };
 
 export const NAV: NavItem[] = [
-  { href: "/panel", label: "Genel bakış", short: "Panel", icon: LayoutGrid, screen: "panel", group: "work", mobile: true },
-  { href: "/akis", label: "Akış", icon: Newspaper, screen: "akis", group: "work", mobile: true },
-  { href: "/gorevler", label: "Görevler", icon: ListChecks, screen: "gorevler", group: "work", mobile: true },
-  { href: "/projeler", label: "Projeler", icon: FolderKanban, screen: "projeler", group: "work" },
-  { href: "/cizelge", label: "Çizelge", icon: CalendarRange, screen: "cizelge", group: "work" },
-  { href: "/onay", label: "Hızlı onay", short: "Onay", icon: Layers, screen: "onay", group: "work", roles: ["OWNER", "MANAGER"] },
-  { href: "/sohbet", label: "Sohbet", icon: MessagesSquare, screen: "sohbet", group: "team", mobile: true },
-  { href: "/ekip", label: "Ekip", icon: Users, screen: "ekip", group: "team" },
-  { href: "/canli", label: "Canlı takip", short: "Canlı", icon: RadioTower, screen: "canli", group: "team", roles: ["OWNER", "MANAGER"] },
-  { href: "/mola", label: "Mola odası", short: "Mola", icon: Gamepad2, screen: "mola", group: "team" },
-  { href: "/dosyalar", label: "Dosyalar", icon: FolderOpen, screen: "dosyalar", group: "archive" },
-  { href: "/ayarlar", label: "Ayarlar", icon: Settings2, screen: "ayarlar", group: "system" },
+  { href: "/panel", desc: "Ekibin bugünü, tek bakışta.", label: "Genel bakış", short: "Panel", icon: LayoutGrid, screen: "panel", group: "work", mobile: true },
+  { href: "/akis", desc: "Ekibin günü, tek ekranda.", label: "Akış", icon: Newspaper, screen: "akis", group: "work", mobile: true },
+  { href: "/gorevler", desc: "Kartları sürükle, durum kendiliğinden değişsin.", label: "Görevler", icon: ListChecks, screen: "gorevler", group: "work", mobile: true },
+  { href: "/projeler", desc: "Her proje, baştan sona bir hikâye.", label: "Projeler", icon: FolderKanban, screen: "projeler", group: "work" },
+  { href: "/cizelge", desc: "Kim, ne zaman, neyle meşgul.", label: "Çizelge", icon: CalendarRange, screen: "cizelge", group: "work" },
+  { href: "/onay", desc: "Sağa onay, sola düzeltme. Bu kadar.", label: "Hızlı onay", short: "Onay", icon: Layers, screen: "onay", group: "work", roles: ["OWNER", "MANAGER"] },
+  { href: "/sohbet", desc: "Kısa yaz, hızlı çöz.", label: "Sohbet", icon: MessagesSquare, screen: "sohbet", group: "team", mobile: true },
+  { href: "/ekip", desc: "Her gün, bir iz. Kim ne kadar iz bıraktı?", label: "Ekip", icon: Users, screen: "ekip", group: "team" },
+  { href: "/canli", desc: "Şu an kim, hangi ekranda?", label: "Canlı takip", short: "Canlı", icon: RadioTower, screen: "canli", group: "team", roles: ["OWNER", "MANAGER"] },
+  { href: "/mola", desc: "Biraz nefes al.", label: "Mola odası", short: "Mola", icon: Gamepad2, screen: "mola", group: "team" },
+  { href: "/dosyalar", desc: "Raporlardan ve projelerden gelen her şey, tek yerde.", label: "Dosyalar", icon: FolderOpen, screen: "dosyalar", group: "archive" },
+  { href: "/ayarlar", desc: "Günce'nin ayarları. Yalnızca patron görür.", label: "Ayarlar", icon: Settings2, screen: "ayarlar", group: "system" },
 ];
 
 export const NAV_GROUPS: { id: NavItem["group"]; label: string }[] = [

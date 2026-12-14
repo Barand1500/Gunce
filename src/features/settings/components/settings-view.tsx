@@ -2,10 +2,11 @@
 
 import { motion } from "motion/react";
 import { BellRing, Building2, HardDrive, KeyRound, Mail, MailCheck, Newspaper, Server, Smile, Trash2, User } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field } from "@/components/ui/input";
+import { Select, type SelectOption } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { useWorkspace } from "@/stores/workspace";
@@ -26,11 +27,20 @@ const SECTIONS = [
   { id: "subeler", label: "Şubeler", icon: Building2 },
 ];
 
+const CLEANUPS: SelectOption[] = [
+  { value: "video90", label: "90 günden eski videolar", hint: "3,1 GB" },
+  { value: "image180", label: "180 günden eski görseller", hint: "1,8 GB" },
+  { value: "done", label: "Tamamlanan projelerin ekleri", hint: "0,9 GB" },
+];
+
+/** Bu çizginin (ekranın üstünden) üstüne çıkan son bölüm "aktif" sayılır. */
+const SPY_LINE = 0.3;
+
 const DAYS = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
 
 function Section({ id, icon: Icon, title, children }: { id: string; icon: React.ComponentType<{ className?: string }>; title: string; children: React.ReactNode }) {
   return (
-    <motion.section id={id} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: ease.out }} className="scroll-mt-24">
+    <motion.section id={id} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: ease.out }} className="scroll-mt-28">
       <Card className="p-5 lg:p-6">
         <h2 className="flex items-center gap-2.5 font-display text-lg font-semibold tracking-tight">
           <span className="grid size-9 place-items-center rounded-xl bg-primary/10 text-primary">
@@ -58,7 +68,10 @@ function Row({ title, hint, children }: { title: string; hint?: string; children
 
 export function SettingsView() {
   const toast = useWorkspace((s) => s.toast);
-  const [active, setActive] = useState("eposta");
+  const [active, setActive] = useState("profil");
+  const [cleanup, setCleanup] = useState(CLEANUPS[0].value);
+  // Menüden tıklayınca kaydırma bitene kadar scrollspy susar
+  const lock = useRef<string | null>(null);
   const [reminder, setReminder] = useState(true);
   const [time, setTime] = useState("17:30");
   const [days, setDays] = useState([0, 1, 2, 3, 4]);
@@ -69,36 +82,65 @@ export function SettingsView() {
   const [limits, setLimits] = useState({ file: 25, video: 100 });
   const [antalya, setAntalya] = useState(false);
 
-  // Kaydırınca soldaki menüde aktif bölümü işaretle
+  // Kaydırınca soldaki menüde aktif bölümü işaretle. Sayfa sonuna gelinince son bölüm seçilir
+  // (kısa son bölümler hiçbir zaman çizgiye ulaşamayabilir).
   useEffect(() => {
-    const io = new IntersectionObserver(
-      (entries) => entries.forEach((e) => e.isIntersecting && setActive(e.target.id)),
-      { rootMargin: "-30% 0px -60% 0px" },
-    );
-    SECTIONS.forEach((s) => {
-      const el = document.getElementById(s.id);
-      if (el) io.observe(el);
-    });
-    return () => io.disconnect();
+    let idle: ReturnType<typeof setTimeout> | undefined;
+    const compute = () => {
+      const doc = document.documentElement;
+      if (window.scrollY + window.innerHeight >= doc.scrollHeight - 4) return SECTIONS[SECTIONS.length - 1].id;
+      const line = window.innerHeight * SPY_LINE;
+      let id = SECTIONS[0].id;
+      for (const s of SECTIONS) {
+        const el = document.getElementById(s.id);
+        if (el && el.getBoundingClientRect().top <= line) id = s.id;
+      }
+      return id;
+    };
+    const onScroll = () => {
+      if (lock.current) {
+        clearTimeout(idle);
+        idle = setTimeout(() => (lock.current = null), 160);
+        return;
+      }
+      setActive(compute());
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      clearTimeout(idle);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
   }, []);
+
+  const jump = (e: React.MouseEvent, id: string) => {
+    e.preventDefault();
+    lock.current = id;
+    setActive(id);
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    history.replaceState(null, "", `#${id}`);
+    // Kaydırma hiç olmazsa (zaten oradaysa) kilidi yine de aç
+    setTimeout(() => {
+      if (lock.current === id) lock.current = null;
+    }, 1200);
+  };
 
   const usage = { image: 6.8, video: 9.4, file: 1.2, quota: 50 };
   const used = usage.image + usage.video + usage.file;
 
   return (
     <div className="mx-auto max-w-5xl">
-      <div className="pt-2 lg:pt-0">
-        <h1 className="font-display text-3xl font-semibold tracking-tight lg:text-4xl">Ayarlar</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Yalnızca patron görür.</p>
-      </div>
-
-      <div className="mt-6 grid gap-6 lg:grid-cols-[220px_1fr]">
+      <div className="grid gap-6 lg:grid-cols-[220px_1fr]">
         <nav className="hidden lg:block">
           <div className="sticky top-24 space-y-0.5">
             {SECTIONS.map((s) => (
               <a
                 key={s.id}
                 href={`#${s.id}`}
+                onClick={(e) => jump(e, s.id)}
+                aria-current={active === s.id ? "true" : undefined}
                 className={cn("relative flex h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors", active === s.id ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
               >
                 {active === s.id && <motion.span layoutId="set-pill" className="absolute inset-0 rounded-xl bg-card shadow-soft" transition={{ type: "spring", stiffness: 420, damping: 36 }} />}
@@ -210,12 +252,12 @@ export function SettingsView() {
                 <Trash2 className="size-4 text-destructive" /> Toplu temizlik
               </p>
               <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-                <select className="h-11 flex-1 rounded-xl border border-input bg-card px-3 text-sm outline-none focus:border-primary">
-                  <option>90 günden eski videolar (3,1 GB)</option>
-                  <option>180 günden eski görseller (1,8 GB)</option>
-                  <option>Tamamlanan projelerin ekleri (0,9 GB)</option>
-                </select>
-                <Button variant="outline" className="border-destructive/40 text-destructive hover:bg-destructive/10" onClick={() => toast("Temizlik Aşama 7'de etkinleşecek", "info")}>
+                <Select value={cleanup} onChange={setCleanup} options={CLEANUPS} label="Temizlenecekler" tone="danger" className="flex-1" />
+                <Button
+                  variant="outline"
+                  className="h-11 border-destructive/40 text-destructive hover:bg-destructive/10"
+                  onClick={() => toast(`${CLEANUPS.find((c) => c.value === cleanup)?.label} — temizlik Aşama 7'de etkinleşecek`, "info")}
+                >
                   Temizle
                 </Button>
               </div>

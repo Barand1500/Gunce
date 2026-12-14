@@ -136,7 +136,16 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
               >
                 <PanelLeftOpen className="size-[18px]" />
               </button>
-              <span className="font-mono text-xs text-success">{online.length}</span>
+              <Link
+                href={canWatch ? "/canli" : "/sohbet"}
+                title={`${online.length} kişi çevrimiçi`}
+                className="relative grid size-10 place-items-center rounded-full transition-transform hover:scale-105"
+              >
+                <AvatarStack names={online.map((p) => nameOf(p.userId)).slice(0, 1)} max={1} size="sm" />
+                <span className="absolute -right-1 -bottom-1 grid h-4.5 min-w-4.5 place-items-center rounded-full bg-success px-1 font-mono text-[10px] font-bold text-white ring-2 ring-card">
+                  {online.length}
+                </span>
+              </Link>
             </>
           ) : (
             <Link

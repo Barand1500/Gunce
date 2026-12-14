@@ -88,7 +88,7 @@ export function ThreadPane({ info, data, onBack }: { info: ThreadInfo; data: Cha
           </button>
         )}
         <div className="relative">
-          {other ? <Avatar name={other.name} size="md" /> : <GroupMark className="size-10" />}
+          {other ? <Avatar name={other.name} size="md" /> : <GroupMark emoji={thread.emoji} color={thread.color} className="size-10 text-xl" />}
           {presence && <PresenceDot status={presence.status} />}
         </div>
         <div className="min-w-0 flex-1">
