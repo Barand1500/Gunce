@@ -53,6 +53,8 @@ export type GlassFolderProps = {
   files?: FolderFile[];
   action?: "add" | "more" | "none";
   onAdd?: (files: FolderFile[]) => FolderFile | void;
+  /** Verilirse "+" düğmesi kendi sahte dosyasını eklemez, yalnızca bunu çağırır (ör. dosya seçici). */
+  onAddClick?: () => void;
   onFilesChange?: (files: FolderFile[]) => void;
   menu?: FolderMenuItem[];
   labelPlacement?: "bottom-left" | "top-left" | "top-right";
@@ -460,6 +462,8 @@ const FRONT_PATH =
 const MAX_VISIBLE = 4;
 const itemsLabel = (n: number) => `${n} öğe`;
 
+const fileKey = (f: FolderFile) => f.id ?? f.name;
+
 export function GlassFolder({
   label = "Dosyalarım",
   meta,
@@ -470,6 +474,7 @@ export function GlassFolder({
   files: initialFiles = [],
   action = "add",
   onAdd,
+  onAddClick,
   onFilesChange,
   menu = [],
   labelPlacement = "bottom-left",
@@ -496,10 +501,22 @@ export function GlassFolder({
   const tone = toneProp ?? (mounted && resolvedTheme === "dark" ? "dark" : "light");
 
   const [files, setFiles] = React.useState<FolderFile[]>(initialFiles);
-  const [ids, setIds] = React.useState<number[]>(() => initialFiles.map((_, i) => i));
-  const nextId = React.useRef(initialFiles.length);
-  const [dropped, setDropped] = React.useState<number | null>(null);
+  const [dropped, setDropped] = React.useState<string | null>(null);
   const [bump, setBump] = React.useState(0);
+
+  // Dışarıdan gelen liste değişince (ör. yükleme) eşitle; yeni gelen son dosya "düşerek" girer.
+  const sig = initialFiles.map(fileKey).join("|");
+  const [syncedSig, setSyncedSig] = React.useState(sig);
+  if (sig !== syncedSig) {
+    setSyncedSig(sig);
+    const known = new Set(files.map(fileKey));
+    const fresh = initialFiles.filter((f) => !known.has(fileKey(f)));
+    setFiles(initialFiles);
+    if (fresh.length) {
+      setDropped(fileKey(fresh[fresh.length - 1]));
+      setBump((b) => b + 1);
+    }
+  }
 
   const [openState, setOpenState] = React.useState(defaultOpen);
   const open = openProp ?? openState;
@@ -612,13 +629,12 @@ export function GlassFolder({
   }, [menuOpen]);
 
   const addFile = () => {
+    if (onAddClick) return onAddClick();
     const made = onAdd?.(files);
-    const file: FolderFile = made || { name: "Yeni dosya " + (files.length + 1), meta: "Az önce" };
+    const file: FolderFile = made || { name: "Yeni dosya " + (files.length + 1), meta: "Az önce", id: "local-" + Date.now() };
     const next = [...files, file];
-    const id = nextId.current++;
-    setIds((v) => [...v, id]);
     setFiles(next);
-    setDropped(id);
+    setDropped(fileKey(file));
     setBump((b) => b + 1);
     onFilesChange?.(next);
   };
@@ -706,9 +722,9 @@ export function GlassFolder({
 
           <div ref={filesRef} className="gf-files" role="list" aria-label={label + " içeriği"}>
             {visible.map((file, v) => {
-              const id = ids[start + v];
+              const id = fileKey(file);
               const slot = fanSlot(v, visible.length);
-              const jitter = rng(hashString(file.name) + id);
+              const jitter = rng(hashString(id));
               const picture = !!(file.art || file.image);
               const inner = (
                 <>

@@ -1,8 +1,24 @@
 "use client";
 
 import { motion } from "motion/react";
-import { ArrowLeft, CalendarCheck, Clock, Flame, Footprints, MessageCircle, Trophy } from "lucide-react";
+import {
+  ArrowLeft,
+  CalendarCheck,
+  Clock,
+  Flame,
+  Footprints,
+  MessageCircle,
+  Pencil,
+  Trophy,
+  UserMinus,
+} from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { useShell } from "@/components/shell/shell-context";
+import { Sheet } from "@/components/ui/sheet";
+import { useMergedProjects, useMergedTasks, useWorkspace } from "@/stores/workspace";
+import { MemberForm } from "./member-form";
 import { SCREENS } from "@/components/shell/nav";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge, ColorDot } from "@/components/ui/badge";
@@ -49,9 +65,35 @@ function Fact({ label, value, sub }: { label: string; value: string; sub?: strin
 
 /** Kişi profili — Günce izi (yıllık takvim) ve verimli saatler. */
 export function MemberView({ data }: { data: MemberData }) {
-  const { user, heat, presence } = data;
-  const open = data.tasks.filter((t) => t.status !== "DONE").length;
-  const done = data.tasks.filter((t) => t.status === "DONE").length;
+  const { heat, presence } = data;
+  const { viewer } = useShell();
+  const router = useRouter();
+  const [editing, setEditing] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const patch = useWorkspace((s) => s.memberPatches[data.user.id]);
+  const added = useWorkspace((s) => s.addedMembers);
+  const updateMember = useWorkspace((s) => s.updateMember);
+  const removeMember = useWorkspace((s) => s.removeMember);
+  const restoreMember = useWorkspace((s) => s.restoreMember);
+  const toast = useWorkspace((s) => s.toast);
+  const user = { ...data.user, ...patch };
+  // Patron herkesi, şube müdürü çalışanları yönetir; kimse kendini çıkaramaz
+  const canManage =
+    viewer.id !== user.id && (viewer.role === "OWNER" || (viewer.role === "MANAGER" && user.role === "EMPLOYEE"));
+  // İstemcide atanan görevler ve eklenen projeler de dahil
+  const tasks = useMergedTasks(data.tasks).filter((t) => t.assigneeId === user.id);
+  const projects = useMergedProjects(data.projects, (p) => p).filter((p) => p.memberIds.includes(user.id));
+  const open = tasks.filter((t) => t.status !== "DONE").length;
+  const done = tasks.filter((t) => t.status === "DONE").length;
+  const takenEmails = [...data.users, ...added]
+    .filter((u) => u.id !== user.id)
+    .map((u) => u.email.toLocaleLowerCase("tr"));
+
+  const remove = () => {
+    removeMember(user.id);
+    toast(`${user.name} ekipten çıkarıldı`, "info", { label: "Geri al", run: () => restoreMember(user.id) });
+    router.push("/ekip");
+  };
   const facts = heatFacts(heat.days);
 
   return (
@@ -110,7 +152,43 @@ export function MemberView({ data }: { data: MemberData }) {
               </p>
             )}
           </div>
-          <div className="flex gap-2 lg:self-start">
+          <div className="flex flex-wrap gap-2 lg:self-start">
+            {canManage && (
+              <>
+                <button
+                  onClick={() => setEditing(true)}
+                  className="flex h-10 items-center gap-2 rounded-xl border border-border bg-card/80 px-3.5 text-sm font-medium backdrop-blur transition-colors hover:bg-muted"
+                >
+                  <Pencil className="size-4" /> Düzenle
+                </button>
+                {confirmRemove ? (
+                  <span className="flex h-10 items-center gap-1 rounded-xl border border-destructive/30 bg-destructive/10 pr-1 pl-3 text-sm">
+                    <span className="text-destructive">Çıkarılsın mı?</span>
+                    <button
+                      onClick={() => setConfirmRemove(false)}
+                      className="h-8 rounded-lg px-2.5 text-muted-foreground hover:text-foreground"
+                    >
+                      Vazgeç
+                    </button>
+                    <button
+                      onClick={remove}
+                      className="h-8 rounded-lg bg-destructive px-2.5 font-medium text-destructive-foreground"
+                    >
+                      Evet
+                    </button>
+                  </span>
+                ) : (
+                  <button
+                    onClick={() => setConfirmRemove(true)}
+                    aria-label="Ekipten çıkar"
+                    title="Ekipten çıkar"
+                    className="grid size-10 place-items-center rounded-xl border border-border bg-card/80 text-muted-foreground backdrop-blur transition-colors hover:border-destructive/40 hover:text-destructive"
+                  >
+                    <UserMinus className="size-4" />
+                  </button>
+                )}
+              </>
+            )}
             <Link
               href={`/sohbet?k=dm-${user.id}`}
               className="flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-medium text-brand-foreground shadow-[0_8px_20px_-8px_var(--primary)]"
@@ -138,8 +216,8 @@ export function MemberView({ data }: { data: MemberData }) {
           <div className="px-5 pb-5">
             <YearHeat days={heat.days} mobileMonths={3} />
             <div className="mt-5 grid grid-cols-3 gap-2 text-center">
-              <Fact label="En iyi ay" value={facts.bestMonth} sub={`${facts.bestTotal} iz`} />
-              <Fact label="En yoğun gün" value={facts.busiestDay} />
+              <Fact label="En iyi ay" value={heat.total ? facts.bestMonth : "—"} sub={heat.total ? `${facts.bestTotal} iz` : undefined} />
+              <Fact label="En yoğun gün" value={heat.total ? facts.busiestDay : "—"} />
               <Fact label="Aktif gün ortalaması" value={`${facts.avg} iz`} />
             </div>
             <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
@@ -154,7 +232,13 @@ export function MemberView({ data }: { data: MemberData }) {
           <CardHeader title="Verimli saatler" icon={Clock} />
           <div className="px-5 pb-5">
             <p className="mb-4 text-sm">
-              En çok iş <span className="font-semibold text-primary">{peakOf(heat.hours)}</span> kapanıyor.
+              {heat.total ? (
+                <>
+                  En çok iş <span className="font-semibold text-primary">{peakOf(heat.hours)}</span> kapanıyor.
+                </>
+              ) : (
+                <span className="text-muted-foreground">Henüz yeterli iz yok; ilk raporlar geldikçe dolacak.</span>
+              )}
             </p>
             <HourHeat hours={heat.hours} />
             <p className="mt-3 text-xs text-muted-foreground">Rapor ve görev kapanış saatlerinden hesaplanır.</p>
@@ -194,7 +278,7 @@ export function MemberView({ data }: { data: MemberData }) {
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
-              {data.projects.map((p) => (
+              {projects.map((p) => (
                 <Link
                   key={p.id}
                   href={`/projeler/${p.id}`}
@@ -207,6 +291,21 @@ export function MemberView({ data }: { data: MemberData }) {
           </div>
         </Card>
       </div>
+      <Sheet open={editing} onClose={() => setEditing(false)} title="Kişiyi düzenle">
+        {editing && (
+          <MemberForm
+            initial={user}
+            takenEmails={takenEmails}
+            submitLabel="Kaydet"
+            onCancel={() => setEditing(false)}
+            onSubmit={(d) => {
+              updateMember(user.id, d);
+              setEditing(false);
+              toast("Bilgiler güncellendi");
+            }}
+          />
+        )}
+      </Sheet>
     </div>
   );
 }

@@ -124,16 +124,27 @@ function SwipeCard({
             </button>
           </div>
 
-          {/* Damgalar */}
-          <motion.span style={{ opacity: approve }} className="pointer-events-none absolute top-6 left-6 -rotate-12 rounded-xl border-[3px] border-success px-3 py-1 font-display text-2xl font-bold tracking-wider text-success">
-            ONAYLA
-          </motion.span>
-          <motion.span style={{ opacity: reject }} className="pointer-events-none absolute top-6 right-6 rotate-12 rounded-xl border-[3px] border-destructive px-3 py-1 font-display text-2xl font-bold tracking-wider text-destructive">
-            DÜZELT
-          </motion.span>
-          <motion.span style={{ opacity: later }} className="pointer-events-none absolute bottom-24 left-1/2 -translate-x-1/2 rounded-xl border-[3px] border-info px-3 py-1 font-display text-2xl font-bold tracking-wider text-info">
-            SONRA
-          </motion.span>
+          {/* Damgalar — kartın ortasında, içeriği kapatmadan okunur */}
+          <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center">
+            {(
+              [
+                { o: approve, label: "ONAYLA", cls: "-rotate-12 border-success text-success" },
+                { o: reject, label: "DÜZELT", cls: "rotate-12 border-destructive text-destructive" },
+                { o: later, label: "SONRA", cls: "-rotate-3 border-info text-info" },
+              ] as const
+            ).map((st) => (
+              <motion.span
+                key={st.label}
+                style={{ opacity: st.o, scale: st.o }}
+                className={cn(
+                  "col-start-1 row-start-1 rounded-2xl border-4 bg-card/90 px-5 py-1.5 font-display text-4xl font-bold tracking-[0.12em] shadow-soft backdrop-blur-sm",
+                  st.cls,
+                )}
+              >
+                {st.label}
+              </motion.span>
+            ))}
+          </div>
           <motion.div style={{ opacity: approve }} className="pointer-events-none absolute inset-0 bg-success/8" />
           <motion.div style={{ opacity: reject }} className="pointer-events-none absolute inset-0 bg-destructive/8" />
         </div>

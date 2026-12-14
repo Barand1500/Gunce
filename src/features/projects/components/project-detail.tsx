@@ -10,23 +10,26 @@ import { ProgressRing } from "@/components/ui/progress";
 import { formatDate, relativeTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { ProjectData } from "@/server/repo";
-import type { TaskStatus } from "@/server/types";
-import { useWorkspace } from "@/stores/workspace";
+import { useMergedTasks, useMergedUsers } from "@/stores/workspace";
 import { ease } from "@/theme/motion";
 import { TASK_COLUMNS } from "@/features/tasks/constants";
 import { daysLeft, STATUS } from "./project-card";
 
 export function ProjectDetail({ data }: { data: ProjectData }) {
-  const { project: p, users, now } = data;
-  const overrides = useWorkspace((s) => s.taskStatus);
-  const tasks = data.tasks.map((t) => ({ ...t, status: (overrides[t.id] ?? t.status) as TaskStatus }));
-  const members = p.memberIds.map((id) => users.find((u) => u.id === id)!);
+  const { project: p, now } = data;
+  // İstemcide eklenen/düzenlenen görevler ve kişiler de dahil
+  const users = useMergedUsers(data.users, (u) => u);
+  const tasks = useMergedTasks(data.tasks).filter((t) => t.projectId === p.id);
+  const members = p.memberIds.map((id) => users.find((u) => u.id === id)).filter((u) => !!u);
   const left = daysLeft(p.dueDate, now);
   const nextMilestone = p.milestones.findIndex((m) => !m.doneAt);
 
   return (
     <div className="space-y-5">
-      <Link href="/projeler" className="inline-flex items-center gap-1.5 pt-2 text-sm text-muted-foreground transition-colors hover:text-foreground lg:pt-0">
+      <Link
+        href="/projeler"
+        className="inline-flex items-center gap-1.5 pt-2 text-sm text-muted-foreground transition-colors hover:text-foreground lg:pt-0"
+      >
         <ArrowLeft className="size-4" /> Projeler
       </Link>
 
@@ -35,9 +38,14 @@ export function ProjectDetail({ data }: { data: ProjectData }) {
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6, ease: ease.out }}
-        className="relative overflow-hidden rounded-3xl border border-border bg-card p-6 shadow-soft lg:p-8"
+        className="shadow-soft relative overflow-hidden rounded-3xl border border-border bg-card p-6 lg:p-8"
       >
-        <div className={cn("pointer-events-none absolute -top-24 -right-24 size-80 rounded-full opacity-20 blur-3xl", projectBg[p.color])} />
+        <div
+          className={cn(
+            "pointer-events-none absolute -top-24 -right-24 size-80 rounded-full opacity-20 blur-3xl",
+            projectBg[p.color],
+          )}
+        />
         <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -50,10 +58,16 @@ export function ProjectDetail({ data }: { data: ProjectData }) {
               <span className="flex items-center gap-2 text-muted-foreground">
                 <CalendarDays className="size-4" />
                 <span suppressHydrationWarning>
-                  {formatDate(p.startDate)} – {formatDate(p.dueDate, { day: "numeric", month: "short", year: "numeric" })}
+                  {formatDate(p.startDate)} –{" "}
+                  {formatDate(p.dueDate, { day: "numeric", month: "short", year: "numeric" })}
                 </span>
               </span>
-              <span className={cn("font-medium", p.status !== "DONE" && left <= 10 ? "text-warning" : "text-muted-foreground")}>
+              <span
+                className={cn(
+                  "font-medium",
+                  p.status !== "DONE" && left <= 10 ? "text-warning" : "text-muted-foreground",
+                )}
+              >
                 {p.status === "DONE" ? "Teslim edildi" : left >= 0 ? `${left} gün kaldı` : `${-left} gün gecikti`}
               </span>
               <span className="flex items-center gap-2">
@@ -94,10 +108,14 @@ export function ProjectDetail({ data }: { data: ProjectData }) {
                         !done && !current && "border-border bg-card text-muted-foreground",
                       )}
                     >
-                      {current && <span className="absolute inset-0 animate-ping rounded-full border-2 border-primary opacity-40" />}
+                      {current && (
+                        <span className="absolute inset-0 animate-ping rounded-full border-2 border-primary opacity-40" />
+                      )}
                       {done ? <Check className="size-4" strokeWidth={3} /> : i + 1}
                     </motion.span>
-                    <p className={cn("mt-2 text-sm font-medium", !done && !current && "text-muted-foreground")}>{m.title}</p>
+                    <p className={cn("mt-2 text-sm font-medium", !done && !current && "text-muted-foreground")}>
+                      {m.title}
+                    </p>
                     <p className="text-xs text-muted-foreground" suppressHydrationWarning>
                       {formatDate(m.doneAt ?? m.dueDate)}
                     </p>
@@ -122,8 +140,20 @@ export function ProjectDetail({ data }: { data: ProjectData }) {
       <div className="grid gap-5 lg:grid-cols-12">
         {/* Görevler */}
         <Card className="lg:col-span-5">
-          <CardHeader title="Görevler" action={<Link href="/gorevler" className="text-xs font-medium text-primary hover:underline">Panoya git</Link>} />
+          <CardHeader
+            title="Görevler"
+            action={
+              <Link href="/gorevler" className="text-xs font-medium text-primary hover:underline">
+                Panoya git
+              </Link>
+            }
+          />
           <div className="space-y-5 p-5">
+            {!tasks.length && (
+              <p className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
+                Henüz görev yok. Görevler panosundan bu projeye görev ekleyebilirsin.
+              </p>
+            )}
             {TASK_COLUMNS.map((col) => {
               const list = tasks.filter((t) => t.status === col.id);
               if (!list.length) return null;
@@ -136,11 +166,18 @@ export function ProjectDetail({ data }: { data: ProjectData }) {
                   </p>
                   <ul className="space-y-1.5">
                     {list.map((t) => {
-                      const a = users.find((u) => u.id === t.assigneeId)!;
+                      const a = users.find((u) => u.id === t.assigneeId);
                       return (
                         <li key={t.id} className="flex items-center gap-3 rounded-xl border border-border px-3 py-2.5">
-                          <span className={cn("flex-1 text-sm", t.status === "DONE" && "text-muted-foreground line-through")}>{t.title}</span>
-                          <Avatar name={a.name} size="xs" />
+                          <span
+                            className={cn(
+                              "flex-1 text-sm",
+                              t.status === "DONE" && "text-muted-foreground line-through",
+                            )}
+                          >
+                            {t.title}
+                          </span>
+                          {a && <Avatar name={a.name} size="xs" />}
                         </li>
                       );
                     })}
@@ -156,8 +193,14 @@ export function ProjectDetail({ data }: { data: ProjectData }) {
           <CardHeader title="Son aktiviteler" />
           <ol className="relative p-5">
             <span className="absolute top-7 bottom-7 left-[2.05rem] w-px bg-border" />
+            {!data.reports.length && (
+              <li className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
+                Bu projeye bağlı rapor henüz yok.
+              </li>
+            )}
             {data.reports.map((r, i) => {
-              const u = users.find((x) => x.id === r.userId)!;
+              const u = users.find((x) => x.id === r.userId);
+              if (!u) return null;
               return (
                 <motion.li
                   key={r.id}

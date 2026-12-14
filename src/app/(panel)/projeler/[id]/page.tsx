@@ -1,8 +1,8 @@
-import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ClientProject } from "@/features/projects/components/client-project";
 import { ProjectDetail } from "@/features/projects/components/project-detail";
-import { getProject } from "@/server/repo";
+import { getBoard, getProject } from "@/server/repo";
 
 export default function ProjectPage({ params }: PageProps<"/projeler/[id]">) {
   return (
@@ -26,6 +26,7 @@ export default function ProjectPage({ params }: PageProps<"/projeler/[id]">) {
 async function Project({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const data = await getProject(id);
-  if (!data) notFound();
-  return <ProjectDetail data={data} />;
+  if (data) return <ProjectDetail data={data} />;
+  // Sunucuda yoksa bu tarayıcıda oluşturulmuş olabilir (veritabanı gelene kadar)
+  return <ClientProject id={id} base={await getBoard()} />;
 }

@@ -1,8 +1,16 @@
 "use client";
 
 import { motion } from "motion/react";
-import { ArrowUpRight, Flame, Footprints, Users } from "lucide-react";
+import { ArrowUpRight, Flame, Footprints, Sparkles, UserPlus, Users } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { useShell } from "@/components/shell/shell-context";
+import { Button } from "@/components/ui/button";
+import { Sheet } from "@/components/ui/sheet";
+import { useWorkspace } from "@/stores/workspace";
+import { emptyDays } from "../empty-heat";
+import { MemberForm, type MemberDraft } from "./member-form";
 import { Avatar } from "@/components/ui/avatar";
 import { Card } from "@/components/ui/card";
 import type { TeamData } from "@/server/repo";
@@ -25,18 +33,45 @@ function thisMonth(days: { date: string; count: number }[]) {
 
 /** Ekip: herkesin kartı ve son aylardaki izi. */
 export function TeamView({ data }: { data: TeamData }) {
+  const { viewer } = useShell();
+  const router = useRouter();
+  const [adding, setAdding] = useState(false);
+  const added = useWorkspace((s) => s.addedMembers);
+  const patches = useWorkspace((s) => s.memberPatches);
+  const removed = useWorkspace((s) => s.removedMemberIds);
+  const addMember = useWorkspace((s) => s.addMember);
+  const toast = useWorkspace((s) => s.toast);
+  const canManage = viewer.role !== "EMPLOYEE";
+
+  // Sunucudaki ekip + bu tarayıcıda eklenenler (düzenlemeler uygulanmış, çıkarılanlar hariç)
+  const members = [
+    ...data.members,
+    ...added.map((u) => ({ user: u, days: emptyDays(data.now, 84), streak: 0, total: 0, isNew: true })),
+  ]
+    .filter((m) => !removed.includes(m.user.id))
+    .map((m) => ({ ...m, user: { ...m.user, ...patches[m.user.id] } }));
+
   const online = data.presence.filter(
-    (p) => p.status !== "OFFLINE" && data.members.some((m) => m.user.id === p.userId),
+    (p) => p.status !== "OFFLINE" && members.some((m) => m.user.id === p.userId),
   ).length;
-  const monthAll = data.members.reduce((a, m) => a + thisMonth(m.days), 0);
-  const top = [...data.members].sort((a, b) => b.streak - a.streak)[0];
+  const monthAll = members.reduce((a, m) => a + thisMonth(m.days), 0);
+  const top = [...members].sort((a, b) => b.streak - a.streak)[0];
+
+  const create = (d: MemberDraft) => {
+    const id = `u-${Date.now().toString(36)}`;
+    addMember({ ...d, id });
+    setAdding(false);
+    toast(`${d.name.split(" ")[0]} ekibe katıldı 🎉`);
+    router.push(`/ekip/${id}`);
+  };
+  const takenEmails = members.map((m) => m.user.email.toLocaleLowerCase("tr"));
 
   return (
     <div className="space-y-5">
       {/* Araç satırı: ekip özeti */}
       <div className="flex flex-wrap items-center gap-2">
         <Chip icon={Users}>
-          <b className="font-semibold text-foreground">{data.members.length}</b> kişi ·{" "}
+          <b className="font-semibold text-foreground">{members.length}</b> kişi ·{" "}
           <b className="font-semibold text-success">{online}</b> çevrimiçi
         </Chip>
         <Chip icon={Footprints}>
@@ -48,10 +83,16 @@ export function TeamView({ data }: { data: TeamData }) {
           </Chip>
         )}
         <Legend className="ml-auto hidden sm:flex" />
+        {canManage && (
+          <Button size="sm" onClick={() => setAdding(true)} className="ml-auto rounded-full sm:ml-0">
+            <UserPlus className="size-4" />
+            Kişi ekle
+          </Button>
+        )}
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {data.members.map((m, i) => {
+        {members.map((m, i) => {
           const p = data.presence.find((x) => x.userId === m.user.id);
           const month = thisMonth(m.days);
           const recent = m.days.reduce((a, d) => a + d.count, 0);
@@ -84,6 +125,12 @@ export function TeamView({ data }: { data: TeamData }) {
                       </p>
                       <p className="truncate text-xs text-muted-foreground">{m.user.title}</p>
                     </div>
+                    {"isNew" in m && (
+                      <span className="flex items-center gap-1 rounded-full bg-success/12 px-2.5 py-1 text-xs font-semibold text-success">
+                        <Sparkles className="size-3.5" />
+                        Yeni
+                      </span>
+                    )}
                     {m.streak > 0 && (
                       <span
                         className="flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary"
@@ -114,6 +161,17 @@ export function TeamView({ data }: { data: TeamData }) {
       <p className="text-center text-xs text-muted-foreground">
         Her kare bir gün: girilen rapor ve tamamlanan görevler. Hafta sonu boş kalırsa seri bozulmaz.
       </p>
+
+      <Sheet open={adding} onClose={() => setAdding(false)} title="Ekibe kişi ekle">
+        {adding && (
+          <MemberForm
+            takenEmails={takenEmails}
+            submitLabel="Ekibe ekle"
+            onSubmit={create}
+            onCancel={() => setAdding(false)}
+          />
+        )}
+      </Sheet>
     </div>
   );
 }

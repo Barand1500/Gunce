@@ -46,10 +46,15 @@ export function ProjectCard({
     >
       <Link
         href={`/projeler/${p.id}`}
-        className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card p-5 shadow-soft transition-shadow hover:shadow-[0_20px_50px_-20px_rgb(var(--shadow-color)/0.3)]"
+        className="group shadow-soft relative flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card p-5 transition-shadow hover:shadow-[0_20px_50px_-20px_rgb(var(--shadow-color)/0.3)]"
       >
         {/* Proje renginde köşe ışığı */}
-        <div className={cn("pointer-events-none absolute -top-16 -right-16 size-40 rounded-full opacity-15 blur-2xl transition-opacity group-hover:opacity-30", projectBg[p.color])} />
+        <div
+          className={cn(
+            "pointer-events-none absolute -top-16 -right-16 size-40 rounded-full opacity-15 blur-2xl transition-opacity group-hover:opacity-30",
+            projectBg[p.color],
+          )}
+        />
 
         <div className="relative flex items-start justify-between gap-3">
           <div className="min-w-0">
@@ -67,7 +72,12 @@ export function ProjectCard({
           </span>
           <Badge tone={STATUS[p.status].tone}>{STATUS[p.status].label}</Badge>
         </div>
-        <Progress value={p.progress} className="relative mt-2.5" barClassName={projectBg[p.color]} delay={0.2 + index * 0.05} />
+        <Progress
+          value={p.progress}
+          className="relative mt-2.5"
+          barClassName={projectBg[p.color]}
+          delay={0.2 + index * 0.05}
+        />
 
         <div className="relative mt-5 flex items-center justify-between gap-3">
           <AvatarStack names={members} size="xs" />
@@ -82,7 +92,10 @@ export function ProjectCard({
           </span>
         </div>
         {extra}
-        <p className="relative mt-3 border-t border-border pt-3 text-[11px] text-muted-foreground" suppressHydrationWarning>
+        <p
+          className="relative mt-3 border-t border-border pt-3 text-[11px] text-muted-foreground"
+          suppressHydrationWarning
+        >
           Son güncelleme {relativeTime(p.updatedAt, now)}
         </p>
       </Link>

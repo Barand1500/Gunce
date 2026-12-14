@@ -14,7 +14,11 @@ export function PriorityBars({ priority }: { priority: Task["priority"] }) {
   return (
     <span className={cn("flex items-end gap-[2px]", p.className)} title={`Öncelik: ${p.label}`}>
       {[1, 2, 3, 4].map((i) => (
-        <span key={i} className={cn("w-[3px] rounded-full", i <= p.bars ? "bg-current" : "bg-muted")} style={{ height: 4 + i * 2.5 }} />
+        <span
+          key={i}
+          className={cn("w-[3px] rounded-full", i <= p.bars ? "bg-current" : "bg-muted")}
+          style={{ height: 4 + i * 2.5 }}
+        />
       ))}
     </span>
   );
@@ -30,7 +34,12 @@ const PRIORITY_CHIP: Record<Task["priority"], string> = {
 
 export function PriorityChip({ priority }: { priority: Task["priority"] }) {
   return (
-    <span className={cn("inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium", PRIORITY_CHIP[priority])}>
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium",
+        PRIORITY_CHIP[priority],
+      )}
+    >
       <Flag className="size-3" />
       {PRIORITY[priority].label}
     </span>
@@ -53,7 +62,10 @@ function Ring({ value }: { value: number }) {
         strokeLinecap="round"
         strokeDasharray={c}
         strokeDashoffset={c * (1 - value / 100)}
-        className={cn("transition-[stroke-dashoffset] duration-700", value >= 100 ? "stroke-success" : "stroke-foreground/70")}
+        className={cn(
+          "transition-[stroke-dashoffset] duration-700",
+          value >= 100 ? "stroke-success" : "stroke-foreground/70",
+        )}
       />
     </svg>
   );
@@ -65,7 +77,8 @@ function dueInfo(t: Task, now: string) {
   if (!t.dueDate || t.status === "DONE") return null;
   const key = (iso: string) => formatDate(iso, { year: "numeric", month: "2-digit", day: "2-digit" });
   if (key(t.dueDate) === key(now)) return { label: "Bugün", className: "text-warning font-medium" };
-  if (key(t.dueDate) === key(new Date(Date.parse(now) + DAY).toISOString())) return { label: "Yarın", className: "text-warning font-medium" };
+  if (key(t.dueDate) === key(new Date(Date.parse(now) + DAY).toISOString()))
+    return { label: "Yarın", className: "text-warning font-medium" };
   if (Date.parse(t.dueDate) < Date.parse(now)) return { label: "Gecikti", className: "text-destructive font-semibold" };
   return { label: formatDate(t.dueDate), className: "text-muted-foreground" };
 }
