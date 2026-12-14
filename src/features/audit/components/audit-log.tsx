@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, History, Lock, Search } from "lucide-react";
+import { Download, History, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { useNow } from "@/hooks/use-now";
@@ -146,11 +146,6 @@ export function AuditLog({ now }: { now: string }) {
         </div>
       )}
 
-      <p className="flex items-start gap-2 rounded-xl bg-muted/60 px-3.5 py-3 text-xs text-muted-foreground">
-        <Lock className="mt-0.5 size-3.5 shrink-0" />
-        Şimdilik bu tarayıcıda tutuluyor (son 1000 kayıt). Gerçek sistemde kayıtlar sunucuda saklanacak ve kimse —
-        patron dahil — silemeyecek ya da değiştiremeyecek.
-      </p>
     </div>
   );
 }
