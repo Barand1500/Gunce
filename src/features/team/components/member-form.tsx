@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Copy, Eye, EyeOff, KeyRound, Mail, RefreshCw } from "lucide-react";
+import { Check, Copy, Eye, EyeOff, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { AvatarGrid } from "@/components/avatars/avatar-picker";
 import { Avatar } from "@/components/ui/avatar";
@@ -79,7 +79,10 @@ export function MemberForm({
     name: name.trim().split(/\s+/).length < 2,
     email: !EMAIL.test(mail) ? "Geçerli bir e-posta yaz" : takenEmails.includes(mail) ? "Bu e-posta zaten kayıtlı" : "",
     title: !title.trim(),
-    password: withPassword && pwMode === "manual" && password.length < 8,
+    password:
+      withPassword && password.length > 0 && password.length < 8
+        ? true
+        : withPassword && pwMode === "manual" && !password,
   };
   const invalid = errors.name || !!errors.email || errors.title || errors.password;
   const score = strength(password);
@@ -100,7 +103,14 @@ export function MemberForm({
         e.preventDefault();
         setTried(true);
         if (invalid) return;
-        const draft = { name: name.trim().replace(/\s+/g, " "), email: mail, title: title.trim(), role, branchId, avatar };
+        const draft = {
+          name: name.trim().replace(/\s+/g, " "),
+          email: mail,
+          title: title.trim(),
+          role,
+          branchId,
+          avatar,
+        };
         if (!withPassword) return onSubmit(draft);
         const pw = pwMode === "email" ? password || generatePassword() : password;
         onSubmit(draft, { mode: pwMode, password: pw, mustChange });
@@ -144,14 +154,93 @@ export function MemberForm({
         </div>
       </div>
 
-      <div>
-        <Label className={tried && errors.title ? "text-destructive" : undefined}>Unvan</Label>
-        <TextInput
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder="Ör. Frontend Geliştirici"
-          className={tried && errors.title ? "border-destructive" : undefined}
-        />
+      <div className={cn("grid gap-4", withPassword && "sm:grid-cols-2")}>
+        <div>
+          <Label className={tried && errors.title ? "text-destructive" : undefined}>Unvan</Label>
+          <TextInput
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="Ör. Frontend Geliştirici"
+            className={tried && errors.title ? "border-destructive" : undefined}
+          />
+        </div>
+        {withPassword && (
+          <div>
+            <Label className={tried && errors.password ? "text-destructive" : undefined}>
+              {tried && errors.password ? "En az 8 karakter" : "İlk şifre"}
+            </Label>
+            <div className="relative">
+              <TextInput
+                type={showPw ? "text" : "password"}
+                value={password}
+                autoComplete="new-password"
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  setCopied(false);
+                }}
+                placeholder="En az 8 karakter"
+                className={cn("pr-[5.5rem] font-mono", tried && errors.password && "border-destructive")}
+              />
+              <div className="absolute inset-y-0 right-1.5 flex items-center">
+                {[
+                  { label: "Rastgele oluştur", icon: RefreshCw, on: regenerate },
+                  {
+                    label: "Kopyala",
+                    icon: copied ? Check : Copy,
+                    on: () => {
+                      if (!password) return;
+                      void navigator.clipboard?.writeText(password);
+                      setCopied(true);
+                    },
+                  },
+                  { label: showPw ? "Gizle" : "Göster", icon: showPw ? EyeOff : Eye, on: () => setShowPw((v) => !v) },
+                ].map((x) => (
+                  <button
+                    key={x.label}
+                    type="button"
+                    onClick={x.on}
+                    aria-label={x.label}
+                    title={x.label}
+                    className="grid size-7 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  >
+                    <x.icon className={cn("size-3.5", x.icon === Check && "text-success")} />
+                  </button>
+                ))}
+              </div>
+              {/* İnce güç çizgisi */}
+              {password && (
+                <span
+                  className={cn(
+                    "absolute inset-x-4 -bottom-px h-0.5 rounded-full transition-all",
+                    score <= 1 ? "bg-destructive" : score === 2 ? "bg-warning" : "bg-success",
+                  )}
+                  style={{ right: `calc(1rem + ${(4 - score) * 20}%)` }}
+                  title={STRENGTH[score]}
+                />
+              )}
+            </div>
+            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+              <label className="flex cursor-pointer items-center gap-1.5">
+                <input
+                  type="checkbox"
+                  checked={pwMode === "email"}
+                  onChange={(e) => choose(e.target.checked ? "email" : "manual")}
+                  className="size-3.5 accent-[var(--primary)]"
+                />
+                E-postayla gönder
+              </label>
+              <label className="flex cursor-pointer items-center gap-1.5">
+                <input
+                  type="checkbox"
+                  checked={mustChange}
+                  onChange={(e) => setMustChange(e.target.checked)}
+                  className="size-3.5 accent-[var(--primary)]"
+                />
+                İlk girişte değiştirsin
+              </label>
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -178,103 +267,6 @@ export function MemberForm({
           />
         </div>
       </div>
-
-      {withPassword && (
-        <div className="space-y-3 rounded-2xl border border-input bg-card/70 p-4">
-          <div className="flex items-center gap-2">
-            <KeyRound className="size-4 text-primary" />
-            <p className="text-sm font-semibold">İlk giriş şifresi</p>
-          </div>
-          <Segmented
-            value={pwMode}
-            onChange={choose}
-            options={[
-              { value: "manual", label: "Ben belirleyeyim" },
-              { value: "email", label: "Rastgele, e-postayla gönder" },
-            ]}
-          />
-
-          <div>
-            <Label className={tried && errors.password ? "text-destructive" : undefined}>
-              {tried && errors.password ? "En az 8 karakter olmalı" : pwMode === "email" ? "Oluşturulan şifre" : "Şifre"}
-            </Label>
-            <div className="flex gap-2">
-              <div className="relative flex-1">
-                <TextInput
-                  type={showPw ? "text" : "password"}
-                  value={password}
-                  readOnly={pwMode === "email"}
-                  autoComplete="new-password"
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="En az 8 karakter"
-                  className={cn("pr-10 font-mono", tried && errors.password && "border-destructive")}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPw((v) => !v)}
-                  aria-label={showPw ? "Şifreyi gizle" : "Şifreyi göster"}
-                  className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                >
-                  {showPw ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                </button>
-              </div>
-              <Button type="button" variant="outline" onClick={regenerate} aria-label="Rastgele oluştur" title="Rastgele oluştur">
-                <RefreshCw className="size-4" />
-              </Button>
-              {password && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  aria-label="Kopyala"
-                  title="Kopyala"
-                  onClick={() => {
-                    void navigator.clipboard?.writeText(password);
-                    setCopied(true);
-                  }}
-                >
-                  {copied ? <Check className="size-4 text-success" /> : <Copy className="size-4" />}
-                </Button>
-              )}
-            </div>
-            {password && (
-              <div className="mt-2 flex items-center gap-2">
-                <div className="flex flex-1 gap-1">
-                  {[0, 1, 2, 3].map((i) => (
-                    <span
-                      key={i}
-                      className={cn(
-                        "h-1 flex-1 rounded-full bg-muted transition-colors",
-                        i < score && (score <= 1 ? "bg-destructive" : score === 2 ? "bg-warning" : "bg-success"),
-                      )}
-                    />
-                  ))}
-                </div>
-                <span className="text-[11px] text-muted-foreground">{STRENGTH[score]}</span>
-              </div>
-            )}
-          </div>
-
-          {pwMode === "email" && (
-            <p className="flex items-start gap-2 rounded-xl bg-muted/60 p-2.5 text-xs text-muted-foreground">
-              <Mail className="mt-0.5 size-3.5 shrink-0" />
-              <span>
-                Giriş bağlantısı ve şifre <b className="text-foreground">{mail || "kişinin e-postasına"}</b> gönderilecek. E-posta
-                ayarı (SMTP) bağlanana kadar sıraya alınır; şifreyi kopyalayıp elden de iletebilirsin.
-              </span>
-            </p>
-          )}
-
-          <label className="flex cursor-pointer items-center gap-2.5 text-sm">
-            <input
-              type="checkbox"
-              checked={mustChange}
-              onChange={(e) => setMustChange(e.target.checked)}
-              className="size-4 accent-[var(--primary)]"
-            />
-            İlk girişte şifresini değiştirsin
-          </label>
-        </div>
-      )}
 
       <div>
         <Label>Avatar</Label>
