@@ -7,6 +7,8 @@ import { Select } from "@/components/ui/select";
 import { TimeSelect } from "@/components/ui/time-select";
 import { cn } from "@/lib/utils";
 import { hoursFor, useSettings, type DayHours, type WorkHours } from "@/stores/settings";
+import type { Payday } from "@/features/calendar/payday";
+import { PaydayRow } from "./payday-row";
 import { Chips, DAY_NAMES, DayRuler, Field, FieldGrid, Panel, Warn, dayPhrase, useAutosave } from "./parts";
 
 const LUNCH = [0, 30, 45, 60, 90];
@@ -24,7 +26,7 @@ type DayMode = "std" | "own" | "off";
 const modeOf = (w: WorkHours, i: number): DayMode => (!w.days.includes(i) ? "off" : w.exceptions?.[i] ? "own" : "std");
 
 /** Çalışma saatleri: cetvel, standart gün (mesai + öğle yan yana) ve günlere göre hafta */
-export function WorkTab() {
+export function WorkTab({ payday, now }: { payday?: Payday; now: string }) {
   const work = useSettings((s) => s.work);
   const save = useSettings((s) => s.setWork);
   const check = (w: WorkHours) => {
@@ -260,6 +262,10 @@ export function WorkTab() {
           <Warn>{problem}</Warn>
         </div>
       )}
+
+      <div className="mt-2 border-t border-border/70">
+        <PaydayRow initial={payday} now={now} />
+      </div>
     </Panel>
   );
 }

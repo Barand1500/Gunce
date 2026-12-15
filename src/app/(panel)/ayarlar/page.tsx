@@ -4,6 +4,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { SettingsView } from "@/features/settings/components/settings-view";
 import { requireRole } from "@/server/auth/session";
 import { getFiles } from "@/server/repo";
+import { getPayday } from "@/features/calendar/server";
 
 export const metadata: Metadata = { title: "Ayarlar" };
 
@@ -29,6 +30,6 @@ async function Content() {
   // Ayarlar yalnızca patrona açık (sunucuda kontrol)
   await requireRole("OWNER");
   // Depolama gerçek kullanımı göstersin diye dosyalar gelir (şubelerin kişileri kabuktan okunur)
-  const { files, projects, now, users } = await getFiles();
-  return <SettingsView files={files} projects={projects} now={now} people={users} />;
+  const [{ files, projects, now, users }, payday] = await Promise.all([getFiles(), getPayday()]);
+  return <SettingsView files={files} projects={projects} now={now} people={users} payday={payday} />;
 }

@@ -1,4 +1,5 @@
 import {
+  CalendarDays,
   CalendarRange,
   FolderOpen,
   Gamepad2,
@@ -30,6 +31,7 @@ export type ModuleMeta = {
 
 export const MODULES: ModuleMeta[] = [
   { id: "masam", label: "Masam", icon: NotebookPen, group: "work", line: "Herkesin kendine ait notları ve yapılacakları.", also: "Alt+N hızlı not ve saatli hatırlatmalar da kapanır." },
+  { id: "takvim", label: "Takvim", icon: CalendarDays, group: "work", line: "Kişisel notlar, şirket etkinlikleri, toplantılar ve maaş günü tek takvimde.", also: "Takvim hatırlatmaları da durur." },
   { id: "cizelge", label: "Çizelge", icon: CalendarRange, group: "work", line: "Kim, ne zaman, neyle meşgul.", also: "Paneldeki ve kenardaki \"sıradaki\" bağlantıları görevlere gider." },
   { id: "onay", label: "Hızlı onay", icon: Layers, group: "work", line: "Raporları sağa kaydırıp onaylamak.", also: "Raporlar yine Akış'ta onaylanır." },
   { id: "dosyalar", label: "Dosyalar", icon: FolderOpen, group: "work", line: "Raporlardan ve projelerden gelen her şey, tek yerde.", also: "Sohbet ekleri kalıcı kaydedilemez, süresi dolunca silinir." },

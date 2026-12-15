@@ -181,3 +181,30 @@ model Setting {
 
   @@map("setting")
 }
+
+/// Takvim kayıtları: kişisel notlar (SELF — yalnızca yazan görür), şirket etkinlikleri ve toplantılar.
+/// audience: SELF | ALL | BRANCH (branchId) | PEOPLE (peopleIds). Tüm gün kayıtlarında start/end "YYYY-MM-DD",
+/// saatli kayıtlarda ISO tutulur. Görev teslimleri, maaş günü ve tatiller saklanmaz; okunurken üretilir.
+model CalendarEvent {
+  id          String    @id @db.VarChar(36)
+  kind        String    @db.VarChar(12)
+  audience    String    @db.VarChar(12)
+  branchId    String?   @db.VarChar(36)
+  peopleIds   Json?
+  createdById String    @db.VarChar(36)
+  title       String    @db.VarChar(160)
+  note        String?   @db.Text
+  start       String    @db.VarChar(32)
+  end         String?   @db.VarChar(32)
+  allDay      Boolean   @default(false)
+  color       String    @db.VarChar(16)
+  remindAt    DateTime?
+  remindedFor Json?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([createdById])
+  @@index([audience, start])
+  @@index([remindAt])
+  @@map("calendar_event")
+}

@@ -5,7 +5,8 @@ import { isDemo } from "./auth/auth";
 import { demo, demoExtraUsers } from "./auth/demo";
 import { securityNotifications } from "./auth/security";
 import { getCurrentUser, getSession, requireRole } from "./auth/session";
-import { buildMockData, mockDecisions } from "./mock/data";
+import { branches as mockBranches, buildMockData, mockDecisions } from "./mock/data";
+import { getPayday, listEvents } from "@/features/calendar/server";
 import { hoursFor } from "@/features/quiet/server";
 import { heatFor } from "./mock/heat";
 import { canManageProject } from "./auth/permissions";
@@ -402,3 +403,43 @@ export type ProjectsData = Awaited<ReturnType<typeof getProjects>>;
 export type ProjectData = NonNullable<Awaited<ReturnType<typeof getProject>>>;
 export type BoardData = Awaited<ReturnType<typeof getBoard>>;
 export type ShellData = Awaited<ReturnType<typeof getShellData>>;
+
+/**
+ * Takvim: kişinin görebildiği kayıtlar (kendi notları, şirket etkinlikleri, davet edildiği toplantılar)
+ * ve kendiliğinden gelenlerin ham verisi (kendi görev teslimleri, projelerinin aşamaları, bugünkü toplantı
+ * blokları, maaş günü ayarı). Başkasının kişisel notu buraya hiç girmez (bkz. features/calendar/server.ts).
+ */
+export async function getCalendar() {
+  const d = await load();
+  const { scope, viewer } = d;
+  const viewOnly = scope.viewOnly;
+  const [events, payday] = await Promise.all([listEvents(viewer, { viewOnly }), getPayday()]);
+  const mine = (t: { assigneeId: string; assigneeIds?: string[] }) => t.assigneeId === viewer.id || !!t.assigneeIds?.includes(viewer.id);
+  const myProjects = scope.projects.filter((p) => p.status !== "DONE" && (p.memberIds.includes(viewer.id) || scope.level !== "self"));
+  return {
+    now: d.now,
+    viewer: { id: viewer.id, name: viewer.name, role: viewer.role, branchId: viewer.branchId },
+    viewOnly,
+    level: scope.level,
+    /** Kişi seçici ve "kim ekledi" için rehber (herkese açık bilgiler) */
+    people: d.users.map(({ id, name, title, avatar, role, branchId }) => ({ id, name, title, avatar, role, branchId })),
+    branches: mockBranches.filter((b) => b.isActive).map(({ id, name }) => ({ id, name })),
+    events,
+    tasks: scope.tasks
+      // Bitmiş görevler takvimi kalabalıklaştırmasın: yalnızca açık teslimler
+      .filter((t) => t.dueDate && mine(t) && t.status !== "DONE")
+      .map(({ id, title, dueDate, status, projectId }) => ({ id, title, dueDate: dueDate!, done: status === "DONE", projectId })),
+    milestones: myProjects.flatMap((p) =>
+      p.milestones
+        .filter((m) => m.dueDate)
+        .map((m) => ({ id: m.id, title: m.title, dueDate: m.dueDate, done: !!m.doneAt, projectId: p.id, projectName: p.name, color: p.customColor || `var(--chart-${p.color})` })),
+    ),
+    /** Bugünün çizelgesindeki kendi toplantıların */
+    meetingsToday: scope.schedule
+      .filter((b) => b.userId === viewer.id && b.kind === "MEETING")
+      .map(({ id, title, start, end }) => ({ id, title, start, end })),
+    payday,
+  };
+}
+
+export type CalendarData = Awaited<ReturnType<typeof getCalendar>>;

@@ -25,6 +25,7 @@ import { ShellProvider, type ShellValue } from "./shell-context";
 import { Sidebar } from "./sidebar";
 import { Toaster } from "./toaster";
 import { QuietQueueRunner } from "@/features/quiet/runner";
+import { CalendarReminderRunner } from "@/features/calendar/components/reminder-runner";
 import { MobileHeader, MobilePageIntro, Topbar } from "./topbar";
 import { VIEW_AS_BAR, ViewAsBanner } from "./view-as";
 
@@ -94,6 +95,7 @@ export function AppShell({ shell, children }: { shell: ShellValue; children: Rea
           <ModuleNotice />
           {/* Sessiz saatler: zamanı gelen bekleyen mesajlar hangi sayfada olunursa olunsun iletilir */}
           <QuietQueueRunner />
+          <CalendarReminderRunner disabled={viewing} />
           <Toaster />
         </div>
       </MemberAvatars>

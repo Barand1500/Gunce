@@ -8,6 +8,7 @@
 
 export const MODULE_IDS = [
   "masam",
+  "takvim",
   "cizelge",
   "onay",
   "toplanti",
@@ -41,6 +42,7 @@ export function normalizeModules(raw: unknown): ModuleState {
 /** Sayfa adresi → o sayfayı açan modül (çekirdek sayfalar için null) */
 const ROUTE_MODULE: Record<string, ModuleId> = {
   "/masam": "masam",
+  "/takvim": "takvim",
   "/cizelge": "cizelge",
   "/onay": "onay",
   "/toplanti": "toplanti",

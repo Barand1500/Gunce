@@ -22,6 +22,7 @@ import { OrbitHero, SavedInk, dayPhrase, dayRange } from "./parts";
 import { SecurityTab } from "./security-tab";
 import { StorageTab, useStorageUse } from "./storage-tab";
 import { WorkTab } from "./work-tab";
+import type { Payday } from "@/features/calendar/payday";
 
 /*
  * Ayarlar — tepede şirketin kendisi: ortada logo, etrafında ekip dönüyor;
@@ -40,9 +41,9 @@ const ALIAS: Record<string, { tab: TabId; section?: string }> = {
 };
 
 /** people: şubelerin kişileri (şube kimliğiyle) */
-type Props = { files: FileItem[]; projects: Project[]; now: string; people: User[] };
+type Props = { files: FileItem[]; projects: Project[]; now: string; people: User[]; payday?: Payday };
 
-export function SettingsView({ files, projects, now, people }: Props) {
+export function SettingsView({ files, projects, now, people, payday }: Props) {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
@@ -307,7 +308,7 @@ export function SettingsView({ files, projects, now, people }: Props) {
             >
               {tab === "sirket" && <CompanyTab people={people} />}
               {tab === "moduller" && isOwner && <ModulesTab />}
-              {tab === "mesai" && <WorkTab />}
+              {tab === "mesai" && <WorkTab payday={payday} now={now} />}
               {tab === "hatirlatma" && <NotifyTab />}
               {tab === "eposta" && <EmailTab />}
               {tab === "depolama" && <StorageTab files={files} projects={projects} now={now} />}

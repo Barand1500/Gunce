@@ -6,6 +6,7 @@ import {
   Bell,
   BellOff,
   BellRing,
+  CalendarDays,
   Check,
   CheckCheck,
   CheckCircle2,
@@ -41,6 +42,7 @@ const ICON = {
   THANKS: HandHeart,
   SECURITY: ShieldAlert,
   REQUEST: MailQuestion,
+  CALENDAR: CalendarDays,
 };
 const TONE = {
   COMMENT: "bg-info/12 text-info",
@@ -51,6 +53,7 @@ const TONE = {
   THANKS: "bg-primary/12 text-primary",
   SECURITY: "bg-destructive/12 text-destructive",
   REQUEST: "bg-info/12 text-info",
+  CALENDAR: "bg-chart-1/14 text-chart-1",
 };
 
 /** Sunucu bildirimleri + bakan kişiye gelen teşekkür notları */

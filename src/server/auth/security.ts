@@ -144,7 +144,7 @@ export async function securityNotifications(userId: string): Promise<Notificatio
     return rows.map((n) => ({
       id: n.id,
       // Sunucu bildirimleri: güvenlik uyarıları ve ekipten gelen istekler (ör. e-posta değişikliği)
-      type: n.type === "REQUEST" ? ("REQUEST" as const) : ("SECURITY" as const),
+      type: n.type === "REQUEST" ? ("REQUEST" as const) : n.type === "CALENDAR" ? ("CALENDAR" as const) : ("SECURITY" as const),
       title: n.title,
       body: n.body,
       href: n.href,
