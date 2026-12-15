@@ -3,7 +3,9 @@ import { betterAuth } from "better-auth";
 import { memoryAdapter } from "better-auth/adapters/memory";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
-import { emailOTP } from "better-auth/plugins";
+import { admin, emailOTP } from "better-auth/plugins";
+import { createAccessControl } from "better-auth/plugins/access";
+import { defaultStatements } from "better-auth/plugins/admin/access";
 import { db, hasDatabase } from "../db";
 import { demo } from "./demo";
 
@@ -19,6 +21,21 @@ import { demo } from "./demo";
  */
 
 export const isDemo = !hasDatabase;
+
+/*
+ * Better Auth "admin" eklentisi yalnızca BAKIŞ MODU için kullanılır:
+ * patron, patron olmayan birinin ekranını kısa süreliğine (1 saat) onun gözünden görebilir.
+ * Diğer yönetim uçlarının (kişi silme, rol verme…) hiçbirine yetki verilmez; bunlar Günce'nin
+ * kendi eylemleriyle ve kendi yetki tablosuyla (permissions.ts) yapılır.
+ */
+const ac = createAccessControl(defaultStatements);
+const accessRoles = {
+  OWNER: ac.newRole({ user: ["impersonate"], session: [] }),
+  MANAGER: ac.newRole({ user: [], session: [] }),
+  EMPLOYEE: ac.newRole({ user: [], session: [] }),
+};
+/** Bakış modu oturumunun ömrü (saniye) */
+export const VIEW_AS_SECONDS = 60 * 60;
 const isProd = process.env.NODE_ENV === "production";
 
 const baseURL = process.env.BETTER_AUTH_URL ?? process.env.APP_URL ?? "http://localhost:3000";
@@ -64,6 +81,7 @@ export const auth = betterAuth({
       role: { type: "string", required: false, defaultValue: "EMPLOYEE", input: false },
       title: { type: "string", required: false, defaultValue: "", input: false },
       avatar: { type: "string", required: false, input: false },
+      phone: { type: "string", required: false, input: false },
       branchId: { type: "string", required: false, input: false },
       isActive: { type: "boolean", required: false, defaultValue: true, input: false },
     },
@@ -95,6 +113,14 @@ export const auth = betterAuth({
   },
 
   plugins: [
+    admin({
+      ac,
+      roles: accessRoles,
+      defaultRole: "EMPLOYEE",
+      adminRoles: ["OWNER"], // patron başka bir patronun gözünden bakamaz
+      impersonationSessionDuration: VIEW_AS_SECONDS,
+      bannedUserMessage: "Bu hesap kapalı.",
+    }),
     emailOTP({
       otpLength: 6,
       expiresIn: 10 * 60,

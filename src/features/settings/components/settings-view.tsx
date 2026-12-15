@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { BellRing, Building2, Clock, HardDrive, History, Mail, Pencil } from "lucide-react";
+import { BellRing, Building2, Clock, HardDrive, History, LockKeyhole, Mail, Pencil } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 import { GunceMark } from "@/components/brand/gunce-logo";
@@ -12,11 +12,12 @@ import { AuditLog } from "@/features/audit/components/audit-log";
 import { formatBytes } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { FileItem, Project } from "@/server/types";
-import { GB, useSettings } from "@/stores/settings";
+import { GB, idleLabel, useSettings } from "@/stores/settings";
 import { CompanyTab, LOGO_INPUT_ID } from "./company-tab";
 import { EmailTab } from "./email-tab";
 import { NotifyTab } from "./notify-tab";
 import { OrbitHero, SavedInk, dayPhrase, dayRange } from "./parts";
+import { SecurityTab } from "./security-tab";
 import { StorageTab, useStorageUse } from "./storage-tab";
 import { WorkTab } from "./work-tab";
 
@@ -28,7 +29,7 @@ import { WorkTab } from "./work-tab";
  * TODO(Aşama 7): `Setting` tablosuna yazılacak, SMTP şifresi şifrelenerek saklanacak.
  */
 
-type TabId = "sirket" | "mesai" | "hatirlatma" | "eposta" | "depolama" | "gecmis";
+type TabId = "sirket" | "mesai" | "hatirlatma" | "eposta" | "depolama" | "guvenlik" | "gecmis";
 
 /** Eski adresler (?sekme=subeler …) yeni bölüme gider; profil artık Hesabım'da */
 const ALIAS: Record<string, { tab: TabId; section?: string }> = {
@@ -52,6 +53,7 @@ export function SettingsView({ files, projects, now, nevIds }: Props) {
   const smtp = useSettings((s) => s.smtp);
   const storage = useSettings((s) => s.storage);
   const antalya = useSettings((s) => s.antalya);
+  const idleMin = useSettings((s) => s.security.idleMin);
   const { used } = useStorageUse(files);
   const pct = Math.min(100, (used / (Math.max(storage.quotaGb, 1) * GB)) * 100);
   const pctText = `%${pct.toFixed(pct < 1 ? 1 : 0)}`;
@@ -73,6 +75,13 @@ export function SettingsView({ files, projects, now, nevIds }: Props) {
     },
     { id: "eposta", label: "E-posta", icon: Mail, sub: smtp.host || "Sunucu yok" },
     { id: "depolama", label: "Depolama", icon: HardDrive, sub: `${pctText} dolu` },
+    {
+      id: "guvenlik",
+      label: "Güvenlik",
+      icon: LockKeyhole,
+      sub: idleMin ? `${idleLabel(idleMin)} boşta kalınca kilit` : "Kilit kapalı",
+      owner: true,
+    },
     { id: "gecmis", label: "İşlem geçmişi", icon: History, sub: "Kim neyi değiştirdi", owner: true },
   ];
   const tabs = TABS.filter((t) => !t.owner || isOwner);
@@ -281,6 +290,7 @@ export function SettingsView({ files, projects, now, nevIds }: Props) {
               {tab === "hatirlatma" && <NotifyTab />}
               {tab === "eposta" && <EmailTab />}
               {tab === "depolama" && <StorageTab files={files} projects={projects} now={now} />}
+              {tab === "guvenlik" && isOwner && <SecurityTab />}
               {tab === "gecmis" && isOwner && (
                 <Card className="p-5">
                   <h2 className="mb-4 flex items-center gap-2 font-display text-[1.05rem] font-semibold tracking-tight">

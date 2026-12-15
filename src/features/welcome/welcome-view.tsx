@@ -9,6 +9,7 @@ import { ANIMAL_AVATARS, FORMAL_AVATARS, HUMAN_AVATARS, avatarById } from "@/com
 import { GunceLogo } from "@/components/brand/gunce-logo";
 import { useIntroReady, useMounted } from "@/components/brand/intro";
 import { Button } from "@/components/ui/button";
+import { saveProfile } from "@/features/account/actions";
 import { nameFromEmail, useLastEmail, useWelcomePerson } from "@/features/auth/client";
 import { Valley } from "@/features/auth/components/valley";
 import { Mascot, type Mood } from "@/features/tour/mascot";
@@ -280,6 +281,8 @@ function Face({ fullName, onNext, onPick }: { fullName: string; onNext: () => vo
               whileTap={{ scale: 0.92 }}
               onClick={() => {
                 setAvatar(key, a.id);
+                // Kullanıcı kaydına da yaz: ekip seni her cihazda bu yüzle görsün
+                void saveProfile({ avatar: a.id });
                 onPick();
               }}
               aria-label={a.name}

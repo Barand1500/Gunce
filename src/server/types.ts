@@ -16,6 +16,8 @@ export type User = {
   branchId: string;
   /** Seçili hazır avatar (yoksa baş harfler gösterilir) */
   avatar?: string;
+  /** Telefon (yalnızca ekip görür) */
+  phone?: string;
 };
 
 export type ProjectStatus = "PLANNING" | "ACTIVE" | "ON_HOLD" | "DONE";
@@ -138,7 +140,7 @@ export type DailyReport = {
   reactions: number;
 };
 
-export type NotificationType = "COMMENT" | "APPROVED" | "CHANGES" | "TASK" | "REMINDER" | "THANKS";
+export type NotificationType = "COMMENT" | "APPROVED" | "CHANGES" | "TASK" | "REMINDER" | "THANKS" | "SECURITY";
 export type Notification = {
   id: string;
   type: NotificationType;

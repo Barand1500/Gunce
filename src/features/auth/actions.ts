@@ -7,7 +7,8 @@ import { DEMO_PASSWORD } from "@/server/auth/demo";
 import { createInviteCode, redeemInvite } from "@/server/auth/invites";
 import { clear, hit, waitMinutes } from "@/server/auth/limiter";
 import { canInvite } from "@/server/auth/permissions";
-import { getSession } from "@/server/auth/session";
+import { noteLogin } from "@/server/auth/security";
+import { getSession, viewOnlyBlock } from "@/server/auth/session";
 import {
   acceptInviteSchema,
   passwordLoginSchema,
@@ -57,8 +58,9 @@ export async function loginWithPassword(input: unknown): Promise<ActionResult> {
   await authReady();
   if (await isInactive(email)) return { ok: false, error: BAD_LOGIN };
   try {
-    await auth.api.signInEmail({ body: { email, password, rememberMe: remember }, headers: await headers() });
+    const res = await auth.api.signInEmail({ body: { email, password, rememberMe: remember }, headers: await headers() });
     clear(`login:${email.toLowerCase()}:${await ip()}`);
+    await noteLogin(res.user.id);
     return { ok: true };
   } catch {
     return { ok: false, error: BAD_LOGIN };
@@ -91,7 +93,8 @@ export async function verifyLoginCode(input: unknown): Promise<ActionResult> {
   await authReady();
   if (await isInactive(email)) return { ok: false, error: BAD_CODE };
   try {
-    await auth.api.signInEmailOTP({ body: { email, otp: code }, headers: await headers() });
+    const res = await auth.api.signInEmailOTP({ body: { email, otp: code }, headers: await headers() });
+    await noteLogin(res.user.id);
     return { ok: true };
   } catch {
     return { ok: false, error: BAD_CODE };
@@ -160,6 +163,8 @@ export type CreateInviteResult = { ok: true; code: string } | { ok: false; error
 export async function createInvite(input: unknown): Promise<CreateInviteResult> {
   const s = await getSession();
   if (!s) return { ok: false, error: "Oturumun kapanmış. Tekrar giriş yap." };
+  const block = await viewOnlyBlock();
+  if (block) return { ok: false, error: block };
   const parsed = inviteSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Davet bilgileri eksik." };
   const d = parsed.data;
@@ -186,7 +191,8 @@ export async function acceptInvite(input: unknown): Promise<ActionResult> {
   const res = await redeemInvite(code, name.replace(/\s+/g, " "), password);
   if (!res.ok) return { ok: false, error: res.error };
   try {
-    await auth.api.signInEmail({ body: { email: res.email, password, rememberMe: true }, headers: await headers() });
+    const signed = await auth.api.signInEmail({ body: { email: res.email, password, rememberMe: true }, headers: await headers() });
+    await noteLogin(signed.user.id);
   } catch {
     return { ok: false, error: "Hesabın açıldı ama giriş yapılamadı. Giriş ekranından dene." };
   }
@@ -215,8 +221,55 @@ export async function quickLogin(userId: string): Promise<ActionResult> {
   await ctx.internalAdapter.updatePassword(found.id, await ctx.password.hash(DEMO_PASSWORD));
   try {
     await auth.api.signInEmail({ body: { email: found.email, password: DEMO_PASSWORD, rememberMe: true }, headers: await headers() });
+    await noteLogin(found.id);
     return { ok: true };
   } catch {
     return { ok: false, error: "Giriş yapılamadı." };
+  }
+}
+
+/* ── Bakış modu: patron, bir çalışanın ekranını onun gözünden görür ──
+ * • Yalnızca patron açabilir; başka bir patronun gözünden bakılamaz.
+ * • Oturum 1 saat sürer, sonra kendiliğinden kapanır. Bu sırada yazma işlemleri engellenir
+ *   (sunucuda viewOnlyBlock, arayüzde "Bakış modundasın" uyarısı).
+ * • Patronun kendi oturumu imzalı bir çerezde bekler; "Çık" deyince geri döner.
+ */
+
+export type ViewAsResult = { ok: true; name: string } | { ok: false; error: string };
+
+export async function viewAs(userId: string): Promise<ViewAsResult> {
+  const s = await getSession();
+  if (!s || s.user.role !== "OWNER" || s.impersonatedBy) return { ok: false, error: "Bunu yalnızca patron açabilir." };
+  if (userId === s.user.id) return { ok: false, error: "Zaten kendi gözünden bakıyorsun 🙂" };
+  await authReady();
+  const ctx = await auth.$context;
+  const target = (await ctx.internalAdapter.findUserById(String(userId))) as
+    | ({ id: string; name: string; role?: string; isActive?: boolean } & Record<string, unknown>)
+    | null;
+  if (!target) return { ok: false, error: "Kişi bulunamadı." };
+  if (target.role === "OWNER") return { ok: false, error: "Başka bir patronun gözünden bakılamaz." };
+  if (target.isActive === false) return { ok: false, error: "Bu hesap kapalı." };
+  try {
+    await auth.api.impersonateUser({ body: { userId: target.id }, headers: await headers() });
+    console.info(`[Günce] bakış modu: ${s.user.id} → ${target.id}`);
+    return { ok: true, name: String(target.name) };
+  } catch {
+    return { ok: false, error: "Bakış modu açılamadı." };
+  }
+}
+
+export async function stopViewAs(): Promise<ActionResult> {
+  const s = await getSession();
+  if (!s?.impersonatedBy) return { ok: true };
+  try {
+    await auth.api.stopImpersonating({ headers: await headers() });
+    console.info(`[Günce] bakış modu bitti: ${s.impersonatedBy} ← ${s.user.id}`);
+    return { ok: true };
+  } catch {
+    // Patronun asıl oturumu bulunamazsa güvenli taraf: bakış oturumunu kapat, yeniden giriş istenir
+    try {
+      await auth.api.signOut({ headers: await headers() });
+    } catch {}
+    return { ok: false, error: "Asıl oturumun bulunamadı, tekrar giriş yapman gerekiyor." };
   }
 }

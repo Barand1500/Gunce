@@ -2,14 +2,16 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { Check, Eye, EyeOff, KeyRound, Laptop, Monitor, ShieldCheck, Smartphone, Tablet } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useViewOnly } from "@/components/shell/view-as";
 import { Button } from "@/components/ui/button";
 import { Panel } from "@/features/settings/components/parts";
 import { formatDate, formatTime, relativeTime } from "@/lib/format";
+import type { DeviceKind } from "@/lib/user-agent";
 import { cn } from "@/lib/utils";
 import { useWorkspace } from "@/stores/workspace";
-import type { DeviceKind, Session } from "../data";
-import { useAccount } from "../store";
+import { changeMyPassword, revokeMySession, revokeOtherSessions, type MySession } from "../actions";
 
 const DEVICE_ICON: Record<DeviceKind, typeof Monitor> = {
   desktop: Monitor,
@@ -23,16 +25,14 @@ type Props = {
   firstName: string;
   city: string;
   now: string;
-  sessions: Session[];
+  sessions: MySession[];
   lastLogin: string;
   pwChangedAt: string;
 };
 
-/** Güvenlik: solda şifre, sağda açık oturumlar; başlıkta son giriş */
-export function SecuritySection({ userId, firstName, city, now, sessions, lastLogin, pwChangedAt }: Props) {
-  const device = useThisDevice();
-  const changed = useAccount((s) => s.pwChanged[userId]);
-  const changedIso = changed ? new Date(changed).toISOString() : pwChangedAt;
+/** Güvenlik: solda şifre, sağda açık oturumlar (gerçek); başlıkta son giriş */
+export function SecuritySection({ firstName, city, now, sessions, lastLogin, pwChangedAt }: Props) {
+  const here = sessions.find((s) => s.current);
 
   return (
     <Panel
@@ -42,18 +42,18 @@ export function SecuritySection({ userId, firstName, city, now, sessions, lastLo
       note={
         <>
           Son giriş {dayWord(lastLogin, now).toLocaleLowerCase("tr")}{" "}
-          <span className="font-medium text-foreground tabular-nums">{formatTime(lastLogin)}</span> · {city} ·{" "}
-          {device.name.split(" · ")[1] ?? "tarayıcı"}
+          <span className="font-medium text-foreground tabular-nums">{formatTime(lastLogin)}</span> · {city}
+          {here ? ` · ${here.label}` : ""}
         </>
       }
       bodyClassName="pb-5"
     >
       <div className="grid gap-x-10 gap-y-6 pt-2 lg:grid-cols-2 lg:divide-x lg:divide-border/70">
         <div className="lg:pr-10">
-          <PasswordRow userId={userId} firstName={firstName} changedIso={changedIso} now={now} />
+          <PasswordRow firstName={firstName} changedIso={pwChangedAt} now={now} />
         </div>
         <div className="border-t border-border/70 pt-6 lg:-ml-10 lg:border-t-0 lg:pt-0 lg:pl-10">
-          <Sessions userId={userId} now={now} sessions={sessions} device={device} city={city} />
+          <Sessions now={now} sessions={sessions} />
         </div>
       </div>
     </Panel>
@@ -105,12 +105,10 @@ function strength(pw: string) {
 }
 
 function PasswordRow({
-  userId,
   firstName,
   changedIso,
   now,
 }: {
-  userId: string;
   firstName: string;
   changedIso: string;
   now: string;
@@ -121,7 +119,10 @@ function PasswordRow({
   const [repeat, setRepeat] = useState("");
   const [show, setShow] = useState(false);
   const [error, setError] = useState("");
-  const markPassword = useAccount((s) => s.markPassword);
+  // Şifre değişince diğer cihazlardaki oturumlar da kapansın mı? (önerilen: evet)
+  const [revokeOthers, setRevokeOthers] = useState(true);
+  const router = useRouter();
+  const viewOnly = useViewOnly();
 
   const rules = rulesFor(pw, repeat, current, firstName);
   const score = strength(pw);
@@ -139,17 +140,18 @@ function PasswordRow({
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!ready || stage === "busy") return;
+    if (viewOnly.guard()) return;
     setStage("busy");
-    // TODO(Aşama 1): changePassword Server Action — mevcut şifre sunucuda doğrulanır, yeni şifre hash'lenir
-    await new Promise((r) => setTimeout(r, 900));
-    if (current.length < 4) {
+    // Mevcut şifre sunucuda doğrulanır, yeni şifre özetlenerek yazılır
+    const res = await changeMyPassword({ current, next: pw, revokeOthers });
+    if (!res.ok) {
       setStage("form");
-      setError("Mevcut şifre doğru görünmüyor.");
+      setError(res.error);
       return;
     }
-    markPassword(userId, Date.now());
     reset();
     setStage("done");
+    router.refresh();
   };
 
   return (
@@ -288,6 +290,19 @@ function PasswordRow({
                 ))}
               </ul>
 
+              <label className="mt-5 flex max-w-xl cursor-pointer items-start gap-2.5 text-sm">
+                <input
+                  type="checkbox"
+                  checked={revokeOthers}
+                  onChange={(e) => setRevokeOthers(e.target.checked)}
+                  className="mt-0.5 size-4 shrink-0 accent-primary"
+                />
+                <span>
+                  Diğer cihazlardan da çıkış yap
+                  <span className="block text-xs text-muted-foreground">Bu cihaz açık kalır; diğerleri yeni şifreyi sorar.</span>
+                </span>
+              </label>
+
               {error && <p className="mt-4 text-sm font-medium text-destructive">{error}</p>}
 
               <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3 pb-1">
@@ -328,7 +343,7 @@ function PasswordRow({
               <div>
                 <p className="font-display text-lg font-semibold tracking-tight">Şifren değişti.</p>
                 <p className="text-sm text-muted-foreground">
-                  Diğer cihazlar bir sonraki açılışta yeni şifreyi soracak.{" "}
+                  {revokeOthers ? "Diğer cihazlardan çıkış yapıldı; orada yeni şifre sorulacak." : "Diğer cihazların açık kaldı."}{" "}
                   <button onClick={() => setStage("idle")} className="font-medium text-primary hover:underline">
                     Tamam
                   </button>
@@ -410,61 +425,19 @@ function LockSnap() {
 
 /* ─── Oturumlar ──────────────────────────────────────────── */
 
-type Device = { name: string; kind: DeviceKind };
-
-/** Bu cihazın adı: tarayıcıdan, sayfa açıldıktan sonra okunur */
-function useThisDevice(): Device {
-  const [d, setD] = useState<Device>({ name: "Bu bilgisayar · tarayıcı", kind: "desktop" });
-  useEffect(() => {
-    const ua = navigator.userAgent;
-    const browser = /Edg\//.test(ua)
-      ? "Edge"
-      : /OPR\//.test(ua)
-        ? "Opera"
-        : /Firefox\//.test(ua)
-          ? "Firefox"
-          : /Chrome\//.test(ua)
-            ? "Chrome"
-            : /Safari\//.test(ua)
-              ? "Safari"
-              : "tarayıcı";
-    const os = /iPhone/.test(ua)
-      ? { name: "iPhone", kind: "phone" as const }
-      : /iPad/.test(ua)
-        ? { name: "iPad", kind: "tablet" as const }
-        : /Android/.test(ua)
-          ? { name: /Mobile/.test(ua) ? "Android telefon" : "Android tablet", kind: /Mobile/.test(ua) ? ("phone" as const) : ("tablet" as const) }
-          : /Mac OS X/.test(ua)
-            ? { name: "Mac", kind: "laptop" as const }
-            : /Windows/.test(ua)
-              ? { name: "Windows bilgisayar", kind: "desktop" as const }
-              : { name: "Bilgisayar", kind: "desktop" as const };
-    // Tarayıcı bilgisi yalnızca istemcide var
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setD({ name: `${os.name} · ${browser}`, kind: os.kind });
-  }, []);
-  return d;
-}
-
-function Sessions({
-  userId,
-  now,
-  sessions,
-  device,
-  city,
-}: {
-  userId: string;
-  now: string;
-  sessions: Session[];
-  device: Device;
-  city: string;
-}) {
-  const closed = useAccount((s) => s.closed[userId]);
-  const close = useAccount((s) => s.closeSessions);
-  const reopen = useAccount((s) => s.reopenSessions);
+/**
+ * Açık oturumlar — sunucudaki gerçek oturumlar. "Bu cihaz" en üstte.
+ * Kapatılan oturum o cihazda bir sonraki tıklamada giriş ekranına düşer.
+ */
+function Sessions({ now, sessions }: { now: string; sessions: MySession[] }) {
+  const router = useRouter();
   const toast = useWorkspace((s) => s.toast);
+  const viewOnly = useViewOnly();
   const [confirm, setConfirm] = useState(false);
-  const open = sessions.filter((s) => !closed?.includes(s.id));
+  // Kapatılanlar sunucudan yeni liste gelene kadar hemen gizlenir
+  const [gone, setGone] = useState<string[]>([]);
+  const list = sessions.filter((s) => !gone.includes(s.id));
+  const others = list.filter((s) => !s.current);
 
   // "Emin misin?" birkaç saniye sonra kendiliğinden geri döner
   useEffect(() => {
@@ -473,34 +446,47 @@ function Sessions({
     return () => clearTimeout(t);
   }, [confirm]);
 
-  const end = (ids: string[], text: string) => {
-    // TODO(Aşama 1): revokeSession Server Action
-    close(userId, ids);
-    toast(text, "info", { label: "Geri al", run: () => reopen(userId, ids) });
+  const endOne = async (s: MySession) => {
+    if (viewOnly.guard()) return;
+    setGone((g) => [...g, s.id]);
+    const res = await revokeMySession(s.id);
+    if (!res.ok) {
+      setGone((g) => g.filter((x) => x !== s.id));
+      toast(res.error, "info");
+      return;
+    }
+    toast(`${s.label} oturumu kapatıldı`);
+    router.refresh();
   };
 
-  const list: (Session & { current?: boolean })[] = [
-    { id: "this", kind: device.kind, name: device.name, place: city, current: true },
-    ...open,
-  ];
+  const endOthers = async () => {
+    if (viewOnly.guard()) return;
+    const ids = others.map((s) => s.id);
+    setGone((g) => [...g, ...ids]);
+    const res = await revokeOtherSessions();
+    if (!res.ok) {
+      setGone((g) => g.filter((x) => !ids.includes(x)));
+      toast(res.error, "info");
+      return;
+    }
+    toast(`${res.count ?? ids.length} oturum kapatıldı`);
+    router.refresh();
+  };
 
   return (
-    <div>
+    <div id="oturumlar" className="scroll-mt-28">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
         <div>
           <p className="text-sm font-medium">Açık oturumlar</p>
           <p className="mt-0.5 text-xs text-muted-foreground">Tanımadığın bir cihaz görürsen kapat, sonra şifreni değiştir.</p>
         </div>
-        {open.length > 0 && (
+        {others.length > 0 && (
           <motion.button
             layout
             onClick={() => {
               if (!confirm) return setConfirm(true);
               setConfirm(false);
-              end(
-                open.map((s) => s.id),
-                `${open.length} oturum kapatıldı`,
-              );
+              void endOthers();
             }}
             className={cn(
               "h-8 rounded-full px-3 text-xs font-semibold transition-colors",
@@ -539,7 +525,7 @@ function Sessions({
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="flex flex-wrap items-center gap-x-2 truncate text-sm font-medium">
-                      {s.name}
+                      {s.label}
                       {s.current && (
                         <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
                           Bu cihaz
@@ -547,12 +533,13 @@ function Sessions({
                       )}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {s.place} · {s.current ? "şu an burada" : relativeTime(s.lastSeen!, now)}
+                      {s.place} · {s.current ? "şu an burada" : `son etkinlik ${relativeTime(s.lastActive, now)}`} · giriş{" "}
+                      {formatDate(s.createdAt, { day: "numeric", month: "long" })}
                     </p>
                   </div>
                   {!s.current && (
                     <button
-                      onClick={() => end([s.id], `${s.name.split(" · ")[0]} oturumu kapatıldı`)}
+                      onClick={() => void endOne(s)}
                       className="shrink-0 rounded-full px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
                     >
                       Çıkış yap
@@ -566,7 +553,7 @@ function Sessions({
       </ul>
 
       <AnimatePresence>
-        {open.length === 0 && (
+        {others.length === 0 && (
           <motion.p
             initial={{ opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0 }}

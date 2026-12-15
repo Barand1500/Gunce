@@ -49,13 +49,21 @@ model User {
   role     Role    @default(EMPLOYEE)
   title    String  @default("") @db.VarChar(120)
   avatar   String? @db.VarChar(40)
+  phone    String? @db.VarChar(20)
   isActive Boolean @default(true)
+
+  // Better Auth "admin" eklentisi (bakış modu / hesap dondurma)
+  banned     Boolean?  @default(false)
+  banReason  String?   @db.VarChar(255)
+  banExpires DateTime?
   branchId String? @db.VarChar(36)
   branch   Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
 
   sessions Session[]
   accounts Account[]
   invitesSent Invite[] @relation("InvitedBy")
+  devices       KnownDevice[]
+  notifications Notification[]
 
   @@index([branchId])
   @@map("user")
@@ -69,6 +77,8 @@ model Session {
   updatedAt DateTime @updatedAt
   ipAddress String?  @db.VarChar(64)
   userAgent String?  @db.Text
+  /// Patron "gözünden bak" ile açtıysa patronun kimliği (yalnızca bakış oturumları)
+  impersonatedBy String? @db.VarChar(36)
   userId    String   @db.VarChar(36)
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -128,4 +138,35 @@ model Invite {
 
   @@index([email])
   @@map("invite")
+}
+
+/// Kişinin daha önce giriş yaptığı cihazlar: yeni bir cihazdan girişte haber vermek için.
+/// deviceHash = tarayıcıdaki uzun ömürlü cihaz çerezinin özeti (SHA-256).
+model KnownDevice {
+  id          String   @id @db.VarChar(36)
+  userId      String   @db.VarChar(36)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deviceHash  String   @db.VarChar(64)
+  label       String   @db.VarChar(120)
+  firstSeenAt DateTime @default(now())
+  lastSeenAt  DateTime @default(now())
+
+  @@unique([userId, deviceHash])
+  @@map("known_device")
+}
+
+/// Uygulama içi bildirimler (şimdilik yalnızca güvenlik bildirimleri sunucudan gelir)
+model Notification {
+  id        String    @id @db.VarChar(36)
+  userId    String    @db.VarChar(36)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String    @db.VarChar(20)
+  title     String    @db.VarChar(160)
+  body      String    @db.Text
+  href      String    @db.VarChar(191)
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, createdAt])
+  @@map("notification")
 }

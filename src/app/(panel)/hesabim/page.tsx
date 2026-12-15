@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AccountView } from "@/features/account/components/account-view";
-import { lastLogin, otherSessions, passwordChangedAt } from "@/features/account/data";
+import { listMySessions, passwordChangedAt } from "@/features/account/actions";
 import { getMember, getViewer } from "@/server/repo";
 
 export const metadata: Metadata = { title: "Hesabım" };
@@ -30,6 +30,10 @@ async function Content() {
   const viewer = await getViewer();
   const member = (await getMember(viewer.id))!;
   const { user, heat, now } = member;
+  // Gerçek oturumlar ve şifre bilgisi (Better Auth); tarayıcıya oturum belirteci gönderilmez
+  const sessions = await listMySessions();
+  const pwChangedAt = (await passwordChangedAt(user.id)) ?? now;
+  const current = sessions.find((s) => s.current);
 
   return (
     <AccountView
@@ -41,9 +45,9 @@ async function Content() {
         streak: heat.streak,
         longest: heat.longest,
       }}
-      sessions={otherSessions(user.id, now)}
-      lastLogin={lastLogin(user.id, now)}
-      pwChangedAt={passwordChangedAt(user.id, now)}
+      sessions={sessions}
+      lastLogin={current?.createdAt ?? now}
+      pwChangedAt={pwChangedAt}
     />
   );
 }

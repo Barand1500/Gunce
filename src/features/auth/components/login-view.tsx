@@ -8,8 +8,10 @@ import { useIntroReady, useMounted } from "@/components/brand/intro";
 import { cn, greeting, todayParts } from "@/lib/utils";
 import { ease, fadeUp, stagger } from "@/theme/motion";
 import { rememberEmail, safeBack, useQueryParam } from "../client";
+import { useKnownAccounts, type KnownAccount } from "../known-accounts";
 import { AuthFrame } from "./auth-frame";
 import { CodeForm } from "./code-form";
+import { KnownAccounts } from "./known-accounts";
 import { PasswordForm } from "./password-form";
 import { QuickLogin, type QuickPerson } from "./quick-login";
 import { SuccessOverlay } from "./success-overlay";
@@ -34,6 +36,19 @@ export function LoginView({ quick = [] }: { quick?: QuickPerson[] }) {
   const [typed, setTyped] = useState<string>();
   const email = typed ?? fromUrl ?? "";
   const [done, setDone] = useState(false);
+  // Bu cihazda daha önce girenler; e-posta biriyle eşleşiyorsa o kişi "seçili"
+  const known = useKnownAccounts();
+  const who = known.find((a) => a.email === email.trim().toLocaleLowerCase("tr"));
+
+  const pick = (a: KnownAccount) => {
+    setTyped(a.email);
+    setPicked("password");
+    // Yöntem geçişi bitince şifre alanına odaklan
+    setTimeout(
+      () => document.querySelector<HTMLInputElement>('input[autocomplete="current-password"]')?.focus(),
+      mode === "password" ? 30 : 360,
+    );
+  };
 
   const onSuccess = () => {
     rememberEmail(email);
@@ -43,7 +58,13 @@ export function LoginView({ quick = [] }: { quick?: QuickPerson[] }) {
   };
 
   const hour = mounted ? todayParts().hour : 9;
-  const title = renewed ? "Yeni şifre, yeni gün." : hour >= 5 && hour < 12 ? "Güne başlayalım." : "Tekrar hoş geldin.";
+  const title = renewed
+    ? "Yeni şifre, yeni gün."
+    : who
+      ? `Tekrar hoş geldin, ${who.name.split(" ")[0]}.`
+      : hour >= 5 && hour < 12
+        ? "Güne başlayalım."
+        : "Tekrar hoş geldin.";
 
   return (
     <AuthFrame overlay={<AnimatePresence>{done && <SuccessOverlay />}</AnimatePresence>}>
@@ -63,8 +84,25 @@ export function LoginView({ quick = [] }: { quick?: QuickPerson[] }) {
             variants={fadeUp}
             className="mt-1.5 font-display text-[2.1rem] leading-tight font-semibold tracking-tight lg:text-[2.6rem]"
           >
-            {title}
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.span
+                key={title}
+                className="block"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.2 }}
+              >
+                {title}
+              </motion.span>
+            </AnimatePresence>
           </motion.h1>
+
+          {!renewed && (
+            <motion.div variants={fadeUp}>
+              <KnownAccounts accounts={known} selected={who?.email} onPick={pick} />
+            </motion.div>
+          )}
 
           {/* Giriş yöntemi seçici — kayan arka plan */}
           <motion.div

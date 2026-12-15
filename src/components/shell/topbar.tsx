@@ -19,7 +19,7 @@ export function Topbar() {
   const showMenu = useLayout((s) => s.toggleHidden);
 
   return (
-    <header className="sticky top-0 z-30 mx-auto hidden h-[5.25rem] max-w-[1680px] items-center gap-3 px-5 lg:flex">
+    <header className="sticky top-[var(--viewas,0px)] z-30 mx-auto hidden h-[5.25rem] max-w-[1680px] items-center gap-3 px-5 lg:flex">
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-background via-background/80 to-background/0 [mask-image:linear-gradient(to_bottom,black_55%,transparent)] backdrop-blur-md" />
       <div className="relative min-w-0 flex-1">
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -78,7 +78,7 @@ export function Topbar() {
 /** Mobil üst bar: kompakt, cam efektli. */
 export function MobileHeader() {
   return (
-    <header className="sticky top-0 z-30 flex items-center gap-2.5 border-b border-border/60 bg-glass px-3 pt-[max(env(safe-area-inset-top),0.75rem)] pb-3 backdrop-blur-xl lg:hidden">
+    <header className="sticky top-[var(--viewas,0px)] z-30 flex items-center gap-2.5 border-b border-border/60 bg-glass px-3 pt-[max(env(safe-area-inset-top),0.75rem)] pb-3 backdrop-blur-xl lg:hidden">
       <Link href="/panel" aria-label="Günce" className="flex-1">
         <GunceLogo size={26} />
       </Link>

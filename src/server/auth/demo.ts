@@ -1,5 +1,6 @@
 import "server-only";
 import { hashPassword } from "better-auth/crypto";
+import { defaultPhone, passwordChangedAt } from "@/features/account/data";
 import { users as mockUsers } from "../mock/data";
 
 /**
@@ -24,6 +25,10 @@ type DemoState = {
   otps: Map<string, string>;
   /** Kullanılmış davet kodları */
   usedInvites: Set<string>;
+  /** Kişi → bildiği cihazların özetleri (yeni cihaz bildirimi için) */
+  devices: Map<string, Map<string, { label: string; firstSeenAt: Date; lastSeenAt: Date }>>;
+  /** Sunucudan gelen bildirimler (şimdilik güvenlik) */
+  notifications: { id: string; userId: string; type: string; title: string; body: string; href: string; createdAt: Date }[];
 };
 
 const g = globalThis as unknown as { __gunceDemo?: DemoState };
@@ -48,8 +53,10 @@ function create(): DemoState {
         role: u.role,
         title: u.title,
         avatar: u.avatar ?? null,
+        phone: defaultPhone(u.id),
         branchId: u.branchId,
         isActive: true,
+        banned: false,
       });
       db.account.push({
         id: `acc-${u.id}`,
@@ -57,16 +64,21 @@ function create(): DemoState {
         providerId: "credential",
         userId: u.id,
         password: hash,
-        createdAt: at,
-        updatedAt: at,
+        // Örnek: şifre birkaç ay önce değişmiş gibi (Hesabım → "Son değişiklik")
+        createdAt: new Date(passwordChangedAt(u.id, at.toISOString())),
+        updatedAt: new Date(passwordChangedAt(u.id, at.toISOString())),
       });
     }
   })();
-  return { db, ready, otps: new Map(), usedInvites: new Set() };
+  return { db, ready, otps: new Map(), usedInvites: new Set(), devices: new Map(), notifications: [] };
 }
 
 export function demo(): DemoState {
-  return (g.__gunceDemo ??= create());
+  const d = (g.__gunceDemo ??= create());
+  // Geliştirmede kod değişince eski bellek nesnesi kalır: sonradan eklenen alanlar tamamlanır
+  d.devices ??= new Map();
+  d.notifications ??= [];
+  return d;
 }
 
 /** Demo veritabanına sonradan eklenen (davetle gelen) kişiler — örnek veride yoklar. */

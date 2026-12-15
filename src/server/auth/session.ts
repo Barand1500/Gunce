@@ -11,7 +11,13 @@ import { auth, authReady } from "./auth";
  * `cache` → aynı istek içinde birden çok çağrı tek okuma yapar.
  */
 
-export type SessionInfo = { user: User; sessionId: string; expiresAt: string };
+export type SessionInfo = {
+  user: User;
+  sessionId: string;
+  expiresAt: string;
+  /** Bakış modu: oturumu açan patronun kimliği (yoksa normal oturum) */
+  impersonatedBy?: string;
+};
 
 const ROLES: Role[] = ["OWNER", "MANAGER", "EMPLOYEE"];
 
@@ -25,6 +31,7 @@ function toUser(u: Record<string, unknown>): User {
     title: String(u.title ?? ""),
     branchId: String(u.branchId ?? ""),
     avatar: u.avatar ? String(u.avatar) : undefined,
+    phone: u.phone ? String(u.phone) : undefined,
   };
 }
 
@@ -39,6 +46,7 @@ export const getSession = cache(async (): Promise<SessionInfo | null> => {
     user: toUser(raw),
     sessionId: res.session.id,
     expiresAt: new Date(res.session.expiresAt).toISOString(),
+    impersonatedBy: (res.session as { impersonatedBy?: string | null }).impersonatedBy ?? undefined,
   };
 });
 
@@ -61,4 +69,14 @@ export async function requireRole(...roles: Role[]): Promise<User> {
   const user = await getCurrentUser();
   if (!roles.includes(user.role)) redirect("/panel");
   return user;
+}
+
+/**
+ * Bakış modunda (patron başkasının gözünden bakarken) yazma işlemleri yapılmaz.
+ * Yazan her Server Action başta bunu çağırır: engel varsa kullanıcıya gösterilecek mesajı döner.
+ */
+export async function viewOnlyBlock(): Promise<string | null> {
+  const s = await getSession();
+  if (!s) return "Oturumun kapanmış. Tekrar giriş yap.";
+  return s.impersonatedBy ? "Bakış modundasın: burada yalnızca bakabilirsin." : null;
 }

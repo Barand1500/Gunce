@@ -29,6 +29,8 @@ export type AuditAction =
   | "member.update"
   | "member.remove"
   | "member.restore"
+  | "member.view"
+  | "member.viewEnd"
   | "report.create"
   | "report.approve"
   | "report.changes"

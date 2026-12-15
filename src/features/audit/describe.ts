@@ -31,6 +31,8 @@ export const VERB: Record<AuditAction, string> = {
   "member.update": "kişi bilgilerini güncelledi",
   "member.remove": "kişiyi ekipten çıkardı",
   "member.restore": "kişiyi ekibe geri aldı",
+  "member.view": "bakış modunu açtı",
+  "member.viewEnd": "bakış modunu kapattı",
   "report.create": "rapor gönderdi",
   "report.approve": "raporu onayladı",
   "report.changes": "rapordan düzeltme istedi",

@@ -2,8 +2,9 @@ import "server-only";
 import { io } from "next/cache";
 import { computeInsights } from "./assistant";
 import { isDemo } from "./auth/auth";
-import { demoExtraUsers } from "./auth/demo";
-import { getCurrentUser, requireRole } from "./auth/session";
+import { demo, demoExtraUsers } from "./auth/demo";
+import { securityNotifications } from "./auth/security";
+import { getCurrentUser, getSession, requireRole } from "./auth/session";
 import { buildMockData } from "./mock/data";
 import { heatFor } from "./mock/heat";
 import type { Role, User } from "./types";
@@ -31,10 +32,22 @@ async function load() {
         avatar: u.avatar ? String(u.avatar) : undefined,
       }))
     : [];
-  const users = [...d.users, ...extra.filter((x) => !d.users.some((u) => u.id === x.id))].map((u) =>
+  // Kişilerin kendi kaydettiği ad / avatar / telefon (Hesabım) örnek verinin üstüne yazılır
+  // TODO(Aşama 1): kişiler doğrudan User tablosundan okunacak.
+  const saved = new Map(isDemo ? demo().db.user.map((r) => [String(r.id), r]) : []);
+  const users = [...d.users, ...extra.filter((x) => !d.users.some((u) => u.id === x.id))].map((u) => {
     // Oturumdaki kişinin güncel bilgisi (ad/avatar) her zaman öncelikli
-    u.id === viewer.id ? { ...u, ...viewer } : u,
-  );
+    if (u.id === viewer.id) return { ...u, ...viewer };
+    const r = saved.get(u.id);
+    return r
+      ? {
+          ...u,
+          name: String(r.name ?? u.name),
+          avatar: r.avatar ? String(r.avatar) : u.avatar,
+          phone: r.phone ? String(r.phone) : u.phone,
+        }
+      : u;
+  });
   if (!users.some((u) => u.id === viewer.id)) users.push(viewer);
   return { ...d, users, viewer };
 }
@@ -50,6 +63,13 @@ export async function getViewer(): Promise<User> {
 export async function getShellData() {
   const d = await load();
   const viewer = d.viewer;
+  const session = await getSession();
+  // Bakış modu: patron bu kişinin gözünden bakıyor
+  const impersonator = session?.impersonatedBy
+    ? (d.users.find((u) => u.id === session.impersonatedBy) ?? { id: session.impersonatedBy, name: "Patron" })
+    : null;
+  const security = await securityNotifications(viewer.id);
+  const notifications = [...security, ...d.notifications];
   const sod = new Date(d.now).setHours(0, 0, 0, 0);
   const reported = new Set(d.reports.filter((r) => Date.parse(r.createdAt) >= sod).map((r) => r.userId));
   return {
@@ -60,8 +80,9 @@ export async function getShellData() {
       .filter((u) => u.branchId === "nev" && !reported.has(u.id))
       .map(({ id, name, title }) => ({ id, name, title })),
     viewerReportedToday: reported.has(viewer.id),
-    unread: d.notifications.filter((n) => !n.read).length,
-    notifications: d.notifications,
+    unread: notifications.filter((n) => !n.read).length,
+    notifications,
+    impersonator: impersonator ? { id: impersonator.id, name: impersonator.name, expiresAt: session!.expiresAt } : null,
     projects: d.projects.filter((p) => p.status !== "DONE").map(({ id, name, color }) => ({ id, name, color })),
     users: d.users.map(({ id, name, title, avatar, role }) => ({ id, name, title, avatar, role })),
     presence: d.presence,
@@ -119,7 +140,8 @@ export async function getDashboard() {
     projects: d.projects.filter((p) => p.status === "ACTIVE"),
     latestReports: d.reports.slice(0, 4),
     /** Hızlı onayda bekleyen rapor sayısı */
-    pendingReview: d.reports.filter((r) => r.status === "SUBMITTED").length,
+    // Onay sırası yalnızca patron/müdürü ilgilendirir; çalışana gösterilmez
+    pendingReview: d.viewer.role === "EMPLOYEE" ? 0 : d.reports.filter((r) => r.status === "SUBMITTED").length,
     /** Yaklaşan / geciken işler (7 gün) */
     upcoming: d.tasks
       .filter((x) => x.status !== "DONE" && x.dueDate && Date.parse(x.dueDate) - t < 7 * DAY)

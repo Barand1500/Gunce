@@ -36,3 +36,8 @@
 | 2026-12-15 | `?as=` ile kimlik değiştirme kaldırıldı | Kimlik yalnızca oturumdan; test için farklı tarayıcı/gizli pencere |
 | 2026-12-15 | Oturum düşünce "Oturumun uykuya daldı" ekranı (`/api/oturum` çerezi temizler) | Süresi dolan oturumda döngüye girmeden nazik bir dönüş |
 | 2026-12-15 | Giriş denemesi sınırı: e-posta+IP başına 5 dakikada 8 (Server Action) + Better Auth sınırlayıcısı (/api/auth) | Şifre deneme saldırılarına karşı |
+| 2026-12-15 | "Bu cihazda kimler var": giriş ekranında son 5 hesap (yalnızca ad, e-posta, avatar; tarayıcıda) | Ortak bilgisayarda hızlı dönüş; şifre/çerez/belirteç tutulmaz, × ile unutulur |
+| 2026-12-15 | Boşta kalınca kilit: süreyi patron seçer (15 dk–4 saat, Hiç), varsayılan 1 saat; 1 dk önce uyarı; toplantıda ve bakış modunda kapalı | Ortak ofis bilgisayarları; sekmeler ortak sayar. Şimdilik istemcide ve tarayıcı başına (ayarlar Aşama 7'de sunucuya) |
+| 2026-12-15 | Yeni cihaz bildirimi: httpOnly cihaz çerezi, tabloda yalnızca SHA-256 özeti; ilk cihaz sessiz | Hesabı ele geçirilen kişi fark etsin; IP'ye bağlı değil (mobil ağda IP sürekli değişir) |
+| 2026-12-15 | Oturumlar listesi Better Auth iç adaptöründen; tarayıcıya belirteç gönderilmez, yalnızca kimlik | `listSessions` uç noktası taze oturum istiyor ve belirteçleri döndürüyor |
+| 2026-12-15 | Bakış modu: Better Auth admin eklentisi (impersonation), yalnızca patron, patrona bakılamaz, 1 saat, salt okunur | Patron çalışanın ekranını görüp yardım edebilsin; yazma `viewOnlyBlock()` ile sunucuda engellenir, iz işlem geçmişine düşer |

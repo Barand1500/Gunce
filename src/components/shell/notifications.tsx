@@ -13,6 +13,7 @@ import {
   Headphones,
   ListChecks,
   RotateCcw,
+  ShieldAlert,
   X,
 } from "lucide-react";
 import Link from "next/link";
@@ -37,6 +38,7 @@ const ICON = {
   TASK: ListChecks,
   REMINDER: BellRing,
   THANKS: HandHeart,
+  SECURITY: ShieldAlert,
 };
 const TONE = {
   COMMENT: "bg-info/12 text-info",
@@ -45,6 +47,7 @@ const TONE = {
   TASK: "bg-primary/12 text-primary",
   REMINDER: "bg-accent/30 text-accent-foreground dark:text-accent",
   THANKS: "bg-primary/12 text-primary",
+  SECURITY: "bg-destructive/12 text-destructive",
 };
 
 /** Sunucu bildirimleri + bakan kişiye gelen teşekkür notları */

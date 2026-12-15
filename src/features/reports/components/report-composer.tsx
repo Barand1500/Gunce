@@ -13,6 +13,7 @@ import { cn, TIME_ZONE } from "@/lib/utils";
 import type { Attachment } from "@/server/types";
 import { limitMb, useSettings } from "@/stores/settings";
 import { useWorkspace } from "@/stores/workspace";
+import { useViewOnly } from "@/components/shell/view-as";
 import { AttachmentPreview } from "./attachment-preview";
 import { PaperPlaneFlight } from "./composer/paper-plane";
 
@@ -127,8 +128,11 @@ export function ReportComposer() {
     reset();
   };
 
+  const viewOnly = useViewOnly();
   const submit = () => {
     if (!text.trim() || folding) return;
+    // Bakış modunda rapor gönderilmez (defter açık kalır, yazı kaybolmaz)
+    if (viewOnly.guard()) return;
     if (reduce) {
       commit();
       setOpen(false);

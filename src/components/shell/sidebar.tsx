@@ -107,7 +107,7 @@ export function Sidebar({ mode, onMode }: { mode: MenuMode; onMode: (m: MenuMode
         </>
       )}
       <motion.aside
-        className={cn("fixed inset-y-0 left-0 hidden p-3 lg:block", hidden ? "z-50" : "z-40")}
+        className={cn("fixed top-[var(--viewas,0px)] bottom-0 left-0 hidden p-3 lg:block", hidden ? "z-50" : "z-40")}
         initial={false}
         animate={{ width, x: offscreen ? -width - 24 : 0 }}
         transition={drag != null ? { duration: 0 } : { type: "spring", stiffness: 380, damping: 38 }}

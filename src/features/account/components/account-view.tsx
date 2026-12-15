@@ -2,11 +2,13 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { CalendarHeart, Download, Flame, LogOut, Mail, MapPin, Pencil, Phone, ShieldCheck } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AvatarArt } from "@/components/avatars/avatar-art";
 import { useAvatarId } from "@/components/avatars/avatar-registry";
 import { avatarById } from "@/components/avatars/presets";
 import { ROLE_LABEL } from "@/components/shell/profile-menu";
+import { useViewOnly } from "@/components/shell/view-as";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { useSignOut } from "@/features/auth/use-sign-out";
@@ -16,7 +18,9 @@ import { firstName } from "@/lib/format";
 import { greeting, todayParts } from "@/lib/utils";
 import type { User } from "@/server/types";
 import { useSettings } from "@/stores/settings";
-import { BRANCH_CITY, defaultPhone, formatPhone, joinedAt, tenurePhrase, type Session } from "../data";
+import { useWorkspace } from "@/stores/workspace";
+import { saveProfile, type MySession } from "../actions";
+import { BRANCH_CITY, formatPhone, joinedAt, tenurePhrase } from "../data";
 import { useAccount, type Identity } from "../store";
 import { downloadVcard } from "../vcard";
 import { CountUp } from "./count-up";
@@ -27,7 +31,7 @@ import { SecuritySection } from "./security-section";
 /*
  * Hesabım — herkesin kendi sayfası. Tepede büyük yuvarlak yüz, etrafında kişinin
  * bilgileri; altında Günce'nin her yerindeki kartlarla bilgiler, güvenlik ve tercihler.
- * TODO(Aşama 1): kimlik bilgileri kullanıcı kaydına, oturumlar `Session` tablosuna yazılacak.
+ * Ad, telefon, avatar (ve patronsa unvan) kullanıcı kaydına yazılır; oturumlar ve şifre gerçektir.
  */
 
 export type Trail = { days: number[]; active: number; streak: number; longest: number };
@@ -36,7 +40,7 @@ type Props = {
   user: User;
   now: string;
   trail: Trail;
-  sessions: Session[];
+  sessions: MySession[];
   lastLogin: string;
   pwChangedAt: string;
 };
@@ -47,16 +51,23 @@ export function AccountView({ user, now, trail, sessions, lastLogin, pwChangedAt
     void useAccount.persist.rehydrate();
   }, []);
 
-  const saved = useAccount((s) => s.identity[user.id]);
-  const setIdentity = useAccount((s) => s.setIdentity);
-  const stored: Identity = {
-    name: saved?.name ?? user.name,
-    title: saved?.title ?? user.title,
-    phone: saved?.phone ?? defaultPhone(user.id),
-  };
-  const { value, set } = useAutosave(stored, (v) => setIdentity(user.id, v), {
-    valid: (v) => v.name.trim().length > 0 && (!v.phone || /^05\d{9}$/.test(v.phone)),
-  });
+  const router = useRouter();
+  const toast = useWorkspace((s) => s.toast);
+  const viewOnly = useViewOnly();
+  const stored: Identity = { name: user.name, title: user.title, phone: user.phone ?? "" };
+  // Kısa bir duraksamadan sonra kullanıcı kaydına yazılır; kabuk (menü, avatarlar) yenilenir
+  const { value, set } = useAutosave(
+    stored,
+    (v) => {
+      if (viewOnly.guard()) return;
+      void saveProfile({
+        name: v.name,
+        phone: v.phone,
+        ...(user.role === "OWNER" ? { title: v.title } : {}),
+      }).then((res) => (res.ok ? router.refresh() : toast(res.error, "info")));
+    },
+    { valid: (v) => v.name.trim().length > 1 && (!v.phone || /^05\d{9}$/.test(v.phone)) },
+  );
 
   const company = useSettings((s) => s.company.name) || "GÜZEL Teknoloji";
   const [picking, setPicking] = useState(false);

@@ -31,6 +31,9 @@ export type Company = {
   taxNo: string;
 };
 
+/** Güvenlik: boşta kalınca kilit (dakika; 0 = hiç). TODO(Aşama 7): sunucu da aynı süreyi uygulayacak. */
+export type Security = { idleMin: number };
+
 type State = {
   smtp: Smtp;
   reminder: Reminder;
@@ -39,6 +42,7 @@ type State = {
   work: WorkHours;
   antalya: boolean;
   company: Company;
+  security: Security;
   setSmtp: (v: Smtp) => void;
   setReminder: (v: Reminder) => void;
   setReports: (v: AutoReports) => void;
@@ -46,7 +50,13 @@ type State = {
   setWork: (v: WorkHours) => void;
   setAntalya: (v: boolean) => void;
   setCompany: (v: Company) => void;
+  setSecurity: (v: Security) => void;
 };
+
+export const DEFAULT_SECURITY: Security = { idleMin: 60 };
+/** "Boşta kalınca kilitle" seçenekleri (dakika); 0 = hiç */
+export const IDLE_OPTIONS = [15, 30, 60, 240, 0];
+export const idleLabel = (m: number) => (!m ? "Hiç" : m < 60 ? `${m} dk` : `${m / 60} saat`);
 
 export const DEFAULT_STORAGE: Storage = { quotaGb: 20, fileMb: 25, videoMb: 100, chatDays: 30 };
 /** Sohbet eki ömrü seçenekleri (gün); 0 = süresiz */
@@ -108,6 +118,7 @@ export const useSettings = create<State>()(
         work: DEFAULT_WORK,
         antalya: false,
         company: DEFAULT_COMPANY,
+        security: DEFAULT_SECURITY,
         setSmtp: (smtp) => {
           track("smtp", "E-posta (SMTP)", get().smtp, smtp);
           set({ smtp });
@@ -157,6 +168,14 @@ export const useSettings = create<State>()(
             );
           set({ company });
         },
+        setSecurity: (security) => {
+          const prev = get().security;
+          if (prev.idleMin !== security.idleMin)
+            audit("settings.update", { type: "settings", id: "security", name: "Güvenlik" }, [
+              `Boşta kalınca kilitle: ${idleLabel(prev.idleMin)} → ${idleLabel(security.idleMin)}`,
+            ]);
+          set({ security });
+        },
       };
     },
     {
@@ -170,6 +189,7 @@ export const useSettings = create<State>()(
           ...p,
           company: { ...DEFAULT_COMPANY, ...p.company },
           storage: { ...DEFAULT_STORAGE, ...p.storage },
+          security: { ...DEFAULT_SECURITY, ...p.security },
         };
       },
     },

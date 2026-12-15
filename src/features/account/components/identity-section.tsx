@@ -2,16 +2,20 @@
 
 import { motion } from "motion/react";
 import { IdCard } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AvatarArt } from "@/components/avatars/avatar-art";
 import { useAvatarId } from "@/components/avatars/avatar-registry";
 import { ANIMAL_AVATARS, FORMAL_AVATARS, HUMAN_AVATARS, type AvatarSpec } from "@/components/avatars/presets";
 import { ROLE_LABEL } from "@/components/shell/profile-menu";
+import { useViewOnly } from "@/components/shell/view-as";
 import { Segmented } from "@/components/ui/form-bits";
 import { LineInput, Panel, Row, Warn, useSaveInk } from "@/features/settings/components/parts";
 import { cn } from "@/lib/utils";
 import type { User } from "@/server/types";
 import { useProfile } from "@/stores/profile";
+import { useWorkspace } from "@/stores/workspace";
+import { saveProfile } from "../actions";
 import { formatPhone, ROLE_SCOPE } from "../data";
 import type { Identity } from "../store";
 
@@ -22,11 +26,14 @@ const SHELVES: Record<Shelf, AvatarSpec[]> = {
   resmi: FORMAL_AVATARS,
 };
 
-/** Avatar rafı: büyük yüze dokununca açılır; seçim anında uygulanır */
+/** Avatar rafı: büyük yüze dokununca açılır; seçim anında uygulanır ve kullanıcı kaydına yazılır */
 export function FacePicker({ name }: { name: string }) {
   const current = useAvatarId(name);
   const setAvatar = useProfile((s) => s.setAvatar);
   const mark = useSaveInk((s) => s.mark);
+  const router = useRouter();
+  const toast = useWorkspace((s) => s.toast);
+  const viewOnly = useViewOnly();
   const [shelf, setShelf] = useState<Shelf>(
     () => (Object.keys(SHELVES) as Shelf[]).find((k) => SHELVES[k].some((a) => a.id === current)) ?? "insan",
   );
@@ -61,9 +68,16 @@ export function FacePicker({ name }: { name: string }) {
               whileHover={{ y: -3 }}
               whileTap={{ scale: 0.9 }}
               onClick={() => {
-                if (on) return;
+                if (on || viewOnly.guard()) return;
+                const prev = current;
                 setAvatar(name, a.id);
                 mark();
+                // Kayda yaz; kabuk (menü, kenar çubuğu, ekip listesi) yeni yüzü göstersin
+                void saveProfile({ avatar: a.id }).then((res) => {
+                  if (res.ok) return router.refresh();
+                  if (prev) setAvatar(name, prev);
+                  toast(res.error, "info");
+                });
               }}
               aria-label={a.name}
               aria-pressed={on}

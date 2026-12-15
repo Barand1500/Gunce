@@ -3,6 +3,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { Hourglass, MessageSquareQuote, MonitorPlay, Paperclip, Play, Plus, RotateCcw, SendHorizontal, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useViewOnly } from "@/components/shell/view-as";
 import { FileTypeIcon } from "@/components/ui/file-icon";
 import { formatBytes } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -144,8 +145,11 @@ export function Composer({
     return () => document.removeEventListener("pointerdown", onDown);
   }, [quickOpen]);
 
+  const viewOnly = useViewOnly();
   const send = (body = text) => {
     if (!body.trim() && !files.length) return;
+    // Bakış modunda (patron başkasının gözünden bakarken) mesaj gönderilmez
+    if (viewOnly.guard()) return;
     onSend({ body: body.trim(), files });
     setText("");
     attach.clear();

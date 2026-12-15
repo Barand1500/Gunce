@@ -12,7 +12,7 @@
 | Tema | **next-themes** | Açık (krem) / koyu tema |
 | Doğrulama | **zod** | Form ve sunucu verisi doğrulama |
 | Veritabanı | **MySQL / MariaDB + Prisma 7** (`@prisma/adapter-mariadb`) | CloudPanel'de hazır |
-| Kimlik | **Better Auth 1.7** | E-posta+şifre, e-posta kodu (OTP), kodla şifre yenileme, davet |
+| Kimlik | **Better Auth 1.7** | E-posta+şifre, e-posta kodu (OTP), kodla şifre yenileme, davet; admin eklentisi yalnızca bakış modu için |
 | E-posta | **Nodemailer** (planlanan) | SMTP ayarları uygulama içinden |
 | Çalıştırma | **Node.js + PM2** (CloudPanel) | Docker yok, root gerekmez |
 
@@ -72,5 +72,12 @@
 8. **Demo modu:** `DATABASE_URL` yoksa kimlik bilgileri bellekte tutulur (örnek kişiler,
    ortak şifre `Gunce2027!`, giriş ekranında "hızlı giriş"). E-posta kodları ekranda gösterilir.
    Canlı derlemede veritabanı unutulursa demo kişileri açılmaz (kimse giremez).
+   Demo modunda cihazlar ve güvenlik bildirimleri de bellekte; sunucu yeniden başlayınca sıfırlanır.
+10. **Giriş güvenliği:** `src/server/auth/security.ts` her başarılı girişte `noteLogin` ile cihazı
+   tanır (httpOnly `gunce-device` çerezi; tabloda yalnızca özeti). İlk cihaz sessizdir, sonraki yeni
+   cihazlar `SECURITY` bildirimi üretir. Yazma işlemleri `viewOnlyBlock()` ile bakış modunu reddeder.
+   Boşta kalınca kilit istemcide (`components/shell/idle-lock.tsx`): son hareket tüm sekmelerde
+   ortak (localStorage + BroadcastChannel). "Bu cihazda kimler var" listesi yalnızca ad, e-posta ve
+   avatarı tarayıcıda tutar (`gunce-known-accounts`), hiçbir gizli bilgi tutmaz.
 9. **Dosyalar repoda değil:** Yüklenen dosyalar `UPLOAD_DIR` ile belirtilen,
    repo dışındaki bir klasöre yazılır.

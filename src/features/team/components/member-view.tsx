@@ -19,6 +19,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { isAssigned } from "@/features/tasks/assignees";
 import { useShell } from "@/components/shell/shell-context";
+import { ViewAsButton } from "@/components/shell/view-as";
 import { Sheet } from "@/components/ui/sheet";
 import { useMergedProjects, useMergedTasks, useWorkspace } from "@/stores/workspace";
 import { MemberForm } from "./member-form";
@@ -196,6 +197,7 @@ export function MemberView({ data }: { data: MemberData }) {
                 )}
               </>
             )}
+            <ViewAsButton user={user} />
             {viewer.id !== user.id && <ThanksButton to={user} />}
             <Link
               href={`/sohbet?k=dm-${user.id}`}
