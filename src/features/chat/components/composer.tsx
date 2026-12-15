@@ -1,22 +1,131 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { ImagePlus, MessageSquareQuote, Plus, SendHorizontal, Trash2, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Hourglass, MessageSquareQuote, MonitorPlay, Paperclip, Play, Plus, RotateCcw, SendHorizontal, Trash2, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { FileTypeIcon } from "@/components/ui/file-icon";
+import { formatBytes } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import type { AttachmentKind } from "@/server/types";
+import { chatDaysLabel, limitMb, MB, useSettings } from "@/stores/settings";
+import { useWorkspace } from "@/stores/workspace";
 import { EMOJIS, useChat } from "../store";
+import { clipTime, RecorderPill, useCanRecord, useScreenRecorder, type RecordedClip } from "./screen-recorder";
 
-export type Draft = { body: string; image?: { url: string; name: string; size: number } };
+/** Gönderilmeyi bekleyen ek (önizleme adresi oturum boyunca geçerli) */
+export type Pending = {
+  id: string;
+  kind: AttachmentKind;
+  name: string;
+  size: number;
+  url: string;
+  /** "Bak şuna" ekran kaydı: süre (sn) ve ilk kare */
+  clip?: number;
+  poster?: string;
+};
+export type Draft = { body: string; files: Pending[] };
 
-/** Mesaj yazma alanı: kendiliğinden uzayan metin, emoji, hazır yanıtlar, görsel ekleme. */
-export function Composer({ onSend, placeholder }: { onSend: (d: Draft) => void; placeholder: string }) {
+const MAX_FILES = 10;
+
+export function kindOf(f: File): AttachmentKind {
+  if (f.type.startsWith("image/")) return "IMAGE";
+  if (f.type.startsWith("video/")) return "VIDEO";
+  return "FILE";
+}
+
+/**
+ * Ek taslağı: düğme, sürükle-bırak ve yapıştırma aynı yoldan geçer.
+ * Sınırlar Ayarlar › Depolama'dan (dosya / video başına MB).
+ */
+export function useAttachDraft() {
+  const [files, setFiles] = useState<Pending[]>([]);
+  const storage = useSettings((s) => s.storage);
+  const toast = useWorkspace((s) => s.toast);
+
+  const add = useCallback(
+    (list: FileList | File[]) => {
+      const next: Pending[] = [];
+      for (const f of Array.from(list)) {
+        const kind = kindOf(f);
+        const max = limitMb(storage, kind);
+        const name = f.name && f.name !== "image.png" ? f.name : "ekran-goruntusu.png";
+        if (f.size > max * MB) {
+          toast(`${name} biraz fazla büyük 🙈 En fazla ${max} MB olabilir.`, "info");
+          continue;
+        }
+        next.push({ id: crypto.randomUUID(), kind, name, size: f.size, url: URL.createObjectURL(f) });
+      }
+      if (!next.length) return;
+      setFiles((cur) => {
+        const all = [...cur, ...next];
+        if (all.length > MAX_FILES) toast(`Tek seferde en fazla ${MAX_FILES} dosya`, "info");
+        return all.slice(0, MAX_FILES);
+      });
+    },
+    [storage, toast],
+  );
+
+  const remove = useCallback((id: string) => {
+    setFiles((cur) => {
+      const gone = cur.find((x) => x.id === id);
+      if (gone) URL.revokeObjectURL(gone.url);
+      return cur.filter((x) => x.id !== id);
+    });
+  }, []);
+
+  /** Hazır bir eki doğrudan ekle (ekran kaydı gibi) */
+  const put = useCallback((p: Pending) => setFiles((cur) => [...cur, p].slice(-MAX_FILES)), []);
+
+  // Gönderilen eklerin adresleri mesajlarda yaşamaya devam eder: iptal edilmez
+  const clear = useCallback(() => setFiles([]), []);
+  return { files, add, remove, clear, put };
+}
+export type AttachDraft = ReturnType<typeof useAttachDraft>;
+
+/** Mesaj yazma alanı: kendiliğinden uzayan metin, emoji, hazır yanıtlar, dosya ekleme (düğme / yapıştır). */
+export function Composer({
+  onSend,
+  placeholder,
+  attach,
+}: {
+  onSend: (d: Draft) => void;
+  placeholder: string;
+  attach: AttachDraft;
+}) {
   const [text, setText] = useState("");
-  const [image, setImage] = useState<Draft["image"]>();
   const [quickOpen, setQuickOpen] = useState(false);
   const ref = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const quickRef = useRef<HTMLDivElement>(null);
-  const ready = text.trim().length > 0 || !!image;
+  const chatDays = useSettings((s) => s.storage.chatDays);
+  const storage = useSettings((s) => s.storage);
+  const toast = useWorkspace((s) => s.toast);
+  const { files } = attach;
+  const ready = text.trim().length > 0 || files.length > 0;
+
+  // "Bak şuna": ekran kaydı bitince bekleyen eklere düşer
+  const canRecord = useCanRecord();
+  const onClip = useCallback(
+    (c: RecordedClip) => {
+      const max = limitMb(storage, "VIDEO");
+      if (c.size > max * MB) {
+        URL.revokeObjectURL(c.url);
+        toast(`Kayıt ${formatBytes(c.size)} oldu, sınır ${max} MB 🙈 Biraz daha kısa çekelim mi?`, "info");
+        return;
+      }
+      attach.put({
+        id: crypto.randomUUID(),
+        kind: "VIDEO",
+        name: `Ekran kaydı · ${clipTime(c.duration)}`,
+        size: c.size,
+        url: c.url,
+        clip: c.duration,
+        poster: c.poster,
+      });
+    },
+    [attach, storage, toast],
+  );
+  const rec = useScreenRecorder(onClip);
 
   // Metne göre yükseklik (en fazla ~6 satır)
   useEffect(() => {
@@ -36,10 +145,10 @@ export function Composer({ onSend, placeholder }: { onSend: (d: Draft) => void; 
   }, [quickOpen]);
 
   const send = (body = text) => {
-    if (!body.trim() && !image) return;
-    onSend({ body: body.trim(), image });
+    if (!body.trim() && !files.length) return;
+    onSend({ body: body.trim(), files });
     setText("");
-    setImage(undefined);
+    attach.clear();
     ref.current?.focus();
   };
 
@@ -93,48 +202,80 @@ export function Composer({ onSend, placeholder }: { onSend: (d: Draft) => void; 
         </div>
       </div>
 
-      {/* Eklenen görsel */}
-      <AnimatePresence>
-        {image && (
+      {/* Gönderilmeyi bekleyen ekler */}
+      <AnimatePresence initial={false}>
+        {files.length > 0 && (
           <motion.div
+            key="pending"
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
             className="overflow-hidden"
           >
-            <div className="relative mb-2 inline-block">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={image.url} alt={image.name} className="h-20 rounded-xl border border-border object-cover" />
-              <button
-                type="button"
-                onClick={() => setImage(undefined)}
-                aria-label="Görseli kaldır"
-                className="absolute -top-2 -right-2 grid size-6 place-items-center rounded-full bg-foreground text-background shadow-soft"
-              >
-                <X className="size-3.5" />
-              </button>
+            <div className="scrollbar-none flex items-end gap-4 overflow-x-auto px-1 pt-2.5 pb-1">
+              <AnimatePresence initial={false}>
+                {files.map((f, i) =>
+                  f.clip ? (
+                    <PendingClip
+                      key={f.id}
+                      f={f}
+                      onRemove={() => attach.remove(f.id)}
+                      onRetake={() => {
+                        attach.remove(f.id);
+                        void rec.start();
+                      }}
+                      onSend={() => send()}
+                    />
+                  ) : (
+                    <PendingItem key={f.id} f={f} index={i} onRemove={() => attach.remove(f.id)} />
+                  ),
+                )}
+              </AnimatePresence>
             </div>
+            <p className="mb-2 flex items-center gap-1.5 px-1 text-[11px] text-muted-foreground">
+              <Hourglass className="size-3" />
+              {chatDays
+                ? `Ekler sohbette ${chatDaysLabel(chatDays)} kalır. Kalıcı olsun istersen sonra Dosyalar'a kaydet.`
+                : "Ekler sohbette süresiz kalır."}
+            </p>
           </motion.div>
         )}
       </AnimatePresence>
 
       <div className="flex items-end gap-2">
-        <button
+        <motion.button
           type="button"
           onClick={() => fileRef.current?.click()}
-          aria-label="Görsel ekle"
+          aria-label="Dosya ekle"
+          title="Dosya ekle · sürükle-bırak ya da yapıştır da olur"
+          whileHover={{ rotate: -18 }}
+          whileTap={{ scale: 0.88 }}
           className="grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >
-          <ImagePlus className="size-5" />
-        </button>
+          <Paperclip className="size-5" />
+        </motion.button>
+        {canRecord && (
+          <motion.button
+            type="button"
+            onClick={() => void rec.start()}
+            disabled={rec.phase !== "idle"}
+            aria-label="Bak şuna: ekranını kaydet"
+            title="Bak şuna · 30 saniyelik ekran kaydı"
+            whileTap={{ scale: 0.88 }}
+            className="group/bak relative hidden size-11 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40 lg:grid"
+          >
+            <MonitorPlay className="size-5" />
+            <span className="absolute top-2.5 right-2.5 size-1.5 scale-0 rounded-full bg-destructive transition-transform group-hover/bak:scale-100" />
+          </motion.button>
+        )}
+        <RecorderPill rec={rec} />
         <input
           ref={fileRef}
           type="file"
-          accept="image/*"
+          multiple
           hidden
           onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) setImage({ url: URL.createObjectURL(f), name: f.name, size: f.size });
+            if (e.target.files?.length) attach.add(e.target.files);
             e.target.value = "";
           }}
         />
@@ -143,6 +284,13 @@ export function Composer({ onSend, placeholder }: { onSend: (d: Draft) => void; 
           rows={1}
           value={text}
           onChange={(e) => setText(e.target.value)}
+          onPaste={(e) => {
+            // Panodan dosya/görsel (ekran görüntüsü) yapıştırılırsa eke dönüşür
+            if (e.clipboardData.files.length) {
+              e.preventDefault();
+              attach.add(e.clipboardData.files);
+            }
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
@@ -169,8 +317,110 @@ export function Composer({ onSend, placeholder }: { onSend: (d: Draft) => void; 
           <SendHorizontal className="size-[18px]" />
         </motion.button>
       </div>
-      <p className="mt-1.5 hidden pl-14 text-[11px] text-muted-foreground lg:block">Enter gönderir · Shift+Enter yeni satır</p>
+      <p className="mt-1.5 hidden pl-14 text-[11px] text-muted-foreground lg:block">
+        Enter gönderir · Shift+Enter yeni satır · dosyayı sürükleyip bırakabilir ya da yapıştırabilirsin
+        {canRecord && " · ekranını göstermek için Bak şuna"}
+      </p>
     </div>
+  );
+}
+
+/** Bekleyen ek: görsel küçük resimle, diğerleri belge simgesiyle. Kâğıt gibi düşerek gelir. */
+function PendingItem({ f, index, onRemove }: { f: Pending; index: number; onRemove: () => void }) {
+  const tilt = index % 2 ? 3 : -3;
+  return (
+    <motion.div
+      layout
+      initial={{ opacity: 0, y: -16, rotate: tilt * 3, scale: 0.8 }}
+      animate={{ opacity: 1, y: 0, rotate: 0, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.6, y: 8 }}
+      transition={{ type: "spring", stiffness: 420, damping: 20 }}
+      className="relative flex shrink-0 items-center gap-2.5"
+    >
+      {f.kind === "IMAGE" ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={f.url} alt={f.name} className="size-14 rounded-xl border border-border object-cover shadow-sm" />
+      ) : (
+        <FileTypeIcon name={f.name} kind={f.kind} size="md" />
+      )}
+      {f.kind !== "IMAGE" && (
+        <span className="max-w-[9rem] min-w-0">
+          <span className="block truncate text-xs font-medium" title={f.name}>
+            {f.name}
+          </span>
+          <span className="block font-mono text-[10px] text-muted-foreground">{formatBytes(f.size)}</span>
+        </span>
+      )}
+      <button
+        type="button"
+        onClick={onRemove}
+        aria-label={`${f.name} kaldır`}
+        className={cn(
+          "absolute -top-2 grid size-5 place-items-center rounded-full bg-foreground text-background shadow-soft transition-transform hover:scale-110",
+          f.kind === "IMAGE" ? "left-11" : "left-8",
+        )}
+      >
+        <X className="size-3" />
+      </button>
+    </motion.div>
+  );
+}
+
+/** Bekleyen ekran kaydı: ilk kare, süre ve boyut; gönder, tekrar çek ya da sil. */
+function PendingClip({
+  f,
+  onRemove,
+  onRetake,
+  onSend,
+}: {
+  f: Pending;
+  onRemove: () => void;
+  onRetake: () => void;
+  onSend: () => void;
+}) {
+  return (
+    <motion.div
+      layout
+      initial={{ opacity: 0, y: 14, scale: 0.85 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.6, y: 8 }}
+      transition={{ type: "spring", stiffness: 420, damping: 22 }}
+      className="flex shrink-0 items-center gap-3"
+    >
+      <span className="relative block h-14 w-24 overflow-hidden rounded-xl bg-foreground shadow-sm">
+        {f.poster && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={f.poster} alt="" className="size-full object-cover opacity-85" />
+        )}
+        <span className="absolute inset-0 grid place-items-center">
+          <span className="grid size-6 place-items-center rounded-full bg-background/90 text-foreground">
+            <Play className="ml-px size-3 fill-current" />
+          </span>
+        </span>
+        <span className="absolute right-1 bottom-1 rounded-full bg-foreground/70 px-1 font-mono text-[9px] text-background">
+          {clipTime(f.clip ?? 0)}
+        </span>
+      </span>
+      <span className="min-w-0">
+        <span className="block text-xs font-semibold">👀 Bak şuna hazır</span>
+        <span className="block font-mono text-[10px] text-muted-foreground">
+          {clipTime(f.clip ?? 0)} · {formatBytes(f.size)}
+        </span>
+        <span className="mt-1 flex items-center gap-3 text-[11px]">
+          <button type="button" onClick={onSend} className="font-semibold text-primary hover:underline">
+            Gönder
+          </button>
+          <button type="button" onClick={onRetake} className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground">
+            <RotateCcw className="size-3" />
+            Tekrar çek
+          </button>
+          <button type="button" onClick={onRemove} className="inline-flex items-center gap-1 text-muted-foreground hover:text-destructive">
+            <Trash2 className="size-3" />
+            Sil
+          </button>
+        </span>
+      </span>
+    </motion.div>
   );
 }
 

@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import type { ChatData } from "@/server/repo";
 import type { PresenceStatus } from "@/server/types";
 import { FocusBadge } from "@/features/focus/components";
-import type { ThreadInfo } from "../model";
+import { messagePreview, type ThreadInfo } from "../model";
 import { GROUP_COLORS, useChat } from "../store";
 import { NewGroupSheet } from "./new-group";
 import { GuniEmpty } from "@/features/guni/empty";
@@ -177,7 +177,7 @@ export function ThreadList({
             const mine = last?.authorId === viewerId;
             const author =
               last && !mine && i.thread.kind === "GROUP" ? data.users.find((u) => u.id === last.authorId) : undefined;
-            const preview = last ? last.body || (last.attachment ? "📷 Görsel" : "") : "Henüz mesaj yok";
+            const preview = last ? messagePreview(last) : "Henüz mesaj yok";
             const label = last ? dayLabel(last.createdAt, data.now) : "";
             return (
               <motion.div

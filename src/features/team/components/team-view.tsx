@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { ArrowUpRight, Flame, Footprints, Sparkles, UserPlus, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -9,6 +9,8 @@ import { useShell } from "@/components/shell/shell-context";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { useWorkspace } from "@/stores/workspace";
+import { InviteSent } from "@/features/auth/components/invite-sent";
+import { newInviteCode } from "@/features/auth/invite";
 import { emptyDays } from "../empty-heat";
 import { MemberForm, type InitialCredentials, type MemberDraft } from "./member-form";
 import { Avatar } from "@/components/ui/avatar";
@@ -37,6 +39,8 @@ export function TeamView({ data }: { data: TeamData }) {
   const { viewer } = useShell();
   const router = useRouter();
   const [adding, setAdding] = useState(false);
+  // Davet gönderildi anı: kapanınca yeni kişinin sayfasına geçilir
+  const [invited, setInvited] = useState<{ id: string; name: string; url: string }>();
   const added = useWorkspace((s) => s.addedMembers);
   const patches = useWorkspace((s) => s.memberPatches);
   const removed = useWorkspace((s) => s.removedMemberIds);
@@ -63,6 +67,15 @@ export function TeamView({ data }: { data: TeamData }) {
     // Şifre tarayıcıda saklanmaz; Aşama 1'de sunucuya hash'lenerek kaydedilecek
     addMember({ ...d, id });
     setAdding(false);
+    if (cred?.mode === "invite") {
+      // TODO(Aşama 1): davet sunucuda oluşturulacak (rastgele, tek kullanımlık kod) ve e-postayla gönderilecek
+      const code = newInviteCode(
+        { name: d.name, email: d.email, title: d.title, role: d.role === "MANAGER" ? "MANAGER" : "EMPLOYEE", branch: d.branchId, by: viewer.name },
+        Date.now(),
+      );
+      setInvited({ id, name: d.name, url: `${window.location.origin}/davet/${code}` });
+      return;
+    }
     const first = d.name.split(" ")[0];
     toast(
       cred?.mode === "email"
@@ -170,6 +183,20 @@ export function TeamView({ data }: { data: TeamData }) {
       <p className="text-center text-xs text-muted-foreground">
         Her kare bir gün: girilen rapor ve tamamlanan görevler. Hafta sonu boş kalırsa seri bozulmaz.
       </p>
+
+      <AnimatePresence>
+        {invited && (
+          <InviteSent
+            name={invited.name}
+            url={invited.url}
+            onClose={() => {
+              const id = invited.id;
+              setInvited(undefined);
+              router.push(`/ekip/${id}`);
+            }}
+          />
+        )}
+      </AnimatePresence>
 
       <Sheet open={adding} onClose={() => setAdding(false)} title="Ekibe kişi ekle">
         {adding && (

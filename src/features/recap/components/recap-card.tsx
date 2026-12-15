@@ -7,7 +7,8 @@ import { useShell } from "@/components/shell/shell-context";
 import { cn } from "@/lib/utils";
 import type { DashboardData } from "@/server/repo";
 import { ease } from "@/theme/motion";
-import { buildRecap, PERIODS, type RecapPeriod } from "../data";
+import { useThanks } from "@/features/thanks/store";
+import { buildRecap, PERIODS, withThanks, type RecapPeriod } from "../data";
 import { useRecap } from "../store";
 import { RecapStory } from "./recap-story";
 
@@ -29,7 +30,8 @@ const SPARKS = [
  * Yalnızca OWNER / MANAGER görür.
  */
 export function RecapCard({ data }: { data: DashboardData }) {
-  const { viewer } = useShell();
+  const { viewer, now } = useShell();
+  const thanks = useThanks();
   const { period, prepared, seenAt, setPeriod, prepare, markSeen } = useRecap();
   const [hydrated, setHydrated] = useState(false);
   const [preparing, setPreparing] = useState(false);
@@ -54,7 +56,11 @@ export function RecapCard({ data }: { data: DashboardData }) {
     };
   }, [preparing, period, prepare]);
 
-  const recap = useMemo(() => (prepared ? buildRecap(data, prepared.period) : null), [data, prepared]);
+  // "Dönemin yıldızı": dönemde en çok teşekkür alan kişi (teşekkür notlarından)
+  const recap = useMemo(
+    () => (prepared ? withThanks(buildRecap(data, prepared.period), thanks, data.users, now) : null),
+    [data, prepared, thanks, now],
+  );
 
   if (viewer.role === "EMPLOYEE") return null;
 

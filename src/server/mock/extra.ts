@@ -4,6 +4,7 @@
  */
 import type {
   ActivityEvent,
+  Attachment,
   ChatMessage,
   ChatThread,
   DailyReport,
@@ -93,6 +94,38 @@ export function buildExtras(base: Base, t: number, sod: number) {
 
     msg("dm-u-selin", "u-selin", "1.4.2 cihaz testleri bitti, kritik hata yok.", 1300),
   ];
+
+  // Sohbet ekleri: farklı ömür durumları görünsün (varsayılan ömür 30 gün)
+  const D = 24 * 60;
+  const withFile = (m: ChatMessage, a: Omit<Attachment, "id">): ChatMessage => ({ ...m, attachment: { id: `att-${m.id}`, ...a } });
+  messages.push(
+    // Süresiz: Dosyalar'a kaydedilmiş
+    withFile(msg("g-nev", "u-owner", "Teklif şablonu bu, herkes bundan kullansın 🙏", 45 * D), {
+      kind: "FILE", name: "teklif-sablonu.docx", size: 248_000, kept: true,
+    }),
+    // Süresi dolmuş: soluk iz
+    withFile(msg("dm-u-mgr", "u-mgr", "Sprint 14 notları ekte.", 36 * D), {
+      kind: "FILE", name: "sprint-14-notlari.pdf", size: 1_240_000,
+    }),
+    // Bitmek üzere: 2 gün kaldı
+    withFile(msg("dm-u-zeynep", "u-zeynep", "Müşteri sunumunun son hali, bir göz atar mısınız?", 28 * D + 120), {
+      kind: "FILE", name: "kasa-pro-sunum.pdf", size: 4_380_000,
+    }),
+    // Yeni
+    withFile(msg("dm-u-zeynep", "u-zeynep", "Üçü yan yana 👇", 149), {
+      kind: "IMAGE", name: "odeme-alternatifleri.png", size: 1_320_000, preview: "mobile",
+    }),
+    withFile(msg("dm-u-ahmet", "u-ahmet", "Ekran kaydı da burada 🎬", 233), {
+      kind: "VIDEO", name: "sepet-demo.mp4", size: 18_600_000, preview: "dashboard",
+    }),
+    // "Bak şuna": 24 saniyelik ekran kaydı (örnekte gerçek video yok, temsili ekran çizilir)
+    withFile(msg("dm-u-can", "u-can", "Abi şuna bir bakar mısın, Kaydet'e basınca dönüp duruyor 🙃", 58, false), {
+      kind: "VIDEO", name: "Ekran kaydı · 0:24", size: 3_140_000, clip: 24,
+    }),
+    withFile(msg("g-nev", "u-can", "", 119), {
+      kind: "FILE", name: "fis-yazici-surucu.zip", size: 8_450_000,
+    }),
+  );
 
   // ─── Çizelge (bugün 09:00–18:00) ─────────────────────────
   const at = (h: number, m = 0) => iso(sod + h * H + m * M);

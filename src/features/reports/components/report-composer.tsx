@@ -10,12 +10,11 @@ import { useDayDraft } from "@/features/day-close/use-day-draft";
 import { formatBytes } from "@/lib/format";
 import { cn, TIME_ZONE } from "@/lib/utils";
 import type { Attachment } from "@/server/types";
+import { limitMb, useSettings } from "@/stores/settings";
 import { useWorkspace } from "@/stores/workspace";
 import { AttachmentPreview } from "./attachment-preview";
 import { PaperPlaneFlight } from "./composer/paper-plane";
 
-// TODO(Aşama 7): Patron → Ayarlar → Depolama ekranından okunacak
-const LIMIT_MB = { IMAGE: 10, VIDEO: 100, FILE: 25 };
 /** Defter satır yüksekliği (px): yazı ve çizgiler aynı ritimde */
 const LINE = 28;
 
@@ -48,6 +47,8 @@ export function ReportComposer() {
   const setOpen = useWorkspace((s) => s.setComposer);
   const addReport = useWorkspace((s) => s.addReport);
   const toast = useWorkspace((s) => s.toast);
+  // Ek sınırları Ayarlar › Depolama'dan
+  const storage = useSettings((s) => s.storage);
   const reduce = useReducedMotion();
 
   const [text, setText] = useState("");
@@ -75,8 +76,9 @@ export function ReportComposer() {
     const next: Attachment[] = [];
     for (const f of Array.from(list)) {
       const kind = kindOf(f);
-      if (f.size > LIMIT_MB[kind] * 1024 * 1024) {
-        toast(`${f.name}: en fazla ${LIMIT_MB[kind]} MB`, "info");
+      const max = limitMb(storage, kind);
+      if (f.size > max * 1024 * 1024) {
+        toast(`${f.name} çok büyük: en fazla ${max} MB`, "info");
         continue;
       }
       next.push({

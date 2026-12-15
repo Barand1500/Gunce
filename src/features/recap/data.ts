@@ -1,4 +1,5 @@
 import type { DashboardData } from "@/server/repo";
+import type { Thanks } from "@/features/thanks/data";
 import type { User } from "@/server/types";
 
 /**
@@ -116,6 +117,31 @@ export function buildRecap(data: DashboardData, period: RecapPeriod): Recap {
     },
     teamSize: team.length,
   };
+}
+
+/**
+ * Dönemin yıldızını teşekkür notlarından seçer: dönemde en çok teşekkür alan kişi,
+ * sayısı ve ona yazılan son not. Dönemde hiç teşekkür yoksa tahmini değer kalır.
+ */
+export function withThanks(x: Recap, thanks: Thanks[], users: User[], now: string): Recap {
+  const end = Date.parse(now);
+  const from =
+    x.period === "week"
+      ? end - 7 * 86_400_000
+      : x.period === "month"
+        ? new Date(new Date(end).getFullYear(), new Date(end).getMonth(), 1).getTime()
+        : end - 30 * 86_400_000;
+  const inPeriod = thanks.filter((t) => {
+    const at = Date.parse(t.createdAt);
+    return at >= from && at <= end + 86_400_000;
+  });
+  const count = new Map<string, number>();
+  for (const t of inPeriod) count.set(t.toId, (count.get(t.toId) ?? 0) + 1);
+  const top = [...count.entries()].sort((a, b) => b[1] - a[1])[0];
+  const user = top && users.find((u) => u.id === top[0]);
+  if (!top || !user) return x;
+  const last = inPeriod.find((t) => t.toId === user.id);
+  return { ...x, mvp: { user, thanks: top[1], quote: last?.text ?? x.mvp.quote } };
 }
 
 /** Paylaşmak için düz metin özet */

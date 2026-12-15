@@ -35,6 +35,7 @@ import { Attachments, Checklist, Comments } from "./task-extras";
 import { AuditMini } from "@/features/audit/components/audit-mini";
 import { recurrenceLabel, upcomingOf, useRecurrence } from "../recurrence";
 import { GuniEmpty } from "@/features/guni/empty";
+import { ThanksNudge, ThanksTarget } from "@/features/thanks/components";
 
 function DraggableTask({ task, children, onOpen }: { task: Task; children: React.ReactNode; onOpen: () => void }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: task.id });
@@ -348,6 +349,9 @@ export function BoardView({ data }: { data: BoardData }) {
               </p>
               {opened.description && <p className="mt-3 text-sm text-foreground/80">{opened.description}</p>}
             </div>
+            {opened.status === "DONE" && viewer.role !== "EMPLOYEE" && (
+              <ThanksNudge to={usersOf(opened)} taskId={opened.id} taskTitle={opened.title} />
+            )}
             <dl className="grid grid-cols-2 gap-3 text-sm">
               <div className="rounded-xl bg-muted/60 p-3">
                 <dt className="text-xs text-muted-foreground">
@@ -357,7 +361,9 @@ export function BoardView({ data }: { data: BoardData }) {
                   {usersOf(opened).length ? (
                     usersOf(opened).map((u, i) => (
                       <span key={u.id} className="flex min-w-0 items-center gap-2">
-                        <Avatar name={u.name} size="xs" />
+                        <ThanksTarget userId={u.id}>
+                          <Avatar name={u.name} size="xs" />
+                        </ThanksTarget>
                         <span className="truncate">{u.name}</span>
                         {i === 0 && usersOf(opened).length > 1 && (
                           <span className="shrink-0 rounded-full bg-primary/12 px-1.5 py-0.5 text-[10px] text-primary">

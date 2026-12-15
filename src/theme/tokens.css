@@ -282,3 +282,20 @@
   --file-data: #e3b43a;
   --file-text: #9a9087;
 }
+
+/*
+ * Giriş yolculuğu — gece sahnesi (oturum bitti) ve davet zarfı.
+ * İllüstrasyon renkleri: iki temada da aynı kalır (gün batımı paneli gibi).
+ */
+:root {
+  --night-1: #120c0b; /* gök tepesi */
+  --night-2: #261713; /* gece */
+  --night-3: #57281c; /* ufukta kalan köz */
+  --night-rock: #0c0807; /* peribacası siluetleri */
+  --night-ink: #f6e9d6; /* gece üstündeki yazı */
+  --star: #fff1d6;
+  --envelope: #f3e2c6; /* zarf kâğıdı */
+  --envelope-shade: #dcc29c; /* zarfın iç/gölge yüzü */
+  --seal: #a83f28; /* mühür mumu */
+  --seal-ink: #f6d7ae;
+}

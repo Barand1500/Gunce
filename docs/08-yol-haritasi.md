@@ -59,6 +59,7 @@ Durum: ✅ bitti · 🔄 sürüyor · ⏳ sırada
 ## Aşama 8 — Canlıya geçiş ⏳
 - Gerçek zamanlı katman (SSE/WebSocket): sohbet, canlı takip, çok oyunculu oyunlar
 - PWA (telefona kurulum), performans ve güvenlik kontrolü
+- **Görüntülü görüşme için TURN:** Cloudflare Realtime TURN (aylık ilk 1.000 GB ücretsiz, sonrası GB başına $0,05). Sunucu her görüşmeye kısa ömürlü kimlik üretir; doğrudan bağlantı olmazsa otomatik devreye girer. 5-6 kişiyi aşan toplantılar için aynı hesaptaki SFU.
 - CloudPanel deploy, ilk kullanıcıların oluşturulması
 
 ## Sıradakiler (kullanıcı onaylı, 2026-12-14)
@@ -67,7 +68,8 @@ Durum: ✅ bitti · 🔄 sürüyor · ⏳ sırada
 3. ✅ **Görevlere kontrol listesi, yorum ve dosya** + tekrarlayan işler
 4. ✅ **İşlem geçmişi** — kim neyi ne zaman değiştirdi
 5. ✅ **Tasarım turu** — Özet, Sürüm notları, Odak modu, Güni (rehber + asistan), bildirim merkezi, gizlenebilir menü, Ayarlar yeniden düzen, rapor defteri
-6. **Kullanıcı girişleri ve güvenlik** — sıradaki: gerçek giriş, roller, MySQL, oturum, yetki kontrolleri (ilk şifre arayüzü hazır)
+6. ✅ **Giriş yolculuğu ekranları** — Şifremi unuttum, Davet (mektup), İlk giriş karşılaması, Oturum bitti, Hesabım; Ayarlar ve Hesabım sitenin diliyle yeniden; sohbette süreli dosya + "Bak şuna" ekran kaydı; Teşekkür notu
+7. **Kullanıcı girişleri ve güvenlik** — sıradaki: gerçek giriş, roller, MySQL, oturum, yetki kontrolleri, boşta kalınca /oturum-bitti
 
 ### Tasarım fikir havuzu (onay bekliyor)
 - Görev bitince "BİTTİ" damgası + konfeti

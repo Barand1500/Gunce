@@ -8,6 +8,7 @@ import {
   Clock,
   Flame,
   Footprints,
+  HandHeart,
   MessageCircle,
   Pencil,
   Trophy,
@@ -22,6 +23,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { useMergedProjects, useMergedTasks, useWorkspace } from "@/stores/workspace";
 import { MemberForm } from "./member-form";
 import { AuditMini } from "@/features/audit/components/audit-mini";
+import { ThanksButton, ThanksList, ThanksTarget } from "@/features/thanks/components";
 import { SCREENS } from "@/components/shell/nav";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge, ColorDot } from "@/components/ui/badge";
@@ -124,7 +126,9 @@ export function MemberView({ data }: { data: MemberData }) {
             animate={{ scale: 1, rotate: 0, opacity: 1 }}
             transition={{ type: "spring", stiffness: 300, damping: 18 }}
           >
-            <Avatar name={user.name} size="2xl" className="shadow-soft ring-4 ring-card" />
+            <ThanksTarget userId={user.id}>
+              <Avatar name={user.name} size="2xl" className="shadow-soft ring-4 ring-card" />
+            </ThanksTarget>
           </motion.div>
           <div className="min-w-0 flex-1">
             <h1 className="font-display text-3xl font-semibold tracking-tight">{user.name}</h1>
@@ -192,6 +196,7 @@ export function MemberView({ data }: { data: MemberData }) {
                 )}
               </>
             )}
+            {viewer.id !== user.id && <ThanksButton to={user} />}
             <Link
               href={`/sohbet?k=dm-${user.id}`}
               className="flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-medium text-brand-foreground shadow-[0_8px_20px_-8px_var(--primary)]"
@@ -296,6 +301,16 @@ export function MemberView({ data }: { data: MemberData }) {
               ))}
             </div>
           </div>
+        </Card>
+
+        {/* Teşekkür notları */}
+        <Card className="lg:col-span-12">
+          <CardHeader
+            title="Teşekkürler"
+            icon={HandHeart}
+            action={viewer.id !== user.id ? <ThanksButton to={user} variant="soft" /> : undefined}
+          />
+          <ThanksList user={user} />
         </Card>
 
         {/* İşlem geçmişinden: bu kişinin yaptıkları ve kişi kaydındaki değişiklikler */}

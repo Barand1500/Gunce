@@ -114,6 +114,12 @@ export type Attachment = {
   /** Örnek veride görsel yok; önizleme bu tema ile çizilir */
   preview?: "dashboard" | "mobile" | "code" | "chart";
   url?: string;
+  /** Sohbet eki: Dosyalar'a kaydedildi → süresi dolmaz */
+  kept?: boolean;
+  /** "Bak şuna" ekran kaydı: süresi (saniye) */
+  clip?: number;
+  /** Ekran kaydının ilk karesi (küçük JPEG, data: adresi) */
+  poster?: string;
 };
 
 export type ReportStatus = "SUBMITTED" | "APPROVED" | "CHANGES_REQUESTED";
@@ -132,7 +138,7 @@ export type DailyReport = {
   reactions: number;
 };
 
-export type NotificationType = "COMMENT" | "APPROVED" | "CHANGES" | "TASK" | "REMINDER";
+export type NotificationType = "COMMENT" | "APPROVED" | "CHANGES" | "TASK" | "REMINDER" | "THANKS";
 export type Notification = {
   id: string;
   type: NotificationType;
@@ -165,7 +171,8 @@ export type ScreenKey =
   | "ekip"
   | "toplanti"
   | "surumler"
-  | "ayarlar";
+  | "ayarlar"
+  | "hesabim";
 export type PresenceStatus = "ONLINE" | "IDLE" | "OFFLINE";
 export type Presence = {
   userId: string;

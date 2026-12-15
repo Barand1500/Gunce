@@ -12,6 +12,7 @@ import {
   RadioTower,
   Rocket,
   Settings2,
+  UserRound,
   Video,
   type LucideIcon,
 } from "lucide-react";
@@ -31,6 +32,8 @@ export type NavItem = {
   desc: string;
   /** Yalnızca bu roller görür */
   roles?: Role[];
+  /** Kenar menüde ve başlatıcıda görünmez (profil menüsünden ve aramadan açılır) */
+  hidden?: boolean;
 };
 
 export const NAV: NavItem[] = [
@@ -48,6 +51,7 @@ export const NAV: NavItem[] = [
   { href: "/dosyalar", desc: "Raporlardan ve projelerden gelen her şey, tek yerde.", label: "Dosyalar", icon: FolderOpen, screen: "dosyalar", group: "archive" },
   { href: "/surumler", desc: "Biten işler, müşterinin anlayacağı dille.", label: "Sürüm notları", short: "Sürümler", icon: Rocket, screen: "surumler", group: "archive" },
   { href: "/ayarlar", desc: "Günce'nin ayarları. Yalnızca patron görür.", label: "Ayarlar", icon: Settings2, screen: "ayarlar", group: "system" },
+  { href: "/hesabim", desc: "Sen, şifren ve cihazların.", label: "Hesabım", icon: UserRound, screen: "hesabim", group: "system", hidden: true },
 ];
 
 export const NAV_GROUPS: { id: NavItem["group"]; label: string }[] = [
@@ -58,7 +62,7 @@ export const NAV_GROUPS: { id: NavItem["group"]; label: string }[] = [
 ];
 
 export function navFor(role: Role) {
-  return NAV.filter((n) => !n.roles || n.roles.includes(role));
+  return NAV.filter((n) => !n.hidden && (!n.roles || n.roles.includes(role)));
 }
 
 export function activeNav(pathname: string) {

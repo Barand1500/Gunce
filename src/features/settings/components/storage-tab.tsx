@@ -1,45 +1,49 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
+import { Gauge, HardDrive, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { fileCategory } from "@/components/ui/file-icon";
+import { Button } from "@/components/ui/button";
 import { Select, type SelectOption } from "@/components/ui/select";
 import { useAllFiles, useFiles } from "@/features/files/store";
 import { formatBytes } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { FileItem, Project } from "@/server/types";
-import { GB, useSettings, type Storage } from "@/stores/settings";
+import { CHAT_DAYS, GB, useSettings, type Storage } from "@/stores/settings";
 import { useWorkspace } from "@/stores/workspace";
 import { ease } from "@/theme/motion";
-import { LineInput, Row, Section, Warn, useAutosave } from "./parts";
+import { Chips, LineInput, Panel, Row, Warn, useAutosave } from "./parts";
 
 const QUOTAS = [5, 10, 20, 50, 100];
 const CATS = [
-  { id: "image", label: "görsel", c: "bg-file-image" },
-  { id: "video", label: "video", c: "bg-file-video" },
-  { id: "doc", label: "belge", c: "bg-file-doc" },
-  { id: "archive", label: "arşiv", c: "bg-file-archive" },
+  { id: "image", label: "Görsel", c: "bg-file-image" },
+  { id: "video", label: "Video", c: "bg-file-video" },
+  { id: "doc", label: "Belge", c: "bg-file-doc" },
+  { id: "archive", label: "Arşiv", c: "bg-file-archive" },
 ] as const;
 
 type Props = { files: FileItem[]; projects: Project[]; now: string };
+
+/** Dosyaların türlere göre kapladığı alan (Ayarlar'ın tepesi de bunu kullanır) */
+export function useStorageUse(server: FileItem[]) {
+  useEffect(() => {
+    void useFiles.persist.rehydrate();
+  }, []);
+  const files = useAllFiles(server);
+  return useMemo(() => {
+    const by = { image: 0, video: 0, doc: 0, archive: 0 };
+    for (const f of files) by[fileCategory(f.name, f.kind)] += f.size;
+    return { files, by, used: by.image + by.video + by.doc + by.archive };
+  }, [files]);
+}
 
 export function StorageTab({ files: server, projects, now }: Props) {
   const toast = useWorkspace((s) => s.toast);
   const storage = useSettings((s) => s.storage);
   const save = useSettings((s) => s.setStorage);
   const removeFiles = useFiles((s) => s.remove);
-
-  useEffect(() => {
-    useFiles.persist.rehydrate();
-  }, []);
-
-  const files = useAllFiles(server);
-  const by = useMemo(() => {
-    const r = { image: 0, video: 0, doc: 0, archive: 0 };
-    for (const f of files) r[fileCategory(f.name, f.kind)] += f.size;
-    return r;
-  }, [files]);
-  const used = by.image + by.video + by.doc + by.archive;
+  const { files, by, used } = useStorageUse(server);
 
   const bad = (s: Storage) =>
     s.quotaGb < 1 || s.quotaGb * GB < used || s.fileMb < 1 || s.videoMb < 1 || s.fileMb > 2048 || s.videoMb > 2048;
@@ -78,120 +82,84 @@ export function StorageTab({ files: server, projects, now }: Props) {
   const target = cleanups[cleanup] ?? [];
 
   return (
-    <>
-      {/* Ölçü */}
-      <Section num="5.1" title="Kullanım" note="Dosyalar ve rapor ekleri, türlerine göre.">
-        <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-2">
-          <p className="font-serif text-[4.5rem] leading-none tracking-tight sm:text-[6rem]">
+    <div className="space-y-5">
+      <Panel id="kullanim" icon={HardDrive} title="Kullanım" note="Dosyalar ve rapor ekleri, türlerine göre.">
+        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-1 pt-2">
+          <p className="font-display text-5xl leading-none font-semibold tracking-tight sm:text-6xl">
             {formatBytes(used)}
-            <span className="ml-3 align-baseline text-3xl text-muted-foreground italic sm:text-4xl">
-              / {v.quotaGb} GB
-            </span>
+            <span className="ml-2 text-xl font-medium text-muted-foreground sm:text-2xl">/ {v.quotaGb} GB</span>
           </p>
-          <p className="pb-2 font-mono text-sm text-muted-foreground">
+          <p className="pb-1 text-sm font-semibold text-muted-foreground tabular-nums">
             %{Math.min(100, ratio * 100).toFixed(ratio < 0.01 ? 1 : 0)} dolu
           </p>
         </div>
 
-        {/* Bölümlü çubuk, çentikli */}
-        <div className="relative mt-6">
-          <div className="flex h-3 w-full overflow-hidden rounded-full bg-muted">
-            {CATS.map((c, i) => (
-              <motion.span
-                key={c.id}
-                className={cn("h-full border-r-2 border-background last:border-r-0", c.c)}
-                initial={{ width: 0 }}
-                animate={{ width: `${Math.max((by[c.id] / quota) * 100, by[c.id] ? 0.6 : 0)}%` }}
-                transition={{ delay: 0.1 + i * 0.08, duration: 0.8, ease: ease.out }}
-              />
-            ))}
-          </div>
-          <div className="mt-1.5 flex justify-between font-mono text-[10px] text-muted-foreground">
-            {[0, 25, 50, 75, 100].map((p) => (
-              <span key={p}>{p === 100 ? `${v.quotaGb} GB` : `%${p}`}</span>
-            ))}
-          </div>
+        <div className="mt-5 flex h-3 w-full overflow-hidden rounded-full bg-muted">
+          {CATS.map((c, i) => (
+            <motion.span
+              key={c.id}
+              className={cn("h-full border-r-2 border-card last:border-r-0", c.c)}
+              initial={{ width: 0 }}
+              animate={{ width: `${Math.max((by[c.id] / quota) * 100, by[c.id] ? 0.6 : 0)}%` }}
+              transition={{ delay: 0.1 + i * 0.08, duration: 0.8, ease: ease.out }}
+            />
+          ))}
         </div>
 
-        {/* Açıklama: yazıyla */}
-        <p className="mt-5 max-w-3xl font-serif text-lg leading-relaxed text-muted-foreground italic">
-          {CATS.map((c, i) => (
-            <span key={c.id} className="whitespace-nowrap">
-              <span className={cn("mr-1.5 inline-block size-2 -translate-y-0.5 rounded-full not-italic", c.c)} />
-              <span className="text-foreground not-italic">{formatBytes(by[c.id])}</span> {c.label}
-              {i < CATS.length - 1 ? ", " : "."}{" "}
-            </span>
+        <ul className="mt-4 flex flex-wrap gap-2 pb-2">
+          {CATS.map((c) => (
+            <li
+              key={c.id}
+              className="flex items-center gap-2 rounded-full bg-muted/70 py-1 pr-3 pl-2 text-xs text-muted-foreground"
+            >
+              <span className={cn("size-2.5 rounded-full", c.c)} />
+              {c.label}
+              <span className="font-semibold text-foreground tabular-nums">{formatBytes(by[c.id])}</span>
+            </li>
           ))}
-        </p>
-      </Section>
+        </ul>
+      </Panel>
 
-      <Section
-        num="5.2"
+      <Panel
+        id="sinirlar"
+        icon={Gauge}
         title="Kota ve sınırlar"
         note="Sunucuda ekip için ayrılan alan; Dosyalar sayfası buna göre dolar."
       >
         <Row label="Toplam kota">
-          <div role="radiogroup" aria-label="Toplam kota" className="flex flex-wrap items-baseline gap-x-5 gap-y-2">
-            {QUOTAS.map((g) => {
-              const on = !custom && v.quotaGb === g;
-              return (
-                <button
-                  key={g}
-                  role="radio"
-                  aria-checked={on}
-                  onClick={() => {
-                    setCustom(false);
-                    d.set({ quotaGb: g });
-                  }}
-                  className={cn(
-                    "relative pb-0.5 font-serif text-2xl transition-colors",
-                    on ? "text-foreground" : "text-muted-foreground/70 hover:text-foreground",
-                    g * GB < used && "pointer-events-none line-through opacity-40",
-                  )}
-                >
-                  {g}
-                  <span className="ml-0.5 font-mono text-[10px]">GB</span>
-                  {on && (
-                    <motion.span layoutId="quota-ink" className="absolute inset-x-0 -bottom-0.5 h-[2px] bg-primary" />
-                  )}
-                </button>
-              );
-            })}
-            <button
-              role="radio"
-              aria-checked={custom}
-              onClick={() => setCustom(true)}
-              className={cn(
-                "relative pb-0.5 font-serif text-2xl italic transition-colors",
-                custom ? "text-foreground" : "text-muted-foreground/70 hover:text-foreground",
-              )}
-            >
-              özel
-              {custom && (
-                <motion.span layoutId="quota-ink" className="absolute inset-x-0 -bottom-0.5 h-[2px] bg-primary" />
-              )}
-            </button>
-            <AnimatePresence>
-              {custom && (
-                <motion.span
-                  initial={{ opacity: 0, width: 0 }}
-                  animate={{ opacity: 1, width: "auto" }}
-                  exit={{ opacity: 0, width: 0 }}
-                  className="overflow-hidden"
-                >
-                  <LineInput
-                    aria-label="Özel kota (GB)"
-                    inputMode="numeric"
-                    autoFocus
-                    value={String(v.quotaGb)}
-                    suffix="GB"
-                    onChange={(e) => d.set({ quotaGb: Math.min(5000, Number(e.target.value.replace(/\D/g, "")) || 0) })}
-                    className="w-28 font-mono"
-                  />
-                </motion.span>
-              )}
-            </AnimatePresence>
-          </div>
+          <Chips
+            label="Toplam kota"
+            value={custom ? -1 : v.quotaGb}
+            onChange={(g) => {
+              if (g === -1) return setCustom(true);
+              setCustom(false);
+              d.set({ quotaGb: g });
+            }}
+            options={[
+              ...QUOTAS.map((g) => ({ value: g, label: `${g} GB`, disabled: g * GB < used })),
+              { value: -1, label: "Özel" },
+            ]}
+          />
+          <AnimatePresence>
+            {custom && (
+              <motion.span
+                initial={{ opacity: 0, width: 0 }}
+                animate={{ opacity: 1, width: "auto" }}
+                exit={{ opacity: 0, width: 0 }}
+                className="overflow-hidden"
+              >
+                <LineInput
+                  aria-label="Özel kota (GB)"
+                  inputMode="numeric"
+                  autoFocus
+                  value={String(v.quotaGb)}
+                  suffix="GB"
+                  onChange={(e) => d.set({ quotaGb: Math.min(5000, Number(e.target.value.replace(/\D/g, "")) || 0) })}
+                  className="w-28 tabular-nums"
+                />
+              </motion.span>
+            )}
+          </AnimatePresence>
           {v.quotaGb * GB < used && <Warn>Kota, kullanılan alandan ({formatBytes(used)}) küçük olamaz.</Warn>}
         </Row>
         <Row label="Dosya başına" hint="Tek bir dosya en fazla">
@@ -201,7 +169,7 @@ export function StorageTab({ files: server, projects, now }: Props) {
             value={String(v.fileMb)}
             suffix="MB"
             onChange={(e) => d.set({ fileMb: Number(e.target.value.replace(/\D/g, "")) || 0 })}
-            className="w-32 font-mono"
+            className="w-32 tabular-nums"
           />
           {(v.fileMb < 1 || v.fileMb > 2048) && <Warn>1 ile 2048 MB arası olmalı.</Warn>}
         </Row>
@@ -212,13 +180,31 @@ export function StorageTab({ files: server, projects, now }: Props) {
             value={String(v.videoMb)}
             suffix="MB"
             onChange={(e) => d.set({ videoMb: Number(e.target.value.replace(/\D/g, "")) || 0 })}
-            className="w-32 font-mono"
+            className="w-32 tabular-nums"
           />
           {(v.videoMb < 1 || v.videoMb > 2048) && <Warn>1 ile 2048 MB arası olmalı.</Warn>}
         </Row>
-      </Section>
+        <Row label="Sohbet ekleri" hint="Bu süre dolunca sohbetten silinir">
+          <Chips
+            label="Sohbet eklerinin ömrü"
+            value={v.chatDays}
+            onChange={(n) => d.set({ chatDays: n })}
+            options={CHAT_DAYS.map((n) => ({ value: n, label: n ? `${n} gün` : "Süresiz" }))}
+          />
+          <p className="w-full text-xs text-muted-foreground">
+            {v.chatDays
+              ? `Sohbette paylaşılan dosyalar ${v.chatDays} gün sonra kendiliğinden silinir; Dosyalar'a kaydedilenler kalır.`
+              : "Sohbet ekleri hiç silinmez. Depolama zamanla dolabilir."}
+          </p>
+        </Row>
+      </Panel>
 
-      <Section num="5.3" title="Toplu temizlik" note="Seçilen gruptaki dosyalar kalıcı olarak silinir. Geri alınamaz.">
+      <Panel
+        id="temizlik"
+        icon={Trash2}
+        title="Toplu temizlik"
+        note="Seçilen gruptaki dosyalar kalıcı olarak silinir. Geri alınamaz."
+      >
         <Row label="Temizlenecekler">
           <Select
             value={cleanup}
@@ -231,7 +217,9 @@ export function StorageTab({ files: server, projects, now }: Props) {
             tone="danger"
             className="w-full max-w-sm"
           />
-          <button
+          <Button
+            size="sm"
+            variant={confirm ? "primary" : "outline"}
             disabled={!target.length}
             onClick={() => {
               if (!confirm) return setConfirm(true);
@@ -243,21 +231,26 @@ export function StorageTab({ files: server, projects, now }: Props) {
               );
             }}
             className={cn(
-              "font-serif text-[1.05rem] italic underline underline-offset-4 transition-colors disabled:pointer-events-none disabled:opacity-40",
+              "rounded-full",
               confirm
-                ? "text-destructive decoration-destructive"
-                : "text-destructive/80 decoration-destructive/30 hover:decoration-destructive",
+                ? "bg-destructive text-destructive-foreground shadow-none hover:bg-destructive/90"
+                : "text-destructive hover:bg-destructive/10",
             )}
           >
-            {confirm ? `evet, ${target.length} dosyayı sil` : "temizle"}
-          </button>
+            <Trash2 />
+            {confirm ? `Evet, ${target.length} dosyayı sil` : "Temizle"}
+          </Button>
           {confirm && (
-            <button onClick={() => setConfirm(false)} className="text-sm text-muted-foreground hover:text-foreground">
-              vazgeç
+            <button
+              type="button"
+              onClick={() => setConfirm(false)}
+              className="text-sm text-muted-foreground hover:text-foreground"
+            >
+              Vazgeç
             </button>
           )}
         </Row>
-      </Section>
-    </>
+      </Panel>
+    </div>
   );
 }

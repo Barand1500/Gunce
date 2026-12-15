@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "motion/react";
-import { Check, Copy, Eye, EyeOff, KeyRound, Mail, RefreshCw, type LucideIcon } from "lucide-react";
+import { Check, Copy, Eye, EyeOff, KeyRound, Mail, RefreshCw, Send, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { AvatarGrid } from "@/components/avatars/avatar-picker";
 import { Avatar } from "@/components/ui/avatar";
@@ -15,7 +15,7 @@ export type MemberDraft = Pick<User, "name" | "email" | "title" | "role" | "bran
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** İlk giriş bilgisi — yalnızca ekleme sırasında; tarayıcıda saklanmaz (Aşama 1'de sunucuda hash'lenir) */
-export type InitialCredentials = { mode: "manual" | "email"; password: string; mustChange: boolean };
+export type InitialCredentials = { mode: "invite" | "manual" | "email"; password: string; mustChange: boolean };
 
 /** Okunaklı rastgele şifre: karışabilecek karakterler (0/O, 1/l/I) yok */
 function generatePassword() {
@@ -69,7 +69,8 @@ export function MemberForm({
   const [branchId, setBranchId] = useState(initial?.branchId ?? "nev");
   const [avatar, setAvatar] = useState(initial?.avatar);
   const [tried, setTried] = useState(false);
-  const [pwMode, setPwMode] = useState<InitialCredentials["mode"]>("manual");
+  // Varsayılan: davet linki — kişi kendi şifresini kendisi belirler
+  const [pwMode, setPwMode] = useState<InitialCredentials["mode"]>("invite");
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
   const [mustChange, setMustChange] = useState(true);
@@ -81,9 +82,11 @@ export function MemberForm({
     email: !EMAIL.test(mail) ? "Geçerli bir e-posta yaz" : takenEmails.includes(mail) ? "Bu e-posta zaten kayıtlı" : "",
     title: !title.trim(),
     password:
-      withPassword && password.length > 0 && password.length < 8
-        ? true
-        : withPassword && pwMode === "manual" && !password,
+      !withPassword || pwMode === "invite"
+        ? false
+        : password.length > 0 && password.length < 8
+          ? true
+          : pwMode === "manual" && !password,
   };
   const invalid = errors.name || !!errors.email || errors.title || errors.password;
   const score = strength(password);
@@ -113,6 +116,7 @@ export function MemberForm({
           avatar,
         };
         if (!withPassword) return onSubmit(draft);
+        if (pwMode === "invite") return onSubmit(draft, { mode: "invite", password: "", mustChange: false });
         const pw = pwMode === "email" ? password || generatePassword() : password;
         onSubmit(draft, { mode: pwMode, password: pw, mustChange });
       }}
@@ -165,7 +169,24 @@ export function MemberForm({
             className={tried && errors.title ? "border-destructive" : undefined}
           />
         </div>
-        {withPassword && (
+        {withPassword && pwMode === "invite" && (
+          <div>
+            <Label>Giriş</Label>
+            <div className="flex h-11 items-center gap-2.5 rounded-xl border border-dashed border-primary/40 bg-primary/5 pr-1.5 pl-3.5">
+              <Send className="size-4 shrink-0 text-primary" />
+              <span className="min-w-0 flex-1 truncate text-sm">Davet linki</span>
+              <button
+                type="button"
+                onClick={() => setPwMode("manual")}
+                className="shrink-0 rounded-lg px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                Şifreyi ben vereyim
+              </button>
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">Kişi linke tıklayıp kendi şifresini belirler.</p>
+          </div>
+        )}
+        {withPassword && pwMode !== "invite" && (
           <div>
             <Label className={tried && errors.password ? "text-destructive" : undefined}>
               {tried && errors.password ? "En az 8 karakter" : "İlk şifre"}
@@ -237,6 +258,14 @@ export function MemberForm({
               >
                 Girişte değiştirsin
               </OptionChip>
+              <button
+                type="button"
+                onClick={() => setPwMode("invite")}
+                className="inline-flex h-7 items-center gap-1 rounded-full px-2 text-xs font-medium text-primary hover:underline"
+              >
+                <Send className="size-3" />
+                Davet linki gönder
+              </button>
             </div>
           </div>
         )}

@@ -3,8 +3,11 @@
 import { AnimatePresence, motion } from "motion/react";
 import { Check, CheckCheck, ChevronLeft, Headphones } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { Fragment, useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Avatar, AvatarStack } from "@/components/ui/avatar";
+import { FileTypeIcon } from "@/components/ui/file-icon";
+import { useFiles } from "@/features/files/store";
+import { useNow } from "@/hooks/use-now";
 import { dayKey, dayLabel, firstName, formatTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { getEngine } from "@/features/meet/engine";
@@ -13,9 +16,12 @@ import { FocusBadge, FocusHint, FocusTag } from "@/features/focus/components";
 import { useFocus } from "@/features/focus/store";
 import type { ChatData } from "@/server/repo";
 import type { ChatMessage } from "@/server/types";
-import { isEmojiOnly, statusLine, type ThreadInfo } from "../model";
-import { AUTO_REPLIES, useChat } from "../store";
-import { Composer, type Draft } from "./composer";
+import { chatDaysLabel, limitMb, useSettings } from "@/stores/settings";
+import { useWorkspace } from "@/stores/workspace";
+import { attachmentLife, isEmojiOnly, statusLine, type AttachmentLife, type ThreadInfo } from "../model";
+import { AUTO_CLIP_REPLIES, AUTO_FILE_REPLIES, AUTO_REPLIES, useChat } from "../store";
+import { ChatAttachment } from "./chat-attachment";
+import { Composer, useAttachDraft, type Draft } from "./composer";
 import { GroupMark, PresenceDot } from "./thread-list";
 
 const sunset = { background: "linear-gradient(135deg, var(--sunset-2), var(--sunset-1))" };
@@ -31,6 +37,58 @@ export function ThreadPane({ info, data, onBack }: { info: ThreadInfo; data: Cha
   const router = useRouter();
   const inMeet = useMeetStore((s) => !!s.room);
   const focusOthers = useFocus((s) => s.others);
+  const keep = useChat((s) => s.keep);
+  const keptIds = useChat((s) => s.kept);
+  const addUploads = useFiles((s) => s.addUploads);
+  const toast = useWorkspace((s) => s.toast);
+  const storage = useSettings((s) => s.storage);
+  const now = useNow(data.now, 60_000);
+  const attach = useAttachDraft();
+
+  // Dosyalar'a kaydederken mevcut kayıtların üstüne yazılmasın
+  useEffect(() => {
+    void useFiles.persist.rehydrate();
+  }, []);
+
+  /* Sürükle-bırak: konuşmanın her yerine dosya bırakılabilir */
+  const [dragging, setDragging] = useState(false);
+  const depth = useRef(0);
+  const hasFiles = (e: React.DragEvent) => e.dataTransfer.types.includes("Files");
+  const dropProps = {
+    onDragEnter: (e: React.DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      depth.current += 1;
+      setDragging(true);
+    },
+    onDragOver: (e: React.DragEvent) => {
+      if (hasFiles(e)) e.preventDefault();
+    },
+    onDragLeave: () => {
+      depth.current = Math.max(0, depth.current - 1);
+      if (!depth.current) setDragging(false);
+    },
+    onDrop: (e: React.DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      depth.current = 0;
+      setDragging(false);
+      attach.add(e.dataTransfer.files);
+    },
+  };
+
+  /** Eki Dosyalar'a kaydet: süresi dolmaz, Dosyalar › Genel'de görünür */
+  const keepFile = (m: ChatMessage) => {
+    const a = m.attachment;
+    if (!a) return;
+    keep(a.id);
+    addUploads([
+      { id: `chat-${a.id}`, kind: a.kind, name: a.name, size: a.size, url: a.url, preview: a.preview, userId: m.authorId, createdAt: new Date().toISOString() },
+    ]);
+    toast(`${a.name} Dosyalar'a kaydedildi, artık silinmez 📌`, "success", { label: "Dosyalar", run: () => router.push("/dosyalar") });
+  };
+  const lifeOf = (m: ChatMessage): AttachmentLife | undefined =>
+    m.attachment && attachmentLife(m.createdAt, storage.chatDays, now, !!m.attachment.kept || keptIds.includes(m.attachment.id));
 
   // Hızlı sesli görüşme: konuşmadaki herkesi tek dokunuşla sesli odaya çağırır
   const huddle = () => {
@@ -59,16 +117,21 @@ export function ThreadPane({ info, data, onBack }: { info: ThreadInfo; data: Cha
   }, [thread.id]);
 
   const onSend = (d: Draft) => {
-    const at = new Date();
-    send({
-      id: `local-${at.getTime()}`,
-      threadId: thread.id,
-      authorId: viewerId,
-      body: d.body,
-      createdAt: at.toISOString(),
-      readBy: [viewerId],
-      attachment: d.image ? { id: `att-${at.getTime()}`, kind: "IMAGE", name: d.image.name, size: d.image.size, url: d.image.url } : undefined,
-    });
+    const at = Date.now();
+    // Her ek ayrı bir mesaj; yazılan metin ilk ekin altına düşer
+    const parts = d.files.length ? d.files : [undefined];
+    parts.forEach((f, i) =>
+      send({
+        id: `local-${at}-${i}`,
+        threadId: thread.id,
+        authorId: viewerId,
+        body: i === 0 ? d.body : "",
+        createdAt: new Date(at + i).toISOString(),
+        readBy: [viewerId],
+        attachment: f && { id: `att-${at}-${i}`, kind: f.kind, name: f.name, size: f.size, url: f.url, clip: f.clip, poster: f.poster },
+      }),
+    );
+    const replies = d.files.some((f) => f.clip) ? AUTO_CLIP_REPLIES : d.files.length ? AUTO_FILE_REPLIES : AUTO_REPLIES;
 
     // Örnek yanıt: DM'de karşı taraf, grupta çevrimiçi biri
     // Odaktaki kişi hemen yanıt vermez (mesaj sessizce iletilir)
@@ -86,7 +149,7 @@ export function ThreadPane({ info, data, onBack }: { info: ThreadInfo; data: Cha
         id: `local-${t.getTime()}-r`,
         threadId: thread.id,
         authorId: replier,
-        body: AUTO_REPLIES[Math.floor(Math.random() * AUTO_REPLIES.length)],
+        body: replies[Math.floor(Math.random() * replies.length)],
         createdAt: t.toISOString(),
         readBy: thread.memberIds,
       });
@@ -97,7 +160,12 @@ export function ThreadPane({ info, data, onBack }: { info: ThreadInfo; data: Cha
   const typer = typingId ? userOf(typingId) : undefined;
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="relative flex h-full min-h-0 flex-col" {...dropProps}>
+      <AnimatePresence>
+        {dragging && (
+          <DropOverlay maxMb={limitMb(storage, "FILE")} days={storage.chatDays} />
+        )}
+      </AnimatePresence>
       {/* Başlık */}
       <header className="flex shrink-0 items-center gap-3 border-b border-border px-3 py-3 lg:px-5">
         {onBack && (
@@ -180,6 +248,8 @@ export function ThreadPane({ info, data, onBack }: { info: ThreadInfo; data: Cha
                   authorName={userOf(m.authorId)?.name ?? ""}
                   read={m.authorId === viewerId && (later || thread.memberIds.every((id) => m.readBy.includes(id)))}
                   animate={m.id.startsWith("local-")}
+                  life={lifeOf(m)}
+                  onKeep={() => keepFile(m)}
                 />
               </Fragment>
             );
@@ -213,7 +283,7 @@ export function ThreadPane({ info, data, onBack }: { info: ThreadInfo; data: Cha
       </div>
 
       {other && <FocusHint userId={other.id} name={other.name} className="shrink-0 px-3 pt-2 lg:px-6" />}
-      <Composer onSend={onSend} placeholder={other ? `${firstName(other.name)} kişisine yaz…` : "Gruba yaz…"} />
+      <Composer attach={attach} onSend={onSend} placeholder={other ? `${firstName(other.name)} kişisine yaz…` : "Gruba yaz…"} />
     </div>
   );
 }
@@ -226,6 +296,8 @@ function Bubble({
   authorName,
   read,
   animate,
+  life,
+  onKeep,
 }: {
   m: ChatMessage;
   mine: boolean;
@@ -234,9 +306,13 @@ function Bubble({
   authorName: string;
   read: boolean;
   animate: boolean;
+  life?: AttachmentLife;
+  onKeep: () => void;
 }) {
   const emoji = !m.attachment && isEmojiOnly(m.body);
   const showAuthor = group && !mine && firstOfRun;
+  // Süresi dolan ek: baloncuk soluk, kesik çizgili bir ize döner
+  const gone = life?.state === "expired";
 
   return (
     <motion.div
@@ -252,25 +328,28 @@ function Bubble({
           "relative max-w-[82%] text-sm leading-relaxed lg:max-w-[min(68%,46rem)]",
           emoji
             ? "px-1 text-4xl leading-tight"
-            : cn(
-                "rounded-2xl px-3.5 py-2 shadow-[0_1px_1px_rgb(var(--shadow-color)/0.06)]",
-                mine ? "text-brand-foreground" : "bg-muted text-foreground",
-                firstOfRun && (mine ? "rounded-tr-md" : "rounded-tl-md"),
-              ),
+            : gone
+              ? cn(
+                  "rounded-2xl border border-dashed border-border bg-transparent text-muted-foreground",
+                  firstOfRun && (mine ? "rounded-tr-md" : "rounded-tl-md"),
+                )
+              : cn(
+                  "rounded-2xl px-3.5 py-2 shadow-[0_1px_1px_rgb(var(--shadow-color)/0.06)]",
+                  mine ? "text-brand-foreground" : "bg-muted text-foreground",
+                  firstOfRun && (mine ? "rounded-tr-md" : "rounded-tl-md"),
+                ),
           m.attachment && "p-1.5",
         )}
-        style={mine && !emoji ? sunset : undefined}
+        style={mine && !emoji && !gone ? sunset : undefined}
       >
-        {showAuthor && <p className="mb-0.5 text-xs font-semibold text-primary">{firstName(authorName)}</p>}
-        {m.attachment?.url && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={m.attachment.url} alt={m.attachment.name} className="max-h-64 w-full rounded-xl object-cover" />
-        )}
-        <span className={cn("whitespace-pre-wrap break-words", m.attachment && m.body && "block px-2 pt-1.5")}>{m.body}</span>
+        {showAuthor && <p className={cn("mb-0.5 text-xs font-semibold text-primary", m.attachment && "px-2 pt-1")}>{firstName(authorName)}</p>}
+        {m.attachment && life && <ChatAttachment a={m.attachment} life={life} mine={mine} onKeep={onKeep} />}
+        <span className={cn("whitespace-pre-wrap break-words", m.attachment && m.body && "block px-2 pt-1.5", gone && "opacity-60")}>{m.body}</span>
         <span
           className={cn(
             "float-right ml-2.5 inline-flex translate-y-1.5 items-center gap-0.5 text-[10px] tabular-nums",
-            emoji ? "text-xs text-muted-foreground" : mine ? "text-brand-foreground/75" : "text-muted-foreground",
+            emoji || gone ? "text-xs text-muted-foreground" : mine ? "text-brand-foreground/75" : "text-muted-foreground",
+            gone && "text-[10px]",
             m.attachment && "mr-1.5 mb-1",
           )}
           suppressHydrationWarning
@@ -278,11 +357,53 @@ function Bubble({
           {formatTime(m.createdAt)}
           {mine &&
             (read ? (
-              <CheckCheck className={cn("size-3.5", emoji ? "text-info" : "text-brand-foreground")} strokeWidth={2.4} />
+              <CheckCheck className={cn("size-3.5", emoji || gone ? "text-info" : "text-brand-foreground")} strokeWidth={2.4} />
             ) : (
               <Check className="size-3.5" />
             ))}
         </span>
+      </div>
+    </motion.div>
+  );
+}
+
+/** Dosya sürüklenirken: kâğıtlar havada süzülür, "bırak" der. */
+function DropOverlay({ maxMb, days }: { maxMb: number; days: number }) {
+  const papers = [
+    { name: "teklif.pdf", r: -14, x: -46, d: 0 },
+    { name: "tasarim.png", kind: "IMAGE" as const, r: 2, x: 0, d: 0.15 },
+    { name: "rapor.xlsx", r: 13, x: 46, d: 0.3 },
+  ];
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.15 }}
+      className="pointer-events-none absolute inset-0 z-40 grid place-items-center bg-background/80 p-3 backdrop-blur-sm"
+    >
+      <div className="absolute inset-3 rounded-3xl border-2 border-dashed border-primary/45" />
+      <div className="relative flex flex-col items-center text-center">
+        <div className="relative mb-6 h-24 w-40">
+          {papers.map((p) => (
+            <motion.span
+              key={p.name}
+              className="absolute top-2 left-1/2 -ml-[1.375rem]"
+              initial={{ y: 30, opacity: 0, rotate: 0, x: 0 }}
+              animate={{ y: [0, -8, 0], opacity: 1, rotate: p.r, x: p.x }}
+              transition={{
+                y: { duration: 1.8, repeat: Infinity, ease: "easeInOut", delay: p.d },
+                default: { type: "spring", stiffness: 300, damping: 18, delay: p.d * 0.5 },
+              }}
+            >
+              <FileTypeIcon name={p.name} kind={p.kind} size="md" className="shadow-soft" />
+            </motion.span>
+          ))}
+        </div>
+        <p className="font-display text-2xl font-semibold tracking-tight">Bırak, gönderelim</p>
+        <p className="mt-1.5 text-sm text-muted-foreground">
+          Dosya başına en fazla {maxMb} MB{days ? ` · sohbette ${chatDaysLabel(days)} kalır` : ""}
+        </p>
       </div>
     </motion.div>
   );

@@ -1,7 +1,7 @@
 "use client";
 
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { createJSONStorage, persist } from "zustand/middleware";
 import type { ChatMessage, ChatThread } from "@/server/types";
 
 /**
@@ -22,7 +22,10 @@ type State = {
   pins: Record<string, boolean>;
   /** Bu tarayıcıda oluşturulan gruplar */
   groups: ChatThread[];
+  /** Dosyalar'a kaydedilen (süresi dolmayacak) sohbet eklerinin kimlikleri */
+  kept: string[];
   send: (m: ChatMessage) => void;
+  keep: (attachmentId: string) => void;
   markRead: (threadId: string, at: string) => void;
   setTyping: (threadId: string, userId?: string) => void;
   addQuickReply: (text: string) => void;
@@ -48,7 +51,9 @@ export const useChat = create<State>()(
       quickReplies: DEFAULT_QUICK_REPLIES,
       pins: {},
       groups: [],
+      kept: [],
       send: (m) => set((s) => ({ sent: [...s.sent, m] })),
+      keep: (id) => set((s) => (s.kept.includes(id) ? s : { kept: [...s.kept, id] })),
       markRead: (threadId, at) => set((s) => ({ readAt: { ...s.readAt, [threadId]: at } })),
       setTyping: (threadId, userId) => set((s) => ({ typing: { ...s.typing, [threadId]: userId } })),
       addQuickReply: (text) =>
@@ -64,7 +69,25 @@ export const useChat = create<State>()(
     {
       name: "gunce-chat",
       skipHydration: true,
-      partialize: (s) => ({ quickReplies: s.quickReplies, pins: s.pins, groups: s.groups }),
+      // Depodan okunmadan önce yapılan bir yazma (ör. okundu işareti) saklananı ezmesin
+      storage: createJSONStorage(() => ({
+        getItem: (n) => localStorage.getItem(n),
+        setItem: (n, v) => {
+          if (useChat.persist.hasHydrated()) localStorage.setItem(n, v);
+        },
+        removeItem: (n) => localStorage.removeItem(n),
+      })),
+      partialize: (s) => ({
+        // Gönderilen mesajlar da saklanır (son 500). Tarayıcıdaki geçici dosya
+        // bağlantıları (blob:) yenilemeden sonra çalışmaz: adı/boyutu kalır, bağlantı düşer.
+        sent: s.sent.slice(-500).map((m) =>
+          m.attachment?.url?.startsWith("blob:") ? { ...m, attachment: { ...m.attachment, url: undefined } } : m,
+        ),
+        quickReplies: s.quickReplies,
+        pins: s.pins,
+        groups: s.groups,
+        kept: s.kept,
+      }),
     },
   ),
 );
@@ -90,4 +113,20 @@ export const AUTO_REPLIES = [
   "Süper, not aldım ✍️",
   "Olur, birazdan dönüş yapıyorum.",
   "Harika, sağ olun 😊",
+];
+
+/** Dosya gelince verilen örnek yanıtlar */
+export const AUTO_FILE_REPLIES = [
+  "Geldi, teşekkürler! 📥",
+  "İndiriyorum, bakıp dönüyorum 👀",
+  "Elinize sağlık, hemen inceliyorum.",
+  "Tamamdır, aldım 👍",
+];
+
+/** "Bak şuna" ekran kaydı gelince örnek yanıtlar */
+export const AUTO_CLIP_REPLIES = [
+  "Hah, şimdi anladım 👀 Bakıyorum.",
+  "Gördüm! 5 dakikaya düzeltiyorum 🔧",
+  "Kayıt süper olmuş, AnyDesk'e gerek kalmadı 😄",
+  "Tamam, sorun belli. Hemen dönüyorum.",
 ];

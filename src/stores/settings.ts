@@ -14,7 +14,8 @@ import { audit } from "./audit";
 export type Smtp = { host: string; port: string; user: string; pass: string; from: string };
 export type Reminder = { on: boolean; time: string; days: number[]; inApp: boolean; byMail: boolean };
 export type AutoReports = { daily: boolean; weekly: boolean };
-export type Storage = { quotaGb: number; fileMb: number; videoMb: number };
+/** chatDays: sohbet eklerinin ömrü (gün); 0 = süresiz */
+export type Storage = { quotaGb: number; fileMb: number; videoMb: number; chatDays: number };
 /** Mesai: "HH:MM" saatleri, öğle arası dakika cinsinden, günler Pzt=0 … Paz=6 */
 export type WorkHours = { start: string; end: string; lunchStart: string; lunchMin: number; days: number[] };
 /** Şirket bilgileri. logo: küçültülmüş data URL (TODO(Aşama 3): dosya sunucuya yüklenecek) */
@@ -47,7 +48,12 @@ type State = {
   setCompany: (v: Company) => void;
 };
 
-export const DEFAULT_STORAGE: Storage = { quotaGb: 20, fileMb: 25, videoMb: 100 };
+export const DEFAULT_STORAGE: Storage = { quotaGb: 20, fileMb: 25, videoMb: 100, chatDays: 30 };
+/** Sohbet eki ömrü seçenekleri (gün); 0 = süresiz */
+export const CHAT_DAYS = [7, 15, 30, 60, 90, 0];
+/** Tek dosya sınırı (MB): video için video sınırı, diğerleri (görsel dahil) için dosya sınırı */
+export const limitMb = (st: Storage, kind: "IMAGE" | "VIDEO" | "FILE") => (kind === "VIDEO" ? st.videoMb : st.fileMb);
+export const chatDaysLabel =(d: number) => (d ? `${d} gün` : "süresiz");
 export const DEFAULT_WORK: WorkHours = {
   start: "09:00",
   end: "18:00",
@@ -115,7 +121,12 @@ export const useSettings = create<State>()(
           set({ reports });
         },
         setStorage: (storage) => {
-          track("storage", "Depolama", get().storage, storage);
+          const prev = get().storage;
+          track("storage", "Depolama", prev, storage);
+          if (prev.chatDays !== storage.chatDays)
+            audit("settings.update", { type: "settings", id: "storage", name: "Depolama" }, [
+              `Sohbet eklerinin ömrü: ${chatDaysLabel(prev.chatDays)} → ${chatDaysLabel(storage.chatDays)}`,
+            ]);
           set({ storage });
         },
         setWork: (work) => {
@@ -151,10 +162,15 @@ export const useSettings = create<State>()(
     {
       name: "gunce-settings",
       skipHydration: true,
-      // Eski kayıtlarda şirket bilgisi yoktu
+      // Eski kayıtlarda şirket bilgisi ve sohbet eki ömrü yoktu
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<State>;
-        return { ...current, ...p, company: { ...DEFAULT_COMPANY, ...p.company } };
+        return {
+          ...current,
+          ...p,
+          company: { ...DEFAULT_COMPANY, ...p.company },
+          storage: { ...DEFAULT_STORAGE, ...p.storage },
+        };
       },
     },
   ),

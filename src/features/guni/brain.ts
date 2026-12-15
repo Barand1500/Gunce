@@ -158,6 +158,24 @@ export async function answer(raw: string, ctx: GuniContext): Promise<GuniReply> 
     return { mood: "wink", text: nextJoke(), actions: [{ label: "Bir tane daha 😄", ask: "Bir espri daha yap" }] };
   }
 
+  // — Bak şuna: ekran kaydı —
+  if (has(q, "bak şuna", "ekran kayd", "ekranımı", "ekranimi", "ekranı göster", "anydesk", "kayıt al")) {
+    return {
+      mood: "point",
+      text: "Sohbette yazma alanının yanındaki 🎬 Bak şuna düğmesine bas: ekranını seç, 3-2-1, 30 saniyeye kadar konuşarak göster. Kayıt mesaj olarak gider, AnyDesk açmaya gerek kalmaz. 👀",
+      actions: [{ label: "Sohbete git", href: "/sohbet" }],
+    };
+  }
+
+  // — Hesabım: şifre, oturumlar, telefon —
+  if (has(q, "şifre", "sifre", "parola", "hesabım", "hesabim", "oturum", "cihaz", "telefon numara", "kartvizit")) {
+    return {
+      mood: "point",
+      text: "Şifreni, açık oturumlarını ve kartvizitini Hesabım sayfasında bulursun. Tanımadığın bir cihaz görürsen oradan tek dokunuşla kapatabilirsin. 🔐",
+      actions: [{ label: "Hesabıma git", href: "/hesabim" }],
+    };
+  }
+
   // — Tur / yardım —
   if (has(q, "tur", "rehber", "gezdir", "nasıl kullan", "yardım")) {
     return {

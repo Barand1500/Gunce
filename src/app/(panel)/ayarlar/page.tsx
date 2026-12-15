@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SettingsView } from "@/features/settings/components/settings-view";
-import { getFiles } from "@/server/repo";
+import { getFiles, getTeam } from "@/server/repo";
 
 export const metadata: Metadata = { title: "Ayarlar" };
 
@@ -10,9 +10,12 @@ export default function SettingsPage() {
   return (
     <Suspense
       fallback={
-        <div className="grid gap-10 lg:grid-cols-[210px_1fr] xl:grid-cols-[250px_1fr] xl:gap-16">
-          <Skeleton className="hidden h-72 rounded-2xl lg:block" />
-          <Skeleton className="h-[54rem] rounded-2xl" />
+        <div className="space-y-6">
+          <Skeleton className="h-[22rem] rounded-2xl" />
+          <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
+            <Skeleton className="hidden h-80 rounded-2xl lg:block" />
+            <Skeleton className="h-[40rem] rounded-2xl" />
+          </div>
         </div>
       }
     >
@@ -22,7 +25,7 @@ export default function SettingsPage() {
 }
 
 async function Content() {
-  // Depolama sekmesi gerçek kullanımı göstersin diye dosyalar da gelir
-  const { files, projects, now } = await getFiles();
-  return <SettingsView files={files} projects={projects} now={now} />;
+  // Depolama gerçek kullanımı göstersin diye dosyalar, şubeler için ekip de gelir
+  const [{ files, projects, now }, team] = await Promise.all([getFiles(), getTeam()]);
+  return <SettingsView files={files} projects={projects} now={now} nevIds={team.members.map((m) => m.user.id)} />;
 }

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { passwordOk } from "./password";
 
 const email = z.string().trim().min(1, "E-posta gerekli").email("Geçerli bir e-posta gir");
 
@@ -13,6 +14,24 @@ export const sendCodeSchema = z.object({ email });
 export const verifyCodeSchema = z.object({
   email,
   code: z.string().regex(/^\d{6}$/, "6 haneli kodu gir"),
+});
+
+const newPassword = z
+  .string()
+  .min(8, "En az 8 karakter")
+  .refine(passwordOk, "Balonu biraz daha yükselt: kurallardan en az üçü");
+
+const code = z.string().regex(/^\d{6}$/, "6 haneli kodu gir");
+
+export const resetPasswordSchema = z.object({ email, code, password: newPassword });
+
+export const acceptInviteSchema = z.object({
+  code: z.string().min(1),
+  name: z
+    .string()
+    .trim()
+    .refine((v) => v.split(/\s+/).length >= 2, "Ad ve soyadını yaz"),
+  password: newPassword,
 });
 
 export type PasswordLoginInput = z.input<typeof passwordLoginSchema>;

@@ -9,6 +9,7 @@ import {
   Check,
   CheckCheck,
   CheckCircle2,
+  HandHeart,
   Headphones,
   ListChecks,
   RotateCcw,
@@ -19,6 +20,7 @@ import { useEffect, useRef, useState } from "react";
 import { Sheet } from "@/components/ui/sheet";
 import { useFocused } from "@/features/focus/components";
 import { GuniEmpty } from "@/features/guni/empty";
+import { useThanksNotifications } from "@/features/thanks/store";
 import { useIsDesktop } from "@/hooks/use-media";
 import { relativeTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -28,14 +30,29 @@ import { useWorkspace } from "@/stores/workspace";
 import { ease } from "@/theme/motion";
 import { useShell } from "./shell-context";
 
-const ICON = { COMMENT: AtSign, APPROVED: CheckCircle2, CHANGES: RotateCcw, TASK: ListChecks, REMINDER: BellRing };
+const ICON = {
+  COMMENT: AtSign,
+  APPROVED: CheckCircle2,
+  CHANGES: RotateCcw,
+  TASK: ListChecks,
+  REMINDER: BellRing,
+  THANKS: HandHeart,
+};
 const TONE = {
   COMMENT: "bg-info/12 text-info",
   APPROVED: "bg-success/12 text-success",
   CHANGES: "bg-warning/15 text-warning",
   TASK: "bg-primary/12 text-primary",
   REMINDER: "bg-accent/30 text-accent-foreground dark:text-accent",
+  THANKS: "bg-primary/12 text-primary",
 };
+
+/** Sunucu bildirimleri + bakan kişiye gelen teşekkür notları */
+function useAllNotifications() {
+  const { notifications } = useShell();
+  const thanks = useThanksNotifications();
+  return useNotifications([...thanks, ...notifications]);
+}
 
 type Filter = "all" | "unread";
 
@@ -116,8 +133,8 @@ function Row({ n, now, onNavigate }: { n: Notification; now: string; onNavigate:
 }
 
 function Panel({ onNavigate, scroll }: { onNavigate: () => void; scroll: boolean }) {
-  const { notifications, now } = useShell();
-  const { items, unreadCount } = useNotifications(notifications);
+  const { now } = useShell();
+  const { items, unreadCount } = useAllNotifications();
   const markRead = useNotifState((s) => s.markRead);
   const focused = useFocused();
   const [filter, setFilter] = useState<Filter>("all");
@@ -222,8 +239,7 @@ function Empty({ all }: { all: boolean }) {
 }
 
 export function NotificationsButton({ className }: { className?: string }) {
-  const { notifications } = useShell();
-  const { unreadCount } = useNotifications(notifications);
+  const { unreadCount } = useAllNotifications();
   const [open, setOpen] = useState(false);
   const desktop = useIsDesktop();
   const focused = useFocused();

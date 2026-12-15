@@ -1,68 +1,101 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
+import { BellRing, Building2, Clock, HardDrive, History, Mail, Pencil } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
+import { GunceMark } from "@/components/brand/gunce-logo";
 import { useShell } from "@/components/shell/shell-context";
+import { Avatar } from "@/components/ui/avatar";
+import { Card } from "@/components/ui/card";
 import { AuditLog } from "@/features/audit/components/audit-log";
+import { formatBytes } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { FileItem, Project } from "@/server/types";
-import { CompanyTab } from "./company-tab";
+import { GB, useSettings } from "@/stores/settings";
+import { CompanyTab, LOGO_INPUT_ID } from "./company-tab";
 import { EmailTab } from "./email-tab";
 import { NotifyTab } from "./notify-tab";
-import { SavedInk } from "./parts";
-import { ProfileSection } from "./profile-section";
-import { StorageTab } from "./storage-tab";
+import { OrbitHero, SavedInk, dayPhrase, dayRange } from "./parts";
+import { StorageTab, useStorageUse } from "./storage-tab";
+import { WorkTab } from "./work-tab";
 
 /*
- * Ayarlar — bir belge gibi: solda numaralı içindekiler, sağda akan sayfa.
+ * Ayarlar — tepede şirketin kendisi: ortada logo, etrafında ekip dönüyor;
+ * solunda ve sağında şubeler ve en önemli ayarların şu anki hâli (dokununca o bölüme gider).
+ * Altında solda kenar menüsüyle aynı dilde bir liste, sağda seçilen bölümün kartları.
  * Değişiklikler kendiliğinden kaydedilir (src/stores/settings.ts).
  * TODO(Aşama 7): `Setting` tablosuna yazılacak, SMTP şifresi şifrelenerek saklanacak.
  */
 
-const TABS = [
-  { id: "profil", label: "Profil", intro: "Ekibin seni nasıl gördüğü." },
-  { id: "sirket", label: "Şirket", intro: "Antet, mesai ve şubeler — Günce'nin çatısı." },
-  { id: "hatirlatma", label: "Hatırlatma ve raporlar", short: "Hatırlatma", intro: "Kim, ne zaman, nasıl dürtülür." },
-  { id: "eposta", label: "E-posta", intro: "Günce'nin postaları hangi kapıdan çıkar." },
-  { id: "depolama", label: "Depolama", intro: "Ne kadar yer var, ne kadarı dolu." },
-  { id: "gecmis", label: "İşlem geçmişi", short: "Geçmiş", intro: "Kim, neyi, ne zaman değiştirdi.", owner: true },
-] as const;
-type TabId = (typeof TABS)[number]["id"];
+type TabId = "sirket" | "mesai" | "hatirlatma" | "eposta" | "depolama" | "gecmis";
 
-/** Eski sekme adresleri (?sekme=mesai …) yeni sekme + bölüme gider */
+/** Eski adresler (?sekme=subeler …) yeni bölüme gider; profil artık Hesabım'da */
 const ALIAS: Record<string, { tab: TabId; section?: string }> = {
-  mesai: { tab: "sirket", section: "mesai" },
   subeler: { tab: "sirket", section: "subeler" },
   raporlar: { tab: "hatirlatma", section: "raporlar" },
 };
 
-type Props = { files: FileItem[]; projects: Project[]; now: string };
+/** nevIds: Nevşehir şubesindeki kişiler; diğerleri Antalya */
+type Props = { files: FileItem[]; projects: Project[]; now: string; nevIds: string[] };
 
-export function SettingsView({ files, projects, now }: Props) {
+export function SettingsView({ files, projects, now, nevIds }: Props) {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
+  const { viewer, users } = useShell();
+  const isOwner = viewer.role === "OWNER";
+
+  const company = useSettings((s) => s.company);
+  const work = useSettings((s) => s.work);
+  const reminder = useSettings((s) => s.reminder);
+  const smtp = useSettings((s) => s.smtp);
+  const storage = useSettings((s) => s.storage);
+  const antalya = useSettings((s) => s.antalya);
+  const { used } = useStorageUse(files);
+  const pct = Math.min(100, (used / (Math.max(storage.quotaGb, 1) * GB)) * 100);
+  const pctText = `%${pct.toFixed(pct < 1 ? 1 : 0)}`;
+
+  const hours = `${work.start}–${work.end}`;
+  const nevPeople = users.filter((u) => nevIds.includes(u.id)).map((u) => u.name);
+  const antPeople = users.filter((u) => !nevIds.includes(u.id)).map((u) => u.name);
+  const nev = nevPeople.length;
+  const ant = antPeople.length;
+
+  const TABS: { id: TabId; label: string; icon: typeof Building2; sub: string; owner?: boolean }[] = [
+    { id: "sirket", label: "Şirket ve şubeler", icon: Building2, sub: company.name || "—" },
+    { id: "mesai", label: "Çalışma saatleri", icon: Clock, sub: `${hours} · ${dayRange(work.days)}` },
+    {
+      id: "hatirlatma",
+      label: "Hatırlatma ve raporlar",
+      icon: BellRing,
+      sub: reminder.on ? `Her gün ${reminder.time}` : "Hatırlatma kapalı",
+    },
+    { id: "eposta", label: "E-posta", icon: Mail, sub: smtp.host || "Sunucu yok" },
+    { id: "depolama", label: "Depolama", icon: HardDrive, sub: `${pctText} dolu` },
+    { id: "gecmis", label: "İşlem geçmişi", icon: History, sub: "Kim neyi değiştirdi", owner: true },
+  ];
+  const tabs = TABS.filter((t) => !t.owner || isOwner);
+
   const raw = params.get("sekme") ?? "";
   const alias = ALIAS[raw];
   const fromUrl = alias?.tab ?? raw;
   const jumpTo = alias?.section ?? params.get("bolum");
-  // İşlem geçmişi yalnızca patrona görünür
-  const isOwner = useShell().viewer.role === "OWNER";
-  const tabs = TABS.filter((t) => !("owner" in t) || isOwner);
-  const tab: TabId = tabs.some((t) => t.id === fromUrl) ? (fromUrl as TabId) : "profil";
-  const index = tabs.findIndex((t) => t.id === tab);
-  const current = tabs[index];
-  const num = (i: number) => String(i + 1).padStart(2, "0");
+  const tab: TabId = tabs.some((t) => t.id === fromUrl) ? (fromUrl as TabId) : "sirket";
 
-  // Mobil şeritte seçili sekme görünür olsun
+  // Profil ayarları Hesabım'a taşındı
+  useEffect(() => {
+    if (raw === "profil") router.replace("/hesabim");
+  }, [raw, router]);
+
+  // Mobil şeritte seçili bölüm görünür olsun
   useEffect(() => {
     document
       .querySelector("[data-tab-strip] [aria-selected=true]")
       ?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
   }, [tab]);
 
-  // Eski bağlantı ya da ?bolum= ile gelindiyse ilgili bölüme kaydır
+  // Eski bağlantı ya da ?bolum= ile gelindiyse ilgili karta kaydır
   useEffect(() => {
     if (!jumpTo) return;
     const t = setTimeout(
@@ -72,19 +105,102 @@ export function SettingsView({ files, projects, now }: Props) {
     return () => clearTimeout(t);
   }, [jumpTo, tab]);
 
-  const go = (id: TabId) => router.replace(id === "profil" ? pathname : `${pathname}?sekme=${id}`, { scroll: false });
+  const go = (id: TabId, section?: string) => {
+    const q = new URLSearchParams();
+    if (id !== "sirket") q.set("sekme", id);
+    if (section) q.set("bolum", section);
+    const qs = q.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    // Bölüme geçince kartlar görünsün
+    if (!section)
+      setTimeout(() => document.getElementById("set-panels")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+  };
+
+  const pickLogo = () => {
+    go("sirket", "bilgiler");
+    setTimeout(() => document.getElementById(LOGO_INPUT_ID)?.click(), 450);
+  };
 
   return (
-    <div className="pb-16">
-      {/* Mobil: numaralı kelimeler, yatay */}
-      <div className="sticky top-[4.5rem] z-20 -mx-3 mb-6 border-b border-border bg-background/90 px-3 backdrop-blur-md sm:-mx-4 sm:px-4 lg:hidden">
-        <div
-          role="tablist"
-          aria-label="Ayar bölümleri"
-          data-tab-strip
-          className="flex scrollbar-none gap-6 overflow-x-auto"
-        >
-          {tabs.map((t, i) => {
+    <div className="space-y-5 pb-8 lg:space-y-6">
+      <OrbitHero
+        topLeft={<SavedInk />}
+        topRight={
+          <span className="hidden text-xs text-muted-foreground sm:inline">Değişiklikler kendiliğinden kaydedilir</span>
+        }
+        center={
+          <button
+            type="button"
+            onClick={pickLogo}
+            aria-label="Şirket logosunu değiştir"
+            className="group relative grid size-36 place-items-center rounded-full bg-card shadow-[0_24px_48px_-20px_rgb(var(--shadow-color)/0.5)] ring-4 ring-card outline-none focus-visible:ring-primary sm:size-40"
+          >
+            <span className="grid size-full place-items-center overflow-hidden rounded-full">
+              {company.logo ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={company.logo} alt="" className="size-[72%] object-contain" />
+              ) : (
+                <span className="transition-transform duration-500 group-hover:rotate-[-8deg]">
+                  <GunceMark size={76} />
+                </span>
+              )}
+            </span>
+            <span className="absolute right-1.5 bottom-1.5 grid size-9 place-items-center rounded-full bg-primary text-primary-foreground shadow-[0_6px_16px_-6px_var(--primary)] ring-4 ring-card transition-transform group-hover:scale-110">
+              <Pencil className="size-4" />
+            </span>
+          </button>
+        }
+        // Ekip, şirketin etrafında döner
+        orbit={users.slice(0, 8).map((u) => (
+          <Avatar key={u.id} name={u.name} size="sm" className="shadow-soft ring-2 ring-card" />
+        ))}
+        title={
+          <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
+            {company.name || "Şirket adı"}
+          </h1>
+        }
+        subtitle={<p className="text-sm text-muted-foreground">{company.slogan || "Slogan yok"}</p>}
+        left={[
+          {
+            icon: Building2,
+            label: "Nevşehir",
+            value: "Yazılım ekibi",
+            sub: `${nev} kişi · açık`,
+            onClick: () => go("sirket", "subeler"),
+          },
+          { icon: Clock, label: "Mesai", value: hours, sub: `${dayRange(work.days)} · öğle ${work.lunchMin || 0} dk`, onClick: () => go("mesai") },
+          {
+            icon: BellRing,
+            label: "Rapor hatırlatması",
+            value: reminder.on ? reminder.time : "Kapalı",
+            sub: reminder.on ? dayPhrase(reminder.days) : "Kimse dürtülmüyor",
+            onClick: () => go("hatirlatma"),
+          },
+        ]}
+        right={[
+          {
+            icon: Building2,
+            label: "Antalya",
+            value: "Satış ekibi",
+            sub: `${ant} kişi · satış modülü ${antalya ? "açık" : "kapalı"}`,
+            onClick: () => go("sirket", "subeler"),
+          },
+          {
+            icon: HardDrive,
+            label: "Depolama",
+            value: `${pctText} dolu`,
+            sub: `${formatBytes(used)} / ${storage.quotaGb} GB`,
+            accent: pct >= 85,
+            onClick: () => go("depolama"),
+          },
+          { icon: Mail, label: "Giden posta", value: smtp.host || "Sunucu yok", sub: `port ${smtp.port || "—"}`, onClick: () => go("eposta") },
+        ]}
+      />
+
+      {/* Mobil: yatay bölüm şeridi */}
+      <div className="sticky top-[4.5rem] z-20 -mx-3 bg-background/90 px-3 py-2 backdrop-blur-md sm:-mx-4 sm:px-4 lg:hidden">
+        <div role="tablist" aria-label="Ayar bölümleri" data-tab-strip className="flex scrollbar-none gap-1.5 overflow-x-auto">
+          {tabs.map((t) => {
             const on = t.id === tab;
             return (
               <button
@@ -93,118 +209,90 @@ export function SettingsView({ files, projects, now }: Props) {
                 aria-selected={on}
                 onClick={() => go(t.id)}
                 className={cn(
-                  "relative flex shrink-0 items-baseline gap-1.5 py-3 font-serif text-lg transition-colors",
-                  on ? "text-foreground" : "text-muted-foreground",
+                  "relative flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition-colors",
+                  on ? "text-primary-foreground" : "text-muted-foreground ring-1 ring-border ring-inset",
                 )}
               >
-                <span className="font-mono text-[10px]">{num(i)}</span>
-                {"short" in t ? t.short : t.label}
                 {on && (
                   <motion.span
-                    layoutId="set-ink-m"
-                    className="absolute inset-x-0 -bottom-px h-[2px] bg-foreground"
-                    transition={{ type: "spring", stiffness: 420, damping: 36 }}
+                    layoutId="set-tab-m"
+                    className="absolute inset-0 rounded-full bg-primary"
+                    transition={{ type: "spring", stiffness: 420, damping: 34 }}
                   />
                 )}
+                <t.icon className="relative size-4" />
+                <span className="relative">{t.label}</span>
               </button>
             );
           })}
         </div>
       </div>
 
-      <div className="grid gap-10 lg:grid-cols-[210px_minmax(0,1fr)] xl:grid-cols-[250px_minmax(0,1fr)] xl:gap-16 2xl:gap-24">
-        {/* Masaüstü: içindekiler — kutusuz, numaralı */}
-        <nav className="hidden lg:block" aria-label="Ayar bölümleri">
-          <div className="sticky top-28 pt-3">
-            <p className="mb-5 font-mono text-[11px] tracking-[0.2em] text-muted-foreground uppercase">İçindekiler</p>
-            <ol role="tablist" aria-orientation="vertical" className="relative space-y-1 border-l border-border">
-              {tabs.map((t, i) => {
-                const on = t.id === tab;
-                return (
-                  <li key={t.id} className="relative">
-                    {on && (
-                      <motion.span
-                        layoutId="set-ink"
-                        className="absolute top-0 bottom-0 -left-px w-[2px] bg-foreground"
-                        transition={{ type: "spring", stiffness: 380, damping: 34 }}
-                      />
-                    )}
-                    <button
-                      role="tab"
-                      aria-selected={on}
-                      onClick={() => go(t.id)}
-                      className={cn(
-                        "group flex w-full items-baseline gap-3 py-2 pl-5 text-left transition-colors",
-                        on ? "text-foreground" : "text-muted-foreground/80 hover:text-foreground",
-                      )}
+      <div id="set-panels" className="grid scroll-mt-24 items-start gap-5 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-6">
+        {/* Masaüstü: kenar menüsüyle aynı dilde liste; her satırda şu anki değer */}
+        <Card className="sticky top-24 hidden p-2 lg:block">
+          <nav role="tablist" aria-orientation="vertical" aria-label="Ayar bölümleri" className="space-y-0.5">
+            {tabs.map((t) => {
+              const on = t.id === tab;
+              return (
+                <button
+                  key={t.id}
+                  role="tab"
+                  aria-selected={on}
+                  onClick={() => go(t.id)}
+                  className={cn(
+                    "group relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors",
+                    on ? "text-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                  )}
+                >
+                  {on && (
+                    <motion.span
+                      layoutId="set-tab"
+                      className="absolute inset-0 rounded-xl bg-muted"
+                      transition={{ type: "spring", stiffness: 420, damping: 36 }}
                     >
-                      <span className={cn("font-mono text-[11px] transition-colors", on && "text-primary")}>
-                        {num(i)}
-                      </span>
-                      <motion.span
-                        animate={{ fontSize: on ? "1.6rem" : "1.2rem" }}
-                        transition={{ type: "spring", stiffness: 300, damping: 30 }}
-                        className={cn("font-serif leading-tight", !on && "group-hover:italic")}
-                      >
-                        {t.label}
-                      </motion.span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
-            <p className="mt-8 max-w-[14rem] font-serif text-sm leading-relaxed text-muted-foreground italic">
-              Değişiklikler kendiliğinden kaydedilir. Kaydet düğmesi aramana gerek yok.
-            </p>
-          </div>
-        </nav>
+                      <span className="absolute top-1/2 -left-2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-primary" />
+                    </motion.span>
+                  )}
+                  <t.icon className={cn("relative size-[18px] shrink-0", on && "text-primary")} />
+                  <span className="relative min-w-0">
+                    <span className="block truncate text-sm font-medium">{t.label}</span>
+                    <span className="block truncate text-xs text-muted-foreground tabular-nums">{t.sub}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </nav>
+        </Card>
 
-        {/* Sayfa */}
-        <article className="min-w-0">
+        <div className="min-w-0">
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={tab}
               role="tabpanel"
-              aria-label={current.label}
-              initial={{ opacity: 0, y: 6 }}
+              aria-label={tabs.find((t) => t.id === tab)?.label}
+              initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
+              exit={{ opacity: 0, y: -4 }}
               transition={{ duration: 0.18 }}
             >
-              <header className="mb-10 border-b border-border pb-8">
-                <div className="flex items-baseline justify-between gap-4">
-                  <p className="font-mono text-[11px] tracking-[0.2em] text-muted-foreground uppercase">
-                    {num(index)} — Ayarlar
-                  </p>
-                  <SavedInk />
-                </div>
-                <h2 className="mt-3 font-serif text-5xl leading-none tracking-tight sm:text-6xl xl:text-7xl">
-                  {current.label}
-                </h2>
-                <p className="mt-4 font-serif text-xl text-muted-foreground italic">{current.intro}</p>
-              </header>
-
-              {tab === "profil" && <ProfileSection />}
-              {tab === "sirket" && <CompanyTab />}
+              {tab === "sirket" && <CompanyTab nev={nevPeople} ant={antPeople} />}
+              {tab === "mesai" && <WorkTab />}
               {tab === "hatirlatma" && <NotifyTab />}
               {tab === "eposta" && <EmailTab />}
               {tab === "depolama" && <StorageTab files={files} projects={projects} now={now} />}
               {tab === "gecmis" && isOwner && (
-                <div
-                  className={cn(
-                    // İşlem geçmişi: ince çizgi ve noktalarla dikey zaman çizgisi
-                    "[&_[data-audit-log]_ol]:ml-4 [&_[data-audit-log]_ol]:space-y-0 [&_[data-audit-log]_ol]:border-l [&_[data-audit-log]_ol]:border-border",
-                    "[&_[data-audit-row]]:-ml-4 [&_[data-audit-row]]:rounded-none [&_[data-audit-row]]:py-3 [&_[data-audit-row]]:hover:bg-transparent",
-                    "[&_[data-audit-log]_.border-dashed]:rounded-none [&_[data-audit-log]_.border-dashed]:border-x-0 [&_[data-audit-log]_.border-dashed]:border-solid [&_[data-audit-log]_.border-dashed>span]:hidden",
-                    "[&_[data-audit-log]_h3]:font-serif [&_[data-audit-log]_h3]:text-xl [&_[data-audit-log]_h3]:font-normal [&_[data-audit-log]_h3]:tracking-normal [&_[data-audit-log]_h3]:normal-case [&_[data-audit-log]_h3]:italic",
-                  )}
-                >
+                <Card className="p-5">
+                  <h2 className="mb-4 flex items-center gap-2 font-display text-[1.05rem] font-semibold tracking-tight">
+                    <History className="size-4 text-muted-foreground" />
+                    İşlem geçmişi
+                  </h2>
                   <AuditLog now={now} />
-                </div>
+                </Card>
               )}
             </motion.div>
           </AnimatePresence>
-        </article>
+        </div>
       </div>
     </div>
   );

@@ -1,23 +1,24 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
+import { BellRing, FileText } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { TimeSelect } from "@/components/ui/time-select";
 import { cn } from "@/lib/utils";
 import { useSettings, type AutoReports, type Reminder } from "@/stores/settings";
-import { DayRuler, Row, Section, WeekLetters, dayPhrase, useAutosave } from "./parts";
+import { DayRuler, Panel, Row, ToggleRow, WeekLetters, dayPhrase, useAutosave } from "./parts";
 
 /** Hatırlatma ve raporlar */
 export function NotifyTab() {
   return (
-    <>
-      <ReminderSection />
-      <ReportsSection />
-    </>
+    <div className="space-y-5">
+      <ReminderPanel />
+      <ReportsPanel />
+    </div>
   );
 }
 
-function ReminderSection() {
+function ReminderPanel() {
   const reminder = useSettings((s) => s.reminder);
   const work = useSettings((s) => s.work);
   const save = useSettings((s) => s.setReminder);
@@ -28,80 +29,71 @@ function ReminderSection() {
     v.inApp && v.byMail ? "ekranda ve e-postayla" : v.byMail ? "e-postayla" : v.inApp ? "ekranda" : "sessizce";
 
   return (
-    <Section
+    <Panel
       id="hatirlatma"
-      num="3.1"
+      icon={BellRing}
       title="Rapor hatırlatması"
       note="Günlük raporunu girmeyenlere nazikçe hatırlatılır."
-      aside={
-        <span className="flex items-center gap-2.5">
-          <span className="font-serif text-muted-foreground italic">{v.on ? "açık" : "kapalı"}</span>
-          <Switch checked={v.on} onChange={(on) => d.set({ on })} label="Günlük rapor hatırlatması" />
-        </span>
-      }
+      action={<Switch checked={v.on} onChange={(on) => d.set({ on })} label="Günlük rapor hatırlatması" />}
     >
-      <motion.div animate={{ opacity: v.on ? 1 : 0.35 }} className={cn(!v.on && "pointer-events-none")}>
+      <motion.div animate={{ opacity: v.on ? 1 : 0.4 }} className={cn(!v.on && "pointer-events-none")}>
         {/* Büyük saat + cümle */}
-        <div className="flex flex-col gap-x-10 gap-y-4 pb-2 lg:flex-row lg:items-end">
-          <p className="font-serif text-[5.5rem] leading-[0.85] tracking-tight tabular-nums sm:text-[7rem]">
-            <AnimatePresence mode="popLayout" initial={false}>
-              <motion.span
-                key={hh}
-                initial={{ y: -16, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                exit={{ y: 16, opacity: 0 }}
-                className="inline-block"
-              >
-                {hh}
-              </motion.span>
-            </AnimatePresence>
+        <div className="flex flex-col gap-x-8 gap-y-2 pt-2 sm:flex-row sm:items-end">
+          <p className="font-display text-6xl leading-none font-semibold tracking-tight tabular-nums sm:text-7xl">
+            <Digit v={hh} />
             <span className="text-primary">:</span>
-            <AnimatePresence mode="popLayout" initial={false}>
-              <motion.span
-                key={mm}
-                initial={{ y: -16, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                exit={{ y: 16, opacity: 0 }}
-                className="inline-block"
-              >
-                {mm}
-              </motion.span>
-            </AnimatePresence>
+            <Digit v={mm} />
           </p>
-          <p className="max-w-md pb-2 font-serif text-xl leading-snug text-muted-foreground italic">
-            Ekip <span className="text-foreground not-italic">{dayPhrase(v.days)}</span> bu saatte{" "}
-            <span className="text-foreground not-italic">{channel}</span> hatırlatılır.
+          <p className="max-w-sm pb-1 text-sm text-muted-foreground">
+            Ekip <span className="font-medium text-foreground">{dayPhrase(v.days)}</span> bu saatte{" "}
+            <span className="font-medium text-foreground">{channel}</span> hatırlatılır.
           </p>
         </div>
 
-        <DayRuler work={work} marker={v.time} markerLabel={`hatırlatma ${v.time}`} />
-
-        <div className="mt-6">
-          <Row label="Saat" hint="Mesai bitiminden biraz önce iyi olur">
-            <TimeSelect
-              label="Hatırlatma saati"
-              value={v.time}
-              onChange={(time) => d.set({ time })}
-              step={15}
-              className="w-32"
-            />
-          </Row>
-          <Row label="Günler">
-            <WeekLetters value={v.days} onChange={(days) => d.set({ days })} />
-          </Row>
-          <Row label="Uygulama içinde" hint="Günce açıkken küçük bir pencere çıkar">
-            <Switch checked={v.inApp} onChange={(inApp) => d.set({ inApp })} label="Uygulama içi bildirim" />
-          </Row>
-          <Row label="E-postayla da" hint="E-posta sekmesindeki sunucu kullanılır">
-            <Switch checked={v.byMail} onChange={(byMail) => d.set({ byMail })} label="E-posta ile gönder" />
-          </Row>
+        <div className="pt-3 pb-2">
+          <DayRuler work={work} marker={v.time} markerLabel={`hatırlatma ${v.time}`} />
         </div>
+
+        <Row label="Saat" hint="Mesai bitiminden biraz önce iyi olur">
+          <TimeSelect
+            label="Hatırlatma saati"
+            value={v.time}
+            onChange={(time) => d.set({ time })}
+            step={15}
+            className="w-32"
+          />
+        </Row>
+        <Row label="Günler">
+          <WeekLetters value={v.days} onChange={(days) => d.set({ days })} />
+        </Row>
+        <ToggleRow label="Uygulama içinde" hint="Günce açıkken küçük bir pencere çıkar">
+          <Switch checked={v.inApp} onChange={(inApp) => d.set({ inApp })} label="Uygulama içi bildirim" />
+        </ToggleRow>
+        <ToggleRow label="E-postayla da" hint="E-posta bölümündeki sunucu kullanılır">
+          <Switch checked={v.byMail} onChange={(byMail) => d.set({ byMail })} label="E-posta ile gönder" />
+        </ToggleRow>
       </motion.div>
-    </Section>
+    </Panel>
   );
 }
 
-function ReportsSection() {
+function Digit({ v }: { v: string }) {
+  return (
+    <AnimatePresence mode="popLayout" initial={false}>
+      <motion.span
+        key={v}
+        initial={{ y: -14, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        exit={{ y: 14, opacity: 0 }}
+        className="inline-block"
+      >
+        {v}
+      </motion.span>
+    </AnimatePresence>
+  );
+}
+
+function ReportsPanel() {
   const reports = useSettings((s) => s.reports);
   const save = useSettings((s) => s.setReports);
   const d = useAutosave<AutoReports>(reports, save, { delay: 0 });
@@ -110,27 +102,24 @@ function ReportsSection() {
     {
       key: "daily" as const,
       title: "Günlük özet",
-      when: "her akşam 19:00",
+      when: "Her akşam 19:00",
       text: "Günün raporları, kapanan görevler, kim neyle uğraştı.",
     },
     {
       key: "weekly" as const,
       title: "Haftalık özet",
-      when: "cuma 18:00",
+      when: "Cuma 18:00",
       text: "Haftanın raporları, biten işler ve öne çıkanlar.",
     },
   ];
 
   return (
-    <Section id="raporlar" num="3.2" title="Otomatik raporlar" note="Patrona e-postayla giden özetler.">
+    <Panel id="raporlar" icon={FileText} title="Otomatik raporlar" note="Patrona e-postayla giden özetler.">
       {items.map((it) => (
-        <Row key={it.key} label={it.title} hint={it.when}>
-          <div className="flex w-full items-center justify-between gap-6">
-            <p className="font-serif text-[1.02rem] text-muted-foreground italic">{it.text}</p>
-            <Switch checked={d.value[it.key]} onChange={(on) => d.set({ [it.key]: on })} label={it.title} />
-          </div>
-        </Row>
+        <ToggleRow key={it.key} label={`${it.title} · ${it.when}`} hint={it.text}>
+          <Switch checked={d.value[it.key]} onChange={(on) => d.set({ [it.key]: on })} label={it.title} />
+        </ToggleRow>
       ))}
-    </Section>
+    </Panel>
   );
 }

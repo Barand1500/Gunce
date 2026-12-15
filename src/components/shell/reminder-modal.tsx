@@ -8,29 +8,59 @@ import { Button } from "@/components/ui/button";
 import { useFocused } from "@/features/focus/components";
 import { useTourBusy } from "@/features/tour/store";
 import { firstName } from "@/lib/format";
+import { TIME_ZONE } from "@/lib/utils";
+import { useSettings, type Reminder } from "@/stores/settings";
 import { useWorkspace } from "@/stores/workspace";
 import { ease } from "@/theme/motion";
 import { useShell } from "./shell-context";
 
 const KEY = "gunce-reminder-seen";
+const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+/** Türkiye saatine göre şu an hatırlatma vakti mi? (gün Pzt=0 … Paz=6, saat "HH:MM") */
+function isDue(r: Reminder, at = new Date()) {
+  if (!r.on || !r.inApp) return false;
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: TIME_ZONE,
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(at);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
+  const day = WEEKDAYS.indexOf(get("weekday"));
+  return r.days.includes(day) && `${get("hour")}:${get("minute")}` >= r.time;
+}
 
 /**
- * Kişiye özel hatırlatma kartı — oturumda bir kez, sayfa açıldıktan kısa süre sonra belirir.
+ * Kişiye özel hatırlatma kartı — günde bir kez, Ayarlar › Bildirimler'deki saatte belirir.
+ * Sayfa açıkken saat gelirse de çıkar (dakikada bir bakılır).
  *  • Patron / müdür: bugün rapor girmeyenleri gösterir, tek tıkla hatırlatma gönderir.
  *  • Çalışan: kendi raporunu henüz girmediyse "Şimdi yaz" der.
- * TODO(Aşama 7): saat ve açık/kapalı durumu Ayarlar → Hatırlatmalar'dan okunacak.
  */
 export function ReminderModal() {
   const { viewer, missingToday, viewerReportedToday } = useShell();
   const toast = useWorkspace((s) => s.toast);
   const openComposer = useWorkspace((s) => s.setComposer);
+  const reminder = useSettings((s) => s.reminder);
   const [open, setOpen] = useState(false);
+  // Saat kontrolü yalnızca tarayıcıda (hidrasyon uyumu); sonra dakikada bir
+  const [due, setDue] = useState(false);
+  useEffect(() => {
+    const check = () => setDue(isDue(reminder));
+    const first = setTimeout(check, 0);
+    const id = setInterval(check, 30_000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(id);
+    };
+  }, [reminder]);
   const isLead = viewer.role !== "EMPLOYEE";
   // Odak modundayken hatırlatma beklesin; odak bitince belirir
   const focused = useFocused();
   // İlk rehber açıkken (ya da açılmak üzereyken) de bekler; rehber bitince belirir
   const touring = useTourBusy();
-  const relevant = (isLead ? missingToday.length > 0 : !viewerReportedToday) && !focused && !touring;
+  const relevant = due && (isLead ? missingToday.length > 0 : !viewerReportedToday) && !focused && !touring;
 
   useEffect(() => {
     if (!relevant) return;

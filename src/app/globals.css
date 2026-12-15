@@ -181,3 +181,9 @@ html[data-splash-seen] .splash {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Edge'in kendi "şifreyi göster" gözü: alanlarımızın kendi düğmesi var, ikinci göz çıkmasın */
+input[type="password"]::-ms-reveal,
+input[type="password"]::-ms-clear {
+  display: none;
+}

@@ -19,6 +19,7 @@ export const DETAILS: Record<ScreenKey, string[]> = {
   toplanti: ["Toplantıda", "Ekran paylaşıyor"],
   surumler: ["Sürüm notu hazırlıyor", "Sürüm notlarına bakıyor"],
   ayarlar: ["Profilini güncelliyor"],
+  hesabim: ["Hesabına bakıyor"],
 };
 
 /** "… şu an Mola odasında" */
@@ -37,6 +38,7 @@ export const AT: Record<ScreenKey, string> = {
   toplanti: "Toplantıda",
   surumler: "Sürüm notlarında",
   ayarlar: "Ayarlarda",
+  hesabim: "Hesabında",
 };
 
 const ROAM: ScreenKey[] = ["panel", "akis", "gorevler", "projeler", "cizelge", "sohbet", "dosyalar", "mola", "toplanti"];

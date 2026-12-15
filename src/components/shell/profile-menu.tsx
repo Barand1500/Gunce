@@ -11,6 +11,7 @@ import {
   PanelLeftDashed,
   Search,
   Smile,
+  UserRound,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -327,6 +328,26 @@ function MenuBody({ onNavigate }: { onNavigate: () => void }) {
   );
 }
 
+/** Menünün başındaki e-posta satırı: Hesabım sayfasına götürür */
+function AccountLink({ email, onNavigate }: { email: string; onNavigate: () => void }) {
+  const active = usePathname() === "/hesabim";
+  return (
+    <Link
+      href="/hesabim"
+      onClick={onNavigate}
+      title="Hesabım: profil, şifre, cihazlar"
+      className={cn(
+        "group flex h-8 min-w-0 flex-1 items-center gap-2 rounded-full px-2.5 text-xs transition-colors",
+        active ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+      )}
+    >
+      <UserRound className="size-3.5 shrink-0" />
+      <span className="min-w-0 truncate">{email}</span>
+      <span className="ml-auto shrink-0 font-medium opacity-0 transition-opacity group-hover:opacity-100">Hesabım →</span>
+    </Link>
+  );
+}
+
 function LogoutButton() {
   return (
     <Link
@@ -397,8 +418,8 @@ export function ProfileCapsule() {
             transition={{ type: "spring", stiffness: 460, damping: 34 }}
             className="absolute top-[calc(100%+0.5rem)] right-0 z-50 w-[22rem] origin-top-right overflow-hidden rounded-[22px] border border-border bg-card pb-1 shadow-[0_30px_70px_-20px_rgb(var(--shadow-color)/0.4)]"
           >
-            <div className="flex items-center gap-2 pt-2.5 pr-2 pb-2 pl-4">
-              <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{viewer.email}</p>
+            <div className="flex items-center gap-1 pt-2 pr-2 pb-1.5 pl-2">
+              <AccountLink email={viewer.email} onNavigate={() => setOpen(false)} />
               <LogoutButton />
             </div>
             <MenuBody onNavigate={() => setOpen(false)} />
@@ -425,14 +446,24 @@ export function MobileProfileButton() {
         <FocusBadge userId={viewer.id} size="xs" />
       </button>
       <Sheet open={open} onClose={() => setOpen(false)}>
-        <div className="flex items-center gap-3 px-5 pt-2 pb-3">
-          <Avatar name={viewer.name} size="lg" />
-          <div className="min-w-0 flex-1">
-            <p className="font-display text-lg font-semibold tracking-tight">{viewer.name}</p>
-            <p className="text-sm text-muted-foreground">
-              {ROLE_LABEL[viewer.role]} · {viewer.title}
-            </p>
-          </div>
+        <div className="flex items-center gap-2 px-3 pt-2 pb-3">
+          <Link
+            href="/hesabim"
+            onClick={() => setOpen(false)}
+            className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl px-2 py-1.5 transition-colors active:bg-muted"
+          >
+            <Avatar name={viewer.name} size="lg" />
+            <span className="min-w-0 flex-1">
+              <span className="block font-display text-lg font-semibold tracking-tight">{viewer.name}</span>
+              <span className="flex items-center gap-1 text-sm text-muted-foreground">
+                <span className="truncate">{ROLE_LABEL[viewer.role]} · {viewer.title}</span>
+              </span>
+              <span className="mt-0.5 flex items-center gap-1 text-xs font-medium text-primary">
+                <UserRound className="size-3" />
+                Hesabım
+              </span>
+            </span>
+          </Link>
           <LogoutButton />
         </div>
         <div className="pb-4">
