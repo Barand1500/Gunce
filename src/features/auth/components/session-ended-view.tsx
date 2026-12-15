@@ -20,14 +20,21 @@ const STARS = Array.from({ length: 46 }, (_, i) => {
     // Yuvarlanır: sunucu ve tarayıcı aynı sayıyı yazsın
     return Math.round((x - Math.floor(x)) * 1000) / 1000;
   };
-  return { x: Math.round(r(1) * 1000) / 10, y: Math.round(r(2) * 580) / 10, s: Math.round(10 + r(3) * 18) / 10, d: 2 + r(4) * 4, delay: r(5) * 4 };
+  return {
+    x: Math.round(r(1) * 1000) / 10,
+    y: Math.round(r(2) * 580) / 10,
+    s: Math.round(10 + r(3) * 18) / 10,
+    d: 2 + r(4) * 4,
+    delay: r(5) * 4,
+  };
 });
 
 const nightBg = {
   background: "linear-gradient(180deg, var(--night-1) 0%, var(--night-2) 52%, var(--night-3) 100%)",
 };
 const dawnBg = {
-  background: "linear-gradient(180deg, var(--sunset-4) 0%, var(--sunset-2) 45%, var(--sunset-1) 78%, var(--sunset-3) 100%)",
+  background:
+    "linear-gradient(180deg, var(--sunset-4) 0%, var(--sunset-2) 45%, var(--sunset-1) 78%, var(--sunset-3) 100%)",
 };
 /** Gece Kapadokya'sı: kayalar kararır, güneş ve balonlar uyur; pencerelerde ışık yanmaya devam eder */
 const nightRock = { "--sunset-4": "var(--night-rock)" } as React.CSSProperties;
@@ -55,7 +62,9 @@ export function SessionEndedView() {
     ? new Intl.DateTimeFormat("tr-TR", { timeZone: TIME_ZONE, hour: "2-digit", minute: "2-digit" }).format(now)
     : "";
   const date = now
-    ? new Intl.DateTimeFormat("tr-TR", { timeZone: TIME_ZONE, weekday: "long", day: "numeric", month: "long" }).format(now)
+    ? new Intl.DateTimeFormat("tr-TR", { timeZone: TIME_ZONE, weekday: "long", day: "numeric", month: "long" }).format(
+        now,
+      )
     : "";
 
   const submit = () => {
@@ -100,13 +109,19 @@ export function SessionEndedView() {
         animate={{ opacity: awake ? 0 : 1 }}
         transition={{ duration: 0.9 }}
       >
+        {/* Göz kırpma CSS ile: ekran kartında oynar, işlemciyi yormaz */}
         {STARS.map((s, i) => (
-          <motion.span
+          <span
             key={i}
             className="absolute rounded-full"
-            style={{ left: `${s.x}%`, top: `${s.y}%`, width: s.s, height: s.s, background: "var(--star)" }}
-            animate={{ opacity: [0.25, 1, 0.25] }}
-            transition={{ duration: s.d, delay: s.delay, repeat: Infinity, ease: "easeInOut" }}
+            style={{
+              left: `${s.x}%`,
+              top: `${s.y}%`,
+              width: s.s,
+              height: s.s,
+              background: "var(--star)",
+              animation: `twinkle ${s.d}s ease-in-out ${s.delay}s infinite backwards`,
+            }}
           />
         ))}
       </motion.div>
@@ -123,8 +138,14 @@ export function SessionEndedView() {
         animate={awake ? { opacity: 0, y: 140 } : { opacity: 1, y: 0 }}
         transition={{ duration: awake ? 1.4 : 1.6, ease: ease.out }}
       >
-        <span className="absolute top-[30%] left-[55%] size-[16%] rounded-full opacity-20" style={{ background: "var(--night-3)" }} />
-        <span className="absolute top-[58%] left-[30%] size-[11%] rounded-full opacity-15" style={{ background: "var(--night-3)" }} />
+        <span
+          className="absolute top-[30%] left-[55%] size-[16%] rounded-full opacity-20"
+          style={{ background: "var(--night-3)" }}
+        />
+        <span
+          className="absolute top-[58%] left-[30%] size-[11%] rounded-full opacity-15"
+          style={{ background: "var(--night-3)" }}
+        />
       </motion.div>
 
       {/* Kapadokya: gece → gündüz */}
@@ -284,7 +305,10 @@ export function SessionEndedView() {
                   )}
                 </AnimatePresence>
                 <div className="mt-4 flex items-center justify-center gap-4 text-sm opacity-70">
-                  <Link href={`/sifremi-unuttum?e=${encodeURIComponent(email)}`} className="hover:underline hover:opacity-100">
+                  <Link
+                    href={`/sifremi-unuttum?e=${encodeURIComponent(email)}`}
+                    className="hover:underline hover:opacity-100"
+                  >
                     Şifremi unuttum
                   </Link>
                   <span aria-hidden>·</span>

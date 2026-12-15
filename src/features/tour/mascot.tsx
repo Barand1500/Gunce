@@ -40,32 +40,27 @@ export function Mascot({
   const grad = `url(#m-${id})`;
   const sun = `url(#s-${id})`;
 
+  // Gövdenin sürekli hareketi CSS ile (globals.css › guni-*): her karede JS çalışmaz
   const bounce =
     reduce || still
       ? undefined
       : mood === "cheer"
-        ? { y: [0, -9, 0, -5, 0] }
+        ? "animate-[guni-cheer_1.7s_ease-out_infinite]"
         : sleepy
-          ? { y: [0, 1.2, 0], scale: [1, 1.025, 1] }
+          ? "animate-[guni-doze_3.6s_ease-in-out_infinite]"
           : mood === "lost"
-            ? { rotate: [-6, 4, -6] }
-            : { y: [0, -2.5, 0] };
+            ? "animate-[guni-lost_3s_ease-in-out_infinite]"
+            : "animate-[guni-hop_2.6s_ease-in-out_infinite]";
 
   return (
-    <motion.svg
+    <svg
       width={size}
       height={size}
       viewBox="0 0 64 64"
       fill="none"
       aria-hidden
-      className={cn("shrink-0 overflow-visible", className)}
+      className={cn("shrink-0 overflow-visible", bounce, className)}
       style={{ transformOrigin: "50% 90%" }}
-      animate={bounce}
-      transition={
-        mood === "cheer"
-          ? { duration: 1.1, repeat: Infinity, repeatDelay: 0.6, ease: "easeOut" }
-          : { duration: sleepy ? 3.6 : mood === "lost" ? 3 : 2.6, repeat: Infinity, ease: "easeInOut" }
-      }
     >
       <defs>
         <linearGradient id={`m-${id}`} x1="12" y1="54" x2="52" y2="12" gradientUnits="userSpaceOnUse">
@@ -91,13 +86,16 @@ export function Mascot({
       <path d="M51 34 H45" stroke={grad} strokeWidth="6" strokeLinecap="round" />
 
       {/* Güneş: başın üstündeki ponpon (uykuda kımıldamaz) */}
-      <motion.circle
+      {/* CSS transform ile zıplar (2,2 birim yukarı, %8 büyür): her karede SVG yeniden hesaplanmaz */}
+      <circle
         cx="46.6"
         cy="21.8"
         r="5"
         fill={sun}
-        animate={reduce || sleepy ? undefined : { cy: [21.8, 19.6, 21.8], r: [5, 5.4, 5] }}
-        transition={{ duration: 1.6, repeat: Infinity, ease: "easeInOut" }}
+        className={cn(
+          "[transform-origin:center] [--bob-scale:1.08] [--bob:-22%] [transform-box:fill-box]",
+          !(reduce || sleepy) && "animate-[bob_1.6s_ease-in-out_infinite]",
+        )}
       />
 
       {/* Yanaklar */}
@@ -192,25 +190,21 @@ export function Mascot({
 
       {/* Kollar */}
       {mood === "wave" && (
-        <motion.g
+        <g
           style={{ transformBox: "view-box", transformOrigin: "14px 40px" }}
-          animate={reduce ? undefined : { rotate: [0, -22, 8, -22, 0] }}
-          transition={{ duration: 1.4, repeat: Infinity, repeatDelay: 0.8 }}
+          className={reduce ? undefined : "animate-[guni-wave_2.2s_ease-in-out_infinite]"}
         >
           <path d="M14 40 L6 28" stroke={grad} strokeWidth="4.5" strokeLinecap="round" />
           <circle cx="5.5" cy="27" r="3" fill={sun} />
-        </motion.g>
+        </g>
       )}
       {mood === "point" && (
         // Kol yüzün merkezi (32,34) etrafında hedefe döner; içte hafif ileri-geri
         <g transform={`rotate(${pointAngle} 32 34)`}>
-          <motion.g
-            animate={reduce ? undefined : { x: [0, 2, 0] }}
-            transition={{ duration: 1, repeat: Infinity, ease: "easeInOut" }}
-          >
+          <g className={reduce ? undefined : "animate-[guni-nudge_1s_ease-in-out_infinite]"}>
             <path d="M50.5 34 L59 34" stroke={grad} strokeWidth="4.5" strokeLinecap="round" />
             <circle cx="60" cy="34" r="2.8" fill={sun} />
-          </motion.g>
+          </g>
         </g>
       )}
       {mood === "cheer" && (
@@ -223,26 +217,31 @@ export function Mascot({
       {/* Uyku: süzülen z'ler */}
       {sleepy &&
         [0, 1, 2].map((i) => (
-          <motion.text
+          // Süzülme CSS ile (globals.css › zzz-fade, zzz-rise): her karede JS çalışmaz
+          <text
             key={i}
             x={51 + i * 4.5}
             y={17 - i * 5}
             fontSize={6 + i * 1.8}
             fontWeight="800"
             className="fill-muted-foreground"
-            animate={reduce ? undefined : { opacity: [0, 0.9, 0], y: [0, -5] }}
-            transition={{ duration: 2.4, repeat: Infinity, delay: i * 0.7, ease: "easeOut" }}
+            style={
+              reduce
+                ? undefined
+                : {
+                    animation: `zzz-fade 2.4s ease-out ${i * 0.7}s infinite backwards, zzz-rise 2.4s ease-out ${i * 0.7}s infinite backwards`,
+                  }
+            }
           >
             z
-          </motion.text>
+          </text>
         ))}
 
       {/* Arama: büyüteç */}
       {mood === "search" && (
-        <motion.g
+        <g
           style={{ transformBox: "view-box", transformOrigin: "50px 46px" }}
-          animate={reduce ? undefined : { x: [0, -3, 0], rotate: [0, -8, 0] }}
-          transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}
+          className={reduce ? undefined : "animate-[guni-peer_2.2s_ease-in-out_infinite]"}
         >
           <path d="M51 47 L58 55" stroke={grad} strokeWidth="4" strokeLinecap="round" />
           <circle
@@ -260,7 +259,7 @@ export function Mascot({
             style={{ stroke: "var(--mascot-ink)" }}
             opacity="0.45"
           />
-        </motion.g>
+        </g>
       )}
 
       {/* Kayıp: soru işareti */}
@@ -322,7 +321,7 @@ export function Mascot({
           <ellipse cx="55" cy="55" rx="6" ry="1.1" style={{ fill: "var(--mascot-ink)" }} opacity="0.25" />
         </g>
       )}
-    </motion.svg>
+    </svg>
   );
 }
 

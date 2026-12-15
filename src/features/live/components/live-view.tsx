@@ -18,7 +18,18 @@ import type { LiveData } from "@/server/repo";
 import type { Presence, ScreenKey } from "@/server/types";
 import { AT, useLivePresence } from "../use-live";
 
-const ROOMS: ScreenKey[] = ["panel", "akis", "gorevler", "projeler", "cizelge", "sohbet", "dosyalar", "mola", "toplanti", "canli"];
+const ROOMS: ScreenKey[] = [
+  "panel",
+  "akis",
+  "gorevler",
+  "projeler",
+  "cizelge",
+  "sohbet",
+  "dosyalar",
+  "mola",
+  "toplanti",
+  "canli",
+];
 
 // Her tikte tüm sayfa yeniden çizilir; çizelge ağır olduğu için yalnızca props değişince çizilsin
 const StillTimeline = memo(Timeline);
@@ -50,9 +61,10 @@ function RoomAvatar({ name, p }: { name: string; p: Presence }) {
       className="group relative"
       title={`${name} · ${p.detail}`}
     >
-      <motion.div
-        animate={{ y: [0, -3, 0] }}
-        transition={{ duration: 2.4, repeat: Infinity, delay: (name.length % 5) * 0.3 }}
+      {/* Hafifçe süzülür: CSS ile (ekran kartında oynar, işlemciyi yormaz) */}
+      <div
+        className="[--bob-scale:1] [--bob:-3px]"
+        style={{ animation: `bob 2.4s ease-in-out ${(name.length % 5) * 0.3}s infinite backwards` }}
       >
         <Avatar
           name={name}
@@ -63,7 +75,7 @@ function RoomAvatar({ name, p }: { name: string; p: Presence }) {
             p.status === "IDLE" && "opacity-70",
           )}
         />
-      </motion.div>
+      </div>
       <FocusBadge userId={p.userId} className="-top-1.5 -right-1.5 bottom-auto" />
       <span className="pointer-events-none absolute -bottom-5 left-1/2 -translate-x-1/2 text-[10px] font-medium whitespace-nowrap text-muted-foreground">
         {firstName(name)}
@@ -387,7 +399,15 @@ export function LiveView({ data }: { data: LiveData }) {
             </Link>
           )}
         </div>
-        <StillTimeline users={team} blocks={data.schedule} projects={data.projects} now={now} hourWidth={96} compact animateIn={false} />
+        <StillTimeline
+          users={team}
+          blocks={data.schedule}
+          projects={data.projects}
+          now={now}
+          hourWidth={96}
+          compact
+          animateIn={false}
+        />
       </section>
     </div>
   );

@@ -23,7 +23,11 @@ const STARS = [
  */
 export function ThemeToggle({ className }: { className?: string }) {
   const { resolvedTheme, setTheme } = useTheme();
-  const mounted = useSyncExternalStore(noop, () => true, () => false);
+  const mounted = useSyncExternalStore(
+    noop,
+    () => true,
+    () => false,
+  );
   const dark = mounted && resolvedTheme === "dark";
   const uid = useId().replace(/:/g, "");
   const maskId = `moon-${uid}`;
@@ -41,56 +45,60 @@ export function ThemeToggle({ className }: { className?: string }) {
       )}
       style={{ background: "linear-gradient(160deg, var(--sky-day-1), var(--sky-day-2))" }}
     >
-      {/* Güneş — dolu, parlak bir disk; sabit ışınlar, arkada yavaşça nefes alan hale */}
-      <motion.svg
-        viewBox="0 0 40 40"
-        className="absolute inset-0 size-full"
+      {/* Güneş — dolu, parlak bir disk; sabit ışınlar, arkada yavaşça nefes alan hale.
+          Sürekli hareketler (hale, bulut) CSS opacity/transform: ekran kartında oynar, yalnız gündüz çalışır. */}
+      <motion.span
+        aria-hidden
+        className="absolute inset-0"
         initial={false}
         animate={{ y: dark ? "70%" : "0%", opacity: dark ? 0 : 1 }}
         transition={spring}
       >
-        <defs>
-          <radialGradient id={sunId} cx="40%" cy="38%" r="65%">
-            <stop offset="0" stopColor="#fff8e1" />
-            <stop offset="0.45" stopColor="var(--moon)" />
-            <stop offset="1" stopColor="var(--sun)" />
-          </radialGradient>
-        </defs>
-        <motion.circle
-          cx="20"
-          cy="18"
-          r="11"
-          fill="white"
-          animate={{ opacity: [0.14, 0.3, 0.14] }}
-          transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
+        <span
+          className={cn(
+            "absolute top-[17.5%] left-[22.5%] size-[55%] rounded-full bg-white opacity-[0.14]",
+            !dark && "animate-[breathe_4s_ease-in-out_infinite]",
+          )}
         />
-        <g>
-          {Array.from({ length: 8 }, (_, i) => (
-            <rect
-              key={i}
-              x="19.3"
-              y="4.6"
-              width="1.4"
-              height="3.2"
-              rx="0.7"
-              fill="white"
-              opacity="0.85"
-              transform={`rotate(${i * 45} 20 18)`}
-            />
-          ))}
-        </g>
-        <circle cx="20" cy="18" r="6.6" fill={`url(#${sunId})`} />
-        {/* Küçük bulut */}
-        <motion.g
-          animate={{ x: [0, 2.5, 0] }}
-          transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
+        <svg viewBox="0 0 40 40" className="absolute inset-0 size-full">
+          <defs>
+            <radialGradient id={sunId} cx="40%" cy="38%" r="65%">
+              <stop offset="0" stopColor="#fff8e1" />
+              <stop offset="0.45" stopColor="var(--moon)" />
+              <stop offset="1" stopColor="var(--sun)" />
+            </radialGradient>
+          </defs>
+          <g>
+            {Array.from({ length: 8 }, (_, i) => (
+              <rect
+                key={i}
+                x="19.3"
+                y="4.6"
+                width="1.4"
+                height="3.2"
+                rx="0.7"
+                fill="white"
+                opacity="0.85"
+                transform={`rotate(${i * 45} 20 18)`}
+              />
+            ))}
+          </g>
+          <circle cx="20" cy="18" r="6.6" fill={`url(#${sunId})`} />
+        </svg>
+        {/* Küçük bulut: 40 birimlik kutuda 2,5 birim süzülür (= %6,25) */}
+        <svg
+          viewBox="0 0 40 40"
+          className={cn(
+            "absolute inset-0 size-full [--drift:6.25%]",
+            !dark && "animate-[drift-x_6s_ease-in-out_infinite]",
+          )}
           fill="white"
         >
           <ellipse cx="25.5" cy="28.5" rx="7" ry="3" opacity="0.95" />
           <circle cx="23.5" cy="26.4" r="3" opacity="0.95" />
           <circle cx="27.6" cy="26.8" r="2.4" opacity="0.95" />
-        </motion.g>
-      </motion.svg>
+        </svg>
+      </motion.span>
 
       {/* Gece perdesi */}
       <motion.span
@@ -100,20 +108,22 @@ export function ThemeToggle({ className }: { className?: string }) {
         transition={spring}
         style={{ background: "linear-gradient(160deg, var(--sky-night-1), var(--sky-night-2))" }}
       >
-        <svg viewBox="0 0 100 100" className="absolute inset-0 size-full">
-          {STARS.map(([x, y, r], i) => (
-            <motion.circle
-              key={i}
-              cx={x}
-              cy={y}
-              r={r * 2.4}
-              fill="white"
-              initial={false}
-              animate={dark ? { opacity: [0.25, 1, 0.25] } : { opacity: 0 }}
-              transition={{ duration: 2.2 + i * 0.4, repeat: Infinity, delay: i * 0.3 }}
-            />
-          ))}
-        </svg>
+        {/* Yıldız, sabit 6px'lik kutunun içine çizilmiş yuvarlak nokta: kutu piksele oturunca
+            yıldızın biçimi bozulmaz (yarım piksellik kutular ekranda çizgiye dönüyordu) */}
+        {STARS.map(([x, y, r], i) => (
+          <span
+            key={i}
+            aria-hidden
+            className={cn("absolute size-1.5", dark ? "animate-[twinkle_ease-in-out_infinite]" : "opacity-0")}
+            style={{
+              left: `calc(${x}% - 3px)`,
+              top: `calc(${y}% - 3px)`,
+              background: `radial-gradient(circle, white ${r * 0.9}px, transparent ${r * 0.9 + 0.6}px)`,
+              animationDuration: `${2.2 + i * 0.4}s`,
+              animationDelay: `${i * 0.3}s`,
+            }}
+          />
+        ))}
         {/* Hilal ay */}
         <motion.svg
           viewBox="0 0 40 40"

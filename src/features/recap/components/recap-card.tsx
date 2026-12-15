@@ -86,18 +86,17 @@ export function RecapCard({ data }: { data: DashboardData }) {
         transition={{ delay: 0.05, duration: 0.6, ease: ease.out }}
         className="relative isolate overflow-hidden rounded-2xl text-brand-foreground shadow-[0_18px_40px_-22px_var(--primary)]"
       >
-        {/* Akan gün batımı */}
-        <motion.div
-          aria-hidden
-          className="absolute inset-0 -z-10"
-          style={{
-            backgroundImage:
-              "linear-gradient(115deg, var(--sunset-4), var(--sunset-2) 30%, var(--sunset-1) 55%, var(--sunset-3) 75%, var(--sunset-2))",
-            backgroundSize: "220% 100%",
-          }}
-          animate={{ backgroundPosition: ["0% 50%", "100% 50%", "0% 50%"] }}
-          transition={{ duration: 14, repeat: Infinity, ease: "linear" }}
-        />
+        {/* Akan gün batımı: %220 genişlikte degrade, transform ile kayar (ekran kartında; şerit yeniden boyanmaz).
+            background-position 0→100% ile aynı yol: 220 genişliğin 120'si = %54,5454 */}
+        <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden">
+          <div
+            className="absolute inset-y-0 left-0 w-[220%] animate-[pan-x_14s_linear_infinite] will-change-transform"
+            style={{
+              backgroundImage:
+                "linear-gradient(115deg, var(--sunset-4), var(--sunset-2) 30%, var(--sunset-1) 55%, var(--sunset-3) 75%, var(--sunset-2))",
+            }}
+          />
+        </div>
         <div aria-hidden className="absolute -top-16 -right-10 -z-10 size-56 rounded-full bg-white/10 blur-2xl" />
         {SPARKS.map((s, i) => (
           <motion.span

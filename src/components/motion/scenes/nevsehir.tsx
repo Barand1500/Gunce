@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "motion/react";
-import { useId } from "react";
+import { useId, type CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 import type { SceneProps } from "./types";
 
@@ -129,31 +129,35 @@ export function Nevsehir({ className, compact = false, delay = 0, sun = true, ni
       </motion.g>
 
       {/* Balonlar */}
+      {/* CSS ile (globals.css › balloon-rise, sway): her karede JS çalışmaz, yol aynı */}
       {balloons.map((b, i) => (
         <g key={i} transform={`translate(${b.x} 0)`}>
-          <motion.g
-            initial={{ opacity: 0, x: 0, y: RISE_FROM, scale: b.s }}
-            animate={{
-              opacity: [0, 1, 1, 0],
-              x: [0, b.drift * 0.25, b.drift * 0.75, b.drift],
-              y: [RISE_FROM, RISE_FROM - 40, RISE_TO + 40, RISE_TO],
-              scale: [b.s, b.s * 0.92, b.s * 0.62, b.s * 0.48],
-            }}
-            transition={{
-              duration: b.dur,
-              delay: delay + 0.4 + b.delay,
-              repeat: Infinity,
-              ease: "linear",
-              times: [0, 0.14, 0.78, 1],
-            }}
+          <g
+            className="[transform-origin:center] [transform-box:fill-box]"
+            style={
+              {
+                animation: `balloon-rise ${b.dur}s linear ${delay + 0.4 + b.delay}s infinite both`,
+                "--y0": `${RISE_FROM}px`,
+                "--y1": `${RISE_FROM - 40}px`,
+                "--y2": `${RISE_TO + 40}px`,
+                "--y3": `${RISE_TO}px`,
+                "--x1": `${b.drift * 0.25}px`,
+                "--x2": `${b.drift * 0.75}px`,
+                "--x3": `${b.drift}px`,
+                "--s0": b.s,
+                "--s1": b.s * 0.92,
+                "--s2": b.s * 0.62,
+                "--s3": b.s * 0.48,
+              } as CSSProperties
+            }
           >
-            <motion.g
-              animate={{ rotate: [-2, 2, -2] }}
-              transition={{ duration: 5 + i, repeat: Infinity, ease: "easeInOut" }}
+            <g
+              className="[transform-origin:center] [transform-box:fill-box]"
+              style={{ animation: `sway ${5 + i}s ease-in-out infinite` }}
             >
               <Balloon main={b.main} stripe={b.stripe} />
-            </motion.g>
-          </motion.g>
+            </g>
+          </g>
         </g>
       ))}
 

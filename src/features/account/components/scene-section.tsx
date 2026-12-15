@@ -2,13 +2,49 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { Check, Mountain } from "lucide-react";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Scene, SCENES, setScene, useScene, type SceneId } from "@/components/motion/scenes";
 import { Panel, useSaveInk } from "@/features/settings/components/parts";
 import { cn } from "@/lib/utils";
 import { useWorkspace } from "@/stores/workspace";
 
 const noop = () => () => {};
+
+/** Açılış animasyonu bitince (sn) seçili olmayan önizleme o karede donar */
+const FREEZE_AFTER = 2600;
+
+/**
+ * Önizleme sahnesi. Seçili olan canlı oynar; diğerleri açılışını oynayıp o anki karesinde donar:
+ * sahnenin çizilmiş hâli (motion'ın yazdığı anlık değerlerle) kopyalanır, canlı sahne kaldırılır.
+ * Görüntü aynı kalır, dört sahne aynı anda sürekli çizilmez (boştayken işlemci yorulmaz).
+ */
+function PreviewScene({ id, live, delay }: { id: SceneId; live: boolean; delay: number }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [frozen, setFrozen] = useState<string | null>(null);
+  useEffect(() => {
+    if (live || frozen) return;
+    const t = window.setTimeout(
+      () => {
+        const html = ref.current?.innerHTML;
+        if (html) setFrozen(html);
+      },
+      delay * 1000 + FREEZE_AFTER,
+    );
+    return () => window.clearTimeout(t);
+  }, [live, frozen, delay]);
+
+  if (!live && frozen) return <span aria-hidden className="contents" dangerouslySetInnerHTML={{ __html: frozen }} />;
+  return (
+    <span ref={ref} className="contents">
+      <Scene
+        id={id}
+        compact
+        delay={delay}
+        className="absolute inset-0 h-full w-full origin-bottom transition-transform duration-700 ease-out group-hover:scale-[1.06]"
+      />
+    </span>
+  );
+}
 
 const sunsetBg = {
   background: "linear-gradient(155deg, var(--sunset-4) 0%, var(--sunset-2) 52%, var(--sunset-1) 100%)",
@@ -21,7 +57,11 @@ const sunsetBg = {
 export function SceneSection() {
   const current = useScene();
   // Seçim yalnızca tarayıcıda okunur: ilk çizimde varsayılanı gösterip sonra değiştirmesin
-  const mounted = useSyncExternalStore(noop, () => true, () => false);
+  const mounted = useSyncExternalStore(
+    noop,
+    () => true,
+    () => false,
+  );
   const toast = useWorkspace((s) => s.toast);
   const mark = useSaveInk((s) => s.mark);
   // Seçilince o şeridin sahnesi baştan oynasın
@@ -72,12 +112,11 @@ export function SceneSection() {
                   style={sunsetBg}
                 >
                   {mounted && (
-                    <Scene
+                    <PreviewScene
                       key={on ? `on-${replay}` : "off"}
+                      live={on}
                       id={s.id}
-                      compact
                       delay={on ? 0 : 0.1 + i * 0.08}
-                      className="absolute inset-0 h-full w-full origin-bottom transition-transform duration-700 ease-out group-hover:scale-[1.06]"
                     />
                   )}
                   <AnimatePresence>
@@ -87,7 +126,7 @@ export function SceneSection() {
                         animate={{ scale: 1, rotate: 0 }}
                         exit={{ scale: 0 }}
                         transition={{ type: "spring", stiffness: 500, damping: 22 }}
-                        className="absolute top-1.5 right-1.5 grid size-5 place-items-center rounded-full bg-card text-primary shadow-soft"
+                        className="shadow-soft absolute top-1.5 right-1.5 grid size-5 place-items-center rounded-full bg-card text-primary"
                       >
                         <Check className="size-3" strokeWidth={3} />
                       </motion.span>
@@ -96,7 +135,12 @@ export function SceneSection() {
                 </span>
 
                 <span className="min-w-0 flex-1">
-                  <span className={cn("block font-display text-[0.98rem] font-semibold tracking-tight", on && "text-primary")}>
+                  <span
+                    className={cn(
+                      "block font-display text-[0.98rem] font-semibold tracking-tight",
+                      on && "text-primary",
+                    )}
+                  >
                     {s.name}
                   </span>
                   <AnimatePresence mode="wait" initial={false}>
@@ -106,7 +150,10 @@ export function SceneSection() {
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: -4 }}
                       transition={{ duration: 0.2 }}
-                      className={cn("block truncate text-xs", on ? "font-serif text-sm italic text-foreground/80" : "text-muted-foreground")}
+                      className={cn(
+                        "block truncate text-xs",
+                        on ? "font-serif text-sm text-foreground/80 italic" : "text-muted-foreground",
+                      )}
                     >
                       {on ? "Her gün, bir iz." : s.line}
                     </motion.span>

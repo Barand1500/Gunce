@@ -95,6 +95,87 @@
   66% { transform: translate3d(-5%, 4%, 0) scale(0.95); }
 }
 
+/*
+ * Sürekli dönen süs animasyonları yalnızca opacity / transform ile: tarayıcı bunları ekran kartında
+ * oynatır, sayfa her karede yeniden boyanmaz (boştayken işlemci yorulmaz).
+ */
+@keyframes twinkle {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 1; }
+}
+@keyframes breathe {
+  0%, 100% { opacity: var(--breathe-from, 0.14); }
+  50% { opacity: var(--breathe-to, 0.3); }
+}
+@keyframes drift-x {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(var(--drift, 6%), 0, 0); }
+}
+@keyframes bob {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(0, var(--bob, -8%), 0) scale(var(--bob-scale, 1.08)); }
+}
+/* Geniş bir degradeyi kaydırarak "akan" renk: background-position yerine transform */
+@keyframes pan-x {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(var(--pan, -54.5454%), 0, 0); }
+}
+/* İki açı arasında sallanma (balon sepeti, tekne…) */
+@keyframes sway {
+  0%, 100% { transform: rotate(var(--sway-from, -2deg)); }
+  50% { transform: rotate(var(--sway-to, 2deg)); }
+}
+/* Kapadokya balonu: vadiden doğar, yükseldikçe küçülür, ufukta solar (zamanlar 0 / .14 / .78 / 1) */
+@keyframes balloon-rise {
+  0% { opacity: 0; transform: translate(0, var(--y0)) scale(var(--s0)); }
+  14% { opacity: 1; transform: translate(var(--x1), var(--y1)) scale(var(--s1)); }
+  78% { opacity: 1; transform: translate(var(--x2), var(--y2)) scale(var(--s2)); }
+  100% { opacity: 0; transform: translate(var(--x3), var(--y3)) scale(var(--s3)); }
+}
+/* Güni'nin gövdesi (motion'daki dizilerin aynısı) */
+@keyframes guni-hop {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2.5px); }
+}
+@keyframes guni-cheer {
+  0%, 64.7%, 100% { transform: translateY(0); }
+  16.2% { transform: translateY(-9px); }
+  32.4% { transform: translateY(0); }
+  48.5% { transform: translateY(-5px); }
+}
+@keyframes guni-doze {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(1.2px) scale(1.025); }
+}
+@keyframes guni-lost {
+  0%, 100% { transform: rotate(-6deg); }
+  50% { transform: rotate(4deg); }
+}
+/* El sallama: 1,4 sn salla, 0,8 sn dinlen */
+@keyframes guni-wave {
+  0%, 63.6%, 100% { transform: rotate(0deg); }
+  15.9% { transform: rotate(-22deg); }
+  31.8% { transform: rotate(8deg); }
+  47.7% { transform: rotate(-22deg); }
+}
+/* Uyuyan Güni'nin z'leri: solma ve yükselme ayrı eğrilerde (motion'daki gibi) */
+@keyframes zzz-fade {
+  0%, 100% { opacity: 0; }
+  50% { opacity: 0.9; }
+}
+@keyframes zzz-rise {
+  from { transform: translateY(0); }
+  to { transform: translateY(-5px); }
+}
+@keyframes guni-peer {
+  0%, 100% { transform: translateX(0) rotate(0deg); }
+  50% { transform: translateX(-3px) rotate(-8deg); }
+}
+@keyframes guni-nudge {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(2px); }
+}
+
 @layer base {
   * {
     border-color: var(--border);

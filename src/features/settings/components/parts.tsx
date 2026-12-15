@@ -194,10 +194,7 @@ export function Field({
 export function FieldGrid({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
     <div
-      className={cn(
-        "grid gap-x-8 gap-y-5 border-b border-border/70 py-4 last:border-b-0 @2xl:grid-cols-2",
-        className,
-      )}
+      className={cn("grid gap-x-8 gap-y-5 border-b border-border/70 py-4 last:border-b-0 @2xl:grid-cols-2", className)}
     >
       {children}
     </div>
@@ -280,7 +277,9 @@ export function Chips<T extends string | number>({
             onClick={() => onChange(o.value)}
             className={cn(
               "relative h-9 rounded-full px-3.5 text-sm font-medium transition-colors disabled:pointer-events-none disabled:opacity-40",
-              on ? "text-primary-foreground" : "text-muted-foreground ring-1 ring-border ring-inset hover:bg-muted hover:text-foreground",
+              on
+                ? "text-primary-foreground"
+                : "text-muted-foreground ring-1 ring-border ring-inset hover:bg-muted hover:text-foreground",
             )}
           >
             {on && (
@@ -344,7 +343,9 @@ export function dayRange(days: number[]) {
   if (!days.length) return "—";
   if (days.length === 7) return "Her gün";
   const contiguous = days.every((d, i) => i === 0 || d === days[i - 1] + 1);
-  return contiguous && days.length > 2 ? `${short[days[0]]}–${short[days[days.length - 1]]}` : days.map((d) => short[d]).join(", ");
+  return contiguous && days.length > 2
+    ? `${short[days[0]]}–${short[days[days.length - 1]]}`
+    : days.map((d) => short[d]).join(", ");
 }
 
 /* ─── Gün cetveli ────────────────────────────────────────── */
@@ -429,7 +430,7 @@ export type OrbitFact = {
   accent?: boolean;
   /** Verilirse bilgi bir kısayol olur (ör. ilgili ayar bölümüne gider) */
   onClick?: () => void;
-}; 
+};
 
 /**
  * Hesabım ve Ayarlar'ın tepesi: ortada büyük yuvarlak bir yüz (avatar ya da logo),
@@ -506,9 +507,7 @@ function FactColumn({ facts, side }: { facts: OrbitFact[]; side: "left" | "right
         <li
           key={i}
           // Yüzün kavisine uysun: ortadaki bilgi biraz daha dışarıda durur
-          className={cn(
-            i === 1 && facts.length === 3 && (side === "left" ? "lg:mr-8 xl:mr-12" : "lg:ml-8 xl:ml-12"),
-          )}
+          className={cn(i === 1 && facts.length === 3 && (side === "left" ? "lg:mr-8 xl:mr-12" : "lg:ml-8 xl:ml-12"))}
         >
           <FactItem fact={f} side={side} index={i + (side === "right" ? 3 : 0)} />
         </li>
@@ -540,18 +539,19 @@ function FactItem({ fact: f, side, index }: { fact: OrbitFact; side: "left" | "r
           className="absolute inset-0 z-10 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-primary"
         />
       )}
-      <motion.span
-        // Hafifçe süzülür
-        animate={reduce ? undefined : { y: [0, -3, 0] }}
-        transition={{ duration: 4 + (index % 3), repeat: Infinity, ease: "easeInOut", delay: index * 0.4 }}
+      <span
+        // Hafifçe süzülür (CSS: ekran kartında oynar, işlemciyi yormaz)
+        style={
+          reduce ? undefined : { animation: `bob ${4 + (index % 3)}s ease-in-out ${index * 0.4}s infinite backwards` }
+        }
         className={cn(
-          "grid size-9 shrink-0 place-items-center rounded-full shadow-soft ring-1 ring-border lg:size-10",
+          "shadow-soft grid size-9 shrink-0 place-items-center rounded-full ring-1 ring-border [--bob-scale:1] [--bob:-3px] lg:size-10",
           f.accent ? "bg-primary text-primary-foreground ring-primary" : "bg-card text-muted-foreground",
           f.onClick && !f.accent && "transition-colors group-hover/fact:text-primary",
         )}
       >
         <Icon className="size-[18px]" />
-      </motion.span>
+      </span>
       <div className="min-w-0">
         <p className="text-xs text-muted-foreground">{f.label}</p>
         <div className={cn("text-sm font-semibold break-words lg:truncate", f.accent && "text-primary")}>{f.value}</div>
