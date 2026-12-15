@@ -36,7 +36,16 @@ import { PenLayer, type DrawTool } from "./pen-layer";
  *
  * 3B sıralama: her yaprak "rotateY(açı) translateZ(z)" alır. Düz dururken z büyük olan üstte,
  * sola çevrilince (-180°) aynı z ters döner; son çevrilen yaprak solda en üstte kalır.
+ *
+ * Firefox (Zen dahil) bu 3B derinlik sıralamasını her zaman yapmaz; katmanları yazıldıkları sırayla
+ * üst üste koyar. Bu yüzden sıra ayrıca z-index ile de verilir: sağdaki yapraklarda önce gelen üstte,
+ * soldakilerde son çevrilen üstte. Saydamlık ve "mix-blend" 3B'yi düzleştirdiği için kullanılmaz.
  */
+
+/** Ön yüzlerin "boş" dönüşümü (bkz. Firefox notu) */
+const FACE = "rotateY(0deg) translateZ(0.01px)";
+/** z-index katmanları: arka panel < deste < sol yığın < sağ yığın < kapak (sağda) < mühür */
+const LAYER = { back: 1, deck: 2, coverLeft: 5, left: 10, right: 100, coverRight: 200, seal: 300 };
 
 const N = PAGES.length;
 /** Yapraklar arası 3B aralık (px) */
@@ -146,7 +155,9 @@ function Dossier({ recap, users, onClose }: { recap: Recap; users: User[]; onClo
   const sry = useSpring(tiltY, { stiffness: 120, damping: 17 });
   const rigTransform = useMotionTemplate`translateX(${rigX}px) rotateX(${srx}deg) rotateY(${sry}deg)`;
   const coverTransform = useMotionTemplate`rotateY(${cover}deg) translateZ(${COVER_Z}px)`;
-  const coverFade = useTransform(cover, [-180, -150, -110, 0], compact ? [0, 0, 1, 1] : [1, 1, 1, 1]);
+  // Telefonda tek sayfa: sola geçen kapak gizlenir (saydamlık değil görünürlük: Firefox 3B'yi bozmasın)
+  const coverVis = useTransform(cover, (a) => (compact && a < -110 ? "hidden" : "visible"));
+  const coverZ = useTransform(cover, (a) => (a > -90 ? LAYER.coverRight : LAYER.coverLeft));
   // Plastiğin üstünde gezen parıltı: klasör eğildikçe kayar
   const sheen = useTransform(sry, (v) => {
     const p = 50 + v * 5;
@@ -592,6 +603,7 @@ function Dossier({ recap, users, onClose }: { recap: Recap; users: User[]; onClo
               className="absolute inset-0 rounded-r-[0.5em] bg-[var(--paper)]"
               style={{
                 transform: `translate(${k * 0.11}em, ${k * 0.09}em) translateZ(${k * 0.1}px)`,
+                zIndex: LAYER.deck,
                 boxShadow: "0 0 0 0.5px var(--paper-edge), 0 1px 1px rgb(0 0 0 / 0.06)",
               }}
             />
@@ -648,7 +660,8 @@ function Dossier({ recap, users, onClose }: { recap: Recap; users: User[]; onClo
               transform: coverTransform,
               transformOrigin: "left center",
               transformStyle: "preserve-3d",
-              opacity: coverFade,
+              visibility: coverVis,
+              zIndex: coverZ,
             }}
           >
             <CoverFront recap={recap} range={range} props={props} pad={pad} pw={pw} ph={ph} sheen={sheen} />
@@ -793,7 +806,11 @@ function Leaf({
   const shadeFront = useTransform(angle, [0, -100], [0, 0.32]);
   const shadeBack = useTransform(angle, [-80, -180], [0.28, 0]);
   const curl = useTransform(angle, lift);
-  const fade = useTransform(angle, [-180, -125, -85, 0], compact ? [0, 0, 1, 1] : [1, 1, 1, 1]);
+  const vis = useTransform(angle, (a) => (compact && a < -105 ? "hidden" : "visible"));
+  const zIndex = useTransform(angle, (a) => (a > -90 ? LAYER.right + (N - index) : LAYER.left + index));
+  // Arkası dönük yüz dokunuş almasın (Firefox gizli yüze de tıklatıyor)
+  const frontPE = useTransform(angle, (a) => (a > -90 ? "auto" : "none"));
+  const backPE = useTransform(angle, (a) => (a > -90 ? "none" : "auto"));
   // Üstteki yaprak kalkarken bu sayfaya düşen gölge: kenarın izdüşümünde yumuşak bir bant
   const castLeft = useTransform(prev, (a) => `${Math.cos((a * Math.PI) / 180) * 100}%`);
   const castOpacity = useTransform(prev, (a) => lift(a) * 0.95);
@@ -801,12 +818,13 @@ function Leaf({
   return (
     <motion.div
       className="group/leaf absolute inset-0"
-      style={{ transform, transformOrigin: "left center", transformStyle: "preserve-3d", opacity: fade }}
+      style={{ transform, transformOrigin: "left center", transformStyle: "preserve-3d", visibility: vis, zIndex }}
     >
-      <div
+      <motion.div
         data-page-face={index}
         className="absolute inset-0 overflow-hidden rounded-r-[0.5em] bg-[var(--paper)] [backface-visibility:hidden]"
-        style={{ boxShadow: "0 0 0 0.5px var(--paper-edge)" }}
+        // Açık dönüşüm: Firefox, dönüşümü olmayan ön yüzü arkadan bakınca gizlemiyor
+        style={{ boxShadow: "0 0 0 0.5px var(--paper-edge)", transform: FACE, pointerEvents: frontPE }}
       >
         {front}
         <motion.div
@@ -852,10 +870,10 @@ function Leaf({
             }}
           />
         )}
-      </div>
-      <div
+      </motion.div>
+      <motion.div
         className="absolute inset-0 overflow-hidden rounded-l-[0.5em] bg-[var(--paper)] [backface-visibility:hidden] [transform:rotateY(180deg)]"
-        style={{ boxShadow: "0 0 0 0.5px var(--paper-edge)" }}
+        style={{ boxShadow: "0 0 0 0.5px var(--paper-edge)", pointerEvents: backPE }}
       >
         {back}
         <motion.div
@@ -864,7 +882,7 @@ function Leaf({
           style={{ opacity: shadeBack, background: "linear-gradient(to right, rgb(0 0 0 / 0.36), rgb(0 0 0 / 0.08) 55%, rgb(0 0 0 / 0.18))" }}
         />
         <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-[1.6em] bg-[linear-gradient(to_left,rgb(0_0_0/0.09),transparent)]" />
-      </div>
+      </motion.div>
     </motion.div>
   );
 }
@@ -899,7 +917,7 @@ function Verso({ page, index, props, children }: { page: PageDef; index: number;
 /* ─── Klasörün parçaları ─── */
 
 function Grain({ opacity = 0.13 }: { opacity?: number }) {
-  return <div aria-hidden className="pointer-events-none absolute inset-0 mix-blend-overlay" style={{ backgroundImage: GRAIN, opacity }} />;
+  return <div aria-hidden className="pointer-events-none absolute inset-0" style={{ backgroundImage: GRAIN, opacity: opacity * 0.45 }} />;
 }
 
 function CoverFront({
@@ -923,6 +941,7 @@ function CoverFront({
     <div
       className="absolute inset-0 overflow-hidden rounded-l-[0.35em] rounded-r-[1.1em] [backface-visibility:hidden]"
       style={{
+        transform: FACE,
         boxShadow:
           "0 2.4em 3.6em -1.6em rgb(0 0 0 / 0.5), 0 0.5em 1em -0.5em rgb(0 0 0 / 0.32), inset 0 0 0 1px rgb(255 255 255 / 0.2), inset 0 1px 0 rgb(255 255 255 / 0.35)",
       }}
@@ -1113,6 +1132,8 @@ function BackPanel({
         background: INSIDE,
         boxShadow:
           "0 2.4em 3.6em -1.6em rgb(0 0 0 / 0.5), 0 0.5em 1em -0.5em rgb(0 0 0 / 0.3), inset 0 0 0 1px rgb(255 255 255 / 0.14)",
+        transform: "translateZ(-1px)",
+        zIndex: LAYER.back,
       }}
     >
       <div className="absolute inset-0 overflow-hidden rounded-[inherit]">
@@ -1197,7 +1218,7 @@ function Seal({ d, cx, cy, broken, reseals, reduce }: { d: number; cx: number; c
   return (
     <div
       className="pointer-events-none absolute"
-      style={{ left: cx - d / 2, top: cy - d / 2, width: d, height: d, transform: `translateZ(${COVER_Z + 2.5}px)` }}
+      style={{ left: cx - d / 2, top: cy - d / 2, width: d, height: d, transform: `translateZ(${COVER_Z + 2.5}px)`, zIndex: LAYER.seal }}
     >
       {/* Mühürün tuttuğu ip, kapağın kenarından dolanır */}
       <motion.div
