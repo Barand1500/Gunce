@@ -12,6 +12,7 @@ import { useSettings } from "@/stores/settings";
 import { useWorkspace } from "@/stores/workspace";
 import { MeetProvider } from "@/features/meet/components/meet-provider";
 import { DayCloseProvider } from "@/features/day-close/day-close-provider";
+import { DeskProvider } from "@/features/desk/desk-provider";
 import { FocusProvider } from "@/features/focus/components";
 import { TourProvider } from "@/features/tour/tour";
 import { MemberAvatars } from "@/features/team/components/member-avatars";
@@ -63,6 +64,7 @@ export function AppShell({ shell, children }: { shell: ShellData; children: Reac
           <AvatarPicker name={shell.viewer.name} />
           <MeetProvider />
           <DayCloseProvider />
+          <DeskProvider />
           <FocusProvider />
           <TourProvider />
           <Toaster />

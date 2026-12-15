@@ -46,3 +46,6 @@ next-env.d.ts
 
 # editör eklentisi çalışma dosyaları
 /.github/modernize/
+
+# Prisma istemcisi (npm install / prisma generate üretir)
+/src/generated/

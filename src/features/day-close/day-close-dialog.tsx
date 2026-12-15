@@ -17,6 +17,7 @@ import { useWorkspace } from "@/stores/workspace";
 import { composeReport, formatMinutes, type Draft } from "./generate";
 import { useDayClose } from "./store";
 import { useDayDraft } from "./use-day-draft";
+import { DeskCarryLine } from "@/features/desk/components/carry-line";
 
 const first = (name: string) => name.split(" ")[0];
 
@@ -299,6 +300,9 @@ function DraftForm({
           <TextInput value={blocker} onChange={(e) => setBlocker(e.target.value)} placeholder="Ör. API anahtarı bekleniyor" />
         </div>
       </div>
+
+      {/* Masam: yarım kalan kişisel işler */}
+      <DeskCarryLine />
 
       <div className="flex items-center justify-end gap-2 border-t border-border pt-4">
         <Button variant="ghost" onClick={onCancel}>

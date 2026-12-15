@@ -16,7 +16,7 @@ import { TIME_ZONE } from "@/lib/utils";
 import { ease } from "@/theme/motion";
 import { acceptInvite } from "../actions";
 import { rememberEmail, setWelcomePerson, useNowMinute } from "../client";
-import { branchName, readInvite, roleName, type Invite } from "../invite";
+import { branchName, roleName, type Invite, type InviteLookup } from "../invite";
 import { passwordOk } from "../password";
 import { Envelope } from "./envelope";
 import { PasswordMaker } from "./password-maker";
@@ -34,10 +34,9 @@ type Stage = "sealed" | "opening" | "letter";
  * Davet: önce mühürlü bir zarf gelir. Mühre dokununca zarf açılır, mektup çıkar;
  * mektubun altındaki "yanıt kuponu"nda kişi adını onaylar ve kendi şifresini seçer.
  */
-export function InviteView({ code }: { code: string }) {
+export function InviteView({ code, lookup }: { code: string; lookup: InviteLookup }) {
   const ready = useIntroReady();
   const now = useNowMinute();
-  const lookup = now ? readInvite(code, now) : null;
 
   return (
     <div className="grain relative min-h-dvh overflow-hidden text-brand-foreground" style={sunsetBg}>
@@ -51,7 +50,7 @@ export function InviteView({ code }: { code: string }) {
         <ThemeToggle className="border-white/20 bg-white/10 text-brand-foreground hover:bg-white/20" />
       </header>
 
-      {ready && lookup && (
+      {ready && now > 0 && (
         <div className="relative z-10">
           {lookup.status === "ok" ? (
             <Letter code={code} invite={lookup.invite} now={now} />

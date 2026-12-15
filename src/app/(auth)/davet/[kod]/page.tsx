@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { InviteView } from "@/features/auth/components/invite-view";
+import { lookupInvite } from "@/server/auth/invites";
 
 export const metadata: Metadata = { title: "Davet" };
 
@@ -15,6 +17,11 @@ export default function InvitePage({ params }: PageProps<"/davet/[kod]">) {
 
 async function Invite({ params }: { params: Promise<{ kod: string }> }) {
   const { kod } = await params;
-  // TODO(Aşama 1): kod burada sunucuda doğrulanacak, davet bilgisi `Invite` tablosundan okunacak.
-  return <InviteView code={decodeURIComponent(kod)} />;
+  // Geçerlilik "şu an"a göre hesaplanır: her istekte taze
+  await connection();
+  const code = decodeURIComponent(kod);
+  // Kod sunucuda doğrulanır (imza / tek kullanımlık kayıt); kullanılmış davet "bulunamadı" sayılır.
+  const found = await lookupInvite(code);
+  const lookup = found.status === "used" ? ({ status: "invalid" } as const) : found;
+  return <InviteView code={code} lookup={lookup} />;
 }

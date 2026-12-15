@@ -5,6 +5,7 @@ import { Mail, MailCheck } from "lucide-react";
 import { useEffect, useState, useTransition } from "react";
 import { Field } from "@/components/ui/input";
 import { OtpInput } from "@/components/ui/otp-input";
+import { DevCodeHint } from "./dev-code-hint";
 import { ease } from "@/theme/motion";
 import { sendLoginCode, verifyLoginCode } from "../actions";
 import { SubmitButton, type SubmitState } from "./submit-button";
@@ -27,6 +28,7 @@ export function CodeForm({
   const [shake, setShake] = useState(0);
   const [state, setState] = useState<SubmitState>("idle");
   const [left, setLeft] = useState(0);
+  const [devCode, setDevCode] = useState<string>();
   const [, startTransition] = useTransition();
 
   useEffect(() => {
@@ -41,6 +43,7 @@ export function CodeForm({
       const res = await sendLoginCode({ email });
       setState("idle");
       if (!res.ok) return setError(res.fieldErrors?.email ?? res.error);
+      setDevCode(res.devCode);
       setError(undefined);
       setCode("");
       setStep("verify");
@@ -129,6 +132,13 @@ export function CodeForm({
             </div>
           </div>
 
+          <DevCodeHint
+            code={devCode}
+            onFill={(c) => {
+              setCode(c);
+              verify(c);
+            }}
+          />
           <div key={shake}>
             <OtpInput
               value={code}

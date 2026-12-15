@@ -2,11 +2,12 @@
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Check, ImagePlus, Paperclip, Plus, Send, Sunset, Video, X } from "lucide-react";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useShell } from "@/components/shell/shell-context";
 import { ColorDot } from "@/components/ui/badge";
 import { Sheet } from "@/components/ui/sheet";
 import { useDayDraft } from "@/features/day-close/use-day-draft";
+import { useReportPrefill } from "@/features/desk/bridge";
 import { formatBytes } from "@/lib/format";
 import { cn, TIME_ZONE } from "@/lib/utils";
 import type { Attachment } from "@/server/types";
@@ -60,6 +61,18 @@ export function ReportComposer() {
   const paperRef = useRef<HTMLDivElement>(null);
   const startRef = useRef<{ x: number; y: number } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  // Masam › "Rapora ekle": gelen not metni taslağın sonuna eklenir
+  useEffect(
+    () =>
+      useReportPrefill.subscribe((s) => {
+        if (!s.text) return;
+        const add = s.text;
+        setText((cur) => (cur.trim() ? `${cur.trim()}\n${add}` : add));
+        s.clear();
+      }),
+    [],
+  );
 
   // "Günümden doldur": çizelge + görevlerden kural tabanlı taslak
   const { draft } = useDayDraft();

@@ -37,7 +37,7 @@ export const acceptInviteSchema = z.object({
 export type PasswordLoginInput = z.input<typeof passwordLoginSchema>;
 
 export type ActionResult =
-  | { ok: true }
+  | { ok: true; /** Yalnızca geliştirmede: e-postaya giden kod (ekranda gösterilir) */ devCode?: string }
   | { ok: false; error?: string; fieldErrors?: Record<string, string | undefined> };
 
 /** zod hatalarını { alan: "ilk mesaj" } biçimine çevirir. */

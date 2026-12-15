@@ -161,7 +161,7 @@ export function WelcomeView() {
 /* ── Adımlar ─────────────────────────────────────────────────────── */
 
 function Eyebrow({ children }: { children: React.ReactNode }) {
-  return <p className="font-mono text-[11px] tracking-[0.25em] text-primary uppercase">{children}</p>;
+  return <p className="text-sm font-semibold text-primary">{children}</p>;
 }
 function Title({ children }: { children: React.ReactNode }) {
   return (
@@ -170,7 +170,7 @@ function Title({ children }: { children: React.ReactNode }) {
 }
 function Text({ children }: { children: React.ReactNode }) {
   return (
-    <p className="mx-auto mt-4 max-w-lg font-serif text-lg leading-relaxed text-muted-foreground italic lg:mx-0">{children}</p>
+    <p className="mx-auto mt-4 max-w-lg text-base leading-relaxed text-muted-foreground lg:mx-0">{children}</p>
   );
 }
 const actions = "mt-8 flex flex-wrap items-center justify-center gap-3 lg:justify-start";
@@ -235,10 +235,10 @@ function Face({ fullName, onNext, onPick }: { fullName: string; onNext: () => vo
           </AnimatePresence>
           <span aria-hidden className="pointer-events-none absolute -inset-1.5 rounded-full border border-border" />
         </div>
-        <p className="font-serif text-lg text-muted-foreground italic">
+        <p className="text-[0.95rem] text-muted-foreground">
           {spec ? (
             <>
-              bugün <span className="text-foreground not-italic">“{spec.name}”</span> gibi görünüyorsun.
+              bugün <span className="font-medium text-foreground">“{spec.name}”</span> gibi görünüyorsun.
             </>
           ) : (
             "Birini seç; istediğin zaman değiştirebilirsin."
@@ -254,8 +254,8 @@ function Face({ fullName, onNext, onPick }: { fullName: string; onNext: () => vo
             aria-selected={shelf === s.id}
             onClick={() => setShelf(s.id)}
             className={cn(
-              "relative pb-1 font-serif text-[0.95rem] transition-colors",
-              shelf === s.id ? "text-foreground" : "text-muted-foreground italic hover:text-foreground",
+              "relative pb-1 text-sm font-medium transition-colors",
+              shelf === s.id ? "text-foreground" : "text-muted-foreground hover:text-foreground",
             )}
           >
             {s.label}
@@ -265,7 +265,8 @@ function Face({ fullName, onNext, onPick }: { fullName: string; onNext: () => vo
           </button>
         ))}
       </div>
-      <div className="-mx-6 mt-3 flex scrollbar-none gap-3 overflow-x-auto px-6 pt-2 pb-3 lg:mx-0 lg:px-0">
+      {/* Telefonda yana kayar; geniş ekranda satıra sığmayan avatarlar alta geçer (halka kesilmesin diye iç boşluk) */}
+      <div className="-mx-6 mt-3 flex scrollbar-none gap-3 overflow-x-auto px-6 pt-2 pb-3 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-1">
         {items.map((a, k) => {
           const on = a.id === chosen;
           return (
@@ -375,7 +376,7 @@ function Eyes({ onNext }: { onNext: () => void }) {
                   />
                 </svg>
               </span>
-              <span className={cn("mt-2 block font-serif text-lg", on ? "text-foreground" : "text-muted-foreground italic")}>
+              <span className={cn("mt-2 block text-[0.95rem] font-medium", on ? "text-foreground" : "text-muted-foreground")}>
                 {o.label}
               </span>
             </button>
@@ -439,7 +440,7 @@ function News({ onNext, onMood }: { onNext: () => void; onMood: (m: Mood) => voi
             key="answer"
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            className="mt-8 font-serif text-xl italic"
+            className="mt-8 text-lg font-medium"
           >
             {answer === "granted"
               ? "Anlaştık! Haber vereceğim. 🔔"

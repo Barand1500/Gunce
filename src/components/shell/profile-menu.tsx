@@ -17,6 +17,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
+import { useSignOut } from "@/features/auth/use-sign-out";
 import { FocusBadge, useFocusActions, useTick } from "@/features/focus/components";
 import { clock, useFocus } from "@/features/focus/store";
 import { startTour } from "@/features/tour/store";
@@ -349,15 +350,19 @@ function AccountLink({ email, onNavigate }: { email: string; onNavigate: () => v
 }
 
 function LogoutButton() {
+  const { viewer } = useShell();
+  const { signOut, pending } = useSignOut(viewer.email);
   return (
-    <Link
-      href="/giris"
+    <button
+      type="button"
+      onClick={signOut}
+      disabled={pending}
       title="Çıkış yap"
-      className="flex h-8 items-center gap-1.5 rounded-full px-2.5 text-xs text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+      className="flex h-8 items-center gap-1.5 rounded-full px-2.5 text-xs text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-60"
     >
-      <LogOut className="size-3.5" />
-      Çıkış
-    </Link>
+      <LogOut className={cn("size-3.5", pending && "animate-pulse")} />
+      {pending ? "Çıkılıyor…" : "Çıkış"}
+    </button>
   );
 }
 

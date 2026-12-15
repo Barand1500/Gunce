@@ -7,9 +7,7 @@ import { getMember, getViewer } from "@/server/repo";
 
 export const metadata: Metadata = { title: "Hesabım" };
 
-type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
-
-export default function AccountPage({ searchParams }: Props) {
+export default function AccountPage() {
   return (
     <Suspense
       fallback={
@@ -22,17 +20,15 @@ export default function AccountPage({ searchParams }: Props) {
         </div>
       }
     >
-      <Content searchParams={searchParams} />
+      <Content />
     </Suspense>
   );
 }
 
-async function Content({ searchParams }: Props) {
-  // ⚠️ GEÇİCİ: giriş sistemi gelene kadar `?as=u-ahmet` ile başka birinin hesabı önizlenir.
-  // TODO(Aşama 1): yalnızca oturumdaki kişi.
-  const { as } = await searchParams;
+async function Content() {
+  // Yalnızca oturumdaki kişinin hesabı
   const viewer = await getViewer();
-  const member = (typeof as === "string" && (await getMember(as))) || (await getMember(viewer.id))!;
+  const member = (await getMember(viewer.id))!;
   const { user, heat, now } = member;
 
   return (

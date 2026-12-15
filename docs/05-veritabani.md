@@ -1,15 +1,20 @@
 # 05 — Veritabanı (Taslak)
 
-> Bu bir taslaktır. Kesin şema Aşama 1'de `prisma/schema.prisma` içinde oluşturulacak
-> ve bu doküman ona göre güncellenecek.
+> Kimlik ve organizasyon tabloları artık gerçek: `prisma/schema.prisma` (Aşama 1).
+> Diğer tablolar hâlâ taslak; ilgili modül veritabanına taşınırken şemaya eklenecek.
+>
+> Komutlar: `npx prisma generate` (istemci, `npm install` sonrası otomatik) ·
+> `npx prisma migrate dev --name <ad>` (geliştirmede, veritabanı olan bir makinede) ·
+> `npx prisma migrate deploy` (sunucuda).
 
 ## Tablolar
 
 | Tablo | Amaç | Önemli alanlar |
 |-------|------|----------------|
-| `Branch` | Şube | name, city, isActive |
-| `User` | Kullanıcı | name, email, role (`OWNER`/`MANAGER`/`EMPLOYEE`), branchId, avatar, isActive |
-| `Session`, `Account`, `Verification` | Oturum, şifre, e-posta kodları | Better Auth tarafından yönetilir |
+| `Branch` ✅ | Şube | name, city, isActive |
+| `User` ✅ | Kullanıcı | name, email, role (`OWNER`/`MANAGER`/`EMPLOYEE`), title, branchId, avatar, isActive |
+| `Session` ✅, `Account` ✅, `Verification` ✅ | Oturum, şifre özeti (scrypt), e-posta kodları (özetlenmiş) | Better Auth tarafından yönetilir |
+| `Invite` ✅ | Davet | codeHash (SHA-256, kodun kendisi saklanmaz), email, name, role, title, branchId, invitedById, expiresAt, usedAt — tek kullanımlık, 7 gün |
 | `Project` | Proje | name, client, description, color, status, progress, startDate, dueDate, branchId |
 | `ProjectMember` | Proje ↔ kullanıcı | projectId, userId |
 | `Milestone` | Proje aşaması | projectId, title, dueDate, doneAt |

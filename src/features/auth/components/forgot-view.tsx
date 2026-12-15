@@ -8,6 +8,7 @@ import { useEffect, useState, useTransition } from "react";
 import { useIntroReady } from "@/components/brand/intro";
 import { Field } from "@/components/ui/input";
 import { OtpInput } from "@/components/ui/otp-input";
+import { DevCodeHint } from "./dev-code-hint";
 import { Mascot } from "@/features/tour/mascot";
 import { cn } from "@/lib/utils";
 import { ease } from "@/theme/motion";
@@ -57,6 +58,7 @@ export function ForgotView() {
   const [shake, setShake] = useState(0);
   const [state, setState] = useState<SubmitState>("idle");
   const [left, setLeft] = useState(0);
+  const [devCode, setDevCode] = useState<string>();
   const [, startTransition] = useTransition();
   const index = ORDER.indexOf(step);
 
@@ -81,6 +83,7 @@ export function ForgotView() {
         return setError(res.fieldErrors?.email ?? res.error);
       }
       setCode("");
+      setDevCode(res.devCode);
       setLeft(RESEND_SECONDS);
       go("code");
     });
@@ -232,6 +235,13 @@ export function ForgotView() {
                         E-postayı değiştir
                       </button>
                     </motion.div>
+                    <DevCodeHint
+                      code={devCode}
+                      onFill={(c) => {
+                        setCode(c);
+                        verify(c);
+                      }}
+                    />
                     <div key={shake}>
                       <OtpInput
                         value={code}

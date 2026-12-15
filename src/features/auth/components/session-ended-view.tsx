@@ -3,7 +3,6 @@
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, Eye, EyeOff, Lock } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { GunceLogo } from "@/components/brand/gunce-logo";
 import { useIntroReady } from "@/components/brand/intro";
@@ -39,7 +38,6 @@ const sleepingScene = "[&>g:first-of-type]:hidden [&>g:not(:nth-of-type(2)):not(
  * Şifre doğru girilince gün doğar, Güni uyanır ve kaldığı sayfaya döner.
  */
 export function SessionEndedView() {
-  const router = useRouter();
   const ready = useIntroReady();
   const now = useClock();
   const email = useLastEmail();
@@ -80,7 +78,7 @@ export function SessionEndedView() {
       setPassword("");
       rememberEmail(email);
       setAwake(true);
-      setTimeout(() => router.push(safeBack(new URLSearchParams(window.location.search).get("geri"))), 2900);
+      setTimeout(() => window.location.assign(safeBack(new URLSearchParams(window.location.search).get("geri"))), 2900);
     });
   };
 

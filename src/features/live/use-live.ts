@@ -20,6 +20,8 @@ export const DETAILS: Record<ScreenKey, string[]> = {
   surumler: ["Sürüm notu hazırlıyor", "Sürüm notlarına bakıyor"],
   ayarlar: ["Profilini güncelliyor"],
   hesabim: ["Hesabına bakıyor"],
+  // Masam özeldir: içeriği asla görünmez
+  masam: ["Kendi masasında 🔒"],
 };
 
 /** "… şu an Mola odasında" */
@@ -39,6 +41,7 @@ export const AT: Record<ScreenKey, string> = {
   surumler: "Sürüm notlarında",
   ayarlar: "Ayarlarda",
   hesabim: "Hesabında",
+  masam: "Kendi masasında",
 };
 
 const ROAM: ScreenKey[] = ["panel", "akis", "gorevler", "projeler", "cizelge", "sohbet", "dosyalar", "mola", "toplanti"];

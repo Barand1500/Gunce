@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-// Aşama 1'de oturum kontrolü eklenecek: girişliyse /panel, değilse /giris.
+// Asıl yönlendirme src/proxy.ts'te: girişliyse /panel, değilse /giris. Bu yalnızca yedek.
 export default function Home() {
   redirect("/giris");
 }

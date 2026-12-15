@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SettingsView } from "@/features/settings/components/settings-view";
+import { requireRole } from "@/server/auth/session";
 import { getFiles, getTeam } from "@/server/repo";
 
 export const metadata: Metadata = { title: "Ayarlar" };
@@ -25,6 +26,8 @@ export default function SettingsPage() {
 }
 
 async function Content() {
+  // Ayarlar yalnızca patrona açık (sunucuda kontrol)
+  await requireRole("OWNER");
   // Depolama gerçek kullanımı göstersin diye dosyalar, şubeler için ekip de gelir
   const [{ files, projects, now }, team] = await Promise.all([getFiles(), getTeam()]);
   return <SettingsView files={files} projects={projects} now={now} nevIds={team.members.map((m) => m.user.id)} />;

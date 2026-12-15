@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { useWorkspace } from "@/stores/workspace";
 import { InviteSent } from "@/features/auth/components/invite-sent";
-import { newInviteCode } from "@/features/auth/invite";
+import { createInvite } from "@/features/auth/actions";
 import { emptyDays } from "../empty-heat";
 import { MemberForm, type InitialCredentials, type MemberDraft } from "./member-form";
 import { Avatar } from "@/components/ui/avatar";
@@ -68,12 +68,18 @@ export function TeamView({ data }: { data: TeamData }) {
     addMember({ ...d, id });
     setAdding(false);
     if (cred?.mode === "invite") {
-      // TODO(Aşama 1): davet sunucuda oluşturulacak (rastgele, tek kullanımlık kod) ve e-postayla gönderilecek
-      const code = newInviteCode(
-        { name: d.name, email: d.email, title: d.title, role: d.role === "MANAGER" ? "MANAGER" : "EMPLOYEE", branch: d.branchId, by: viewer.name },
-        Date.now(),
-      );
-      setInvited({ id, name: d.name, url: `${window.location.origin}/davet/${code}` });
+      // Davet sunucuda oluşturulur (yetki kontrolü + tek kullanımlık / imzalı kod).
+      // TODO(Aşama 7): link ayrıca e-postayla da gönderilecek.
+      void createInvite({
+        name: d.name,
+        email: d.email,
+        title: d.title,
+        role: d.role === "MANAGER" ? "MANAGER" : "EMPLOYEE",
+        branchId: d.branchId,
+      }).then((res) => {
+        if (res.ok) setInvited({ id, name: d.name, url: `${window.location.origin}/davet/${res.code}` });
+        else toast(res.error);
+      });
       return;
     }
     const first = d.name.split(" ")[0];

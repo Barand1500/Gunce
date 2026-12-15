@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { Check, ChevronDown, Clock, FlaskConical, Headphones, Loader2, Lock, Mic, MicOff, RotateCw, Settings2, Video, VideoOff, Wand2, X } from "lucide-react";
+import { Check, Clock, Headphones, Loader2, Lock, Mic, MicOff, RotateCw, Settings2, Video, VideoOff, Wand2, X } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useShell } from "@/components/shell/shell-context";
@@ -9,7 +9,6 @@ import { Avatar, AvatarStack } from "@/components/ui/avatar";
 import { formatDuration } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { getEngine } from "../engine";
-import { switchIdentity } from "../identity";
 import { useMeetStore, type Summary } from "../store";
 import { DeviceMenu } from "./controls";
 import { Elapsed, MicMeter, StreamVideo, useLevel } from "./parts";
@@ -120,7 +119,7 @@ export function Lobby() {
       </AnimatePresence>
 
       <section className="grid overflow-hidden rounded-[2rem] border border-border bg-card shadow-soft lg:grid-cols-[1.45fr_1fr]">
-        <Stage users={users} />
+        <Stage />
 
         {/* Toplantı başlat */}
         <div className="flex flex-col gap-5 p-5 sm:p-6 lg:p-7">
@@ -246,7 +245,7 @@ function useTrackLive(stream: MediaStream | null) {
 }
 
 /** Hazırlık sahnesi: kamera önizlemesi ya da sesle dalgalanan büyük avatar */
-function Stage({ users }: { users: { id: string; name: string; title?: string }[] }) {
+function Stage() {
   const me = useMeetStore((s) => s.me);
   const sid = useMeetStore((s) => s.sid);
   const micOn = useMeetStore((s) => s.micOn);
@@ -284,7 +283,6 @@ function Stage({ users }: { users: { id: string; name: string; title?: string }[
             <span className="truncate">{!connected ? "Sunucuya bağlanıyor" : showCam ? "Kameran açık" : camOn ? "Kamera görüntüsü alınamıyor · avatarınla görünürsün" : "Kamera kapalı · avatarınla görünürsün"}</span>
           </p>
         </div>
-        {me && <IdentityPill users={users} />}
       </div>
 
       {!showCam ? (
@@ -393,82 +391,6 @@ function DevicesButton() {
             className="absolute bottom-[calc(100%+0.6rem)] left-0 z-20 origin-bottom-left overflow-hidden rounded-2xl border border-[var(--meet-line)] bg-[var(--meet-tile)]/95 text-[var(--meet-ink)] shadow-2xl backdrop-blur-xl"
           >
             <DeviceMenu />
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  );
-}
-
-/** Geçici test kimliği — küçük kapsül (giriş sistemi gelene kadar) */
-function IdentityPill({ users }: { users: { id: string; name: string; title?: string }[] }) {
-  const me = useMeetStore((s) => s.me);
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (ev: PointerEvent) => !ref.current?.contains(ev.target as Node) && setOpen(false);
-    const onKey = (ev: KeyboardEvent) => ev.key === "Escape" && setOpen(false);
-    document.addEventListener("pointerdown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-  if (!me) return null;
-  return (
-    <div ref={ref} className="relative shrink-0">
-      <button
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        aria-haspopup="listbox"
-        title="Geçici: giriş sistemi gelene kadar test için. Başka bir sekmede başka biri seçerek iki kişilik görüşmeyi deneyebilirsin."
-        className="flex h-8 items-center gap-1.5 rounded-full border border-white/10 bg-black/30 pr-2.5 pl-1 text-xs backdrop-blur transition-colors hover:bg-black/45"
-      >
-        <Avatar name={me.name} size="xs" />
-        <FlaskConical className="size-3 text-[var(--meet-speak)]" />
-        <span className="text-[var(--meet-muted)]">Test:</span>
-        <span className="max-w-24 truncate font-medium">{me.name.split(" ")[0]}</span>
-        <ChevronDown className={cn("size-3.5 text-[var(--meet-muted)] transition-transform", open && "rotate-180")} />
-      </button>
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            role="listbox"
-            initial={{ opacity: 0, y: -6, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={{ type: "spring", stiffness: 460, damping: 34 }}
-            className="absolute top-[calc(100%+0.4rem)] right-0 z-20 w-64 origin-top-right overflow-hidden rounded-2xl border border-[var(--meet-line)] bg-[var(--meet-tile)]/95 p-1 shadow-2xl backdrop-blur-xl"
-          >
-            <p className="px-2.5 pt-2 pb-1.5 text-[11px] leading-snug text-[var(--meet-muted)]">
-              Geçici test kimliği — giriş sistemi gelince kalkacak. Başka sekmede başka biri seç, görüşmeyi dene.
-            </p>
-            <div className="max-h-72 overflow-y-auto">
-              {users.map((u) => {
-                const on = u.id === me.userId;
-                return (
-                  <button
-                    key={u.id}
-                    role="option"
-                    aria-selected={on}
-                    onClick={() => {
-                      setOpen(false);
-                      if (!on) switchIdentity({ id: u.id, name: u.name }, users);
-                    }}
-                    className={cn("flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-sm transition-colors hover:bg-white/8", on && "text-[var(--meet-speak)]")}
-                  >
-                    <Avatar name={u.name} size="xs" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate">{u.name}</span>
-                      {u.title && <span className="block truncate text-[11px] text-[var(--meet-muted)]">{u.title}</span>}
-                    </span>
-                    {on && <Check className="size-4 shrink-0" />}
-                  </button>
-                );
-              })}
-            </div>
           </motion.div>
         )}
       </AnimatePresence>

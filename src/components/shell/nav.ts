@@ -6,6 +6,7 @@ import {
   Layers,
   Users,
   LayoutGrid,
+  NotebookPen,
   ListChecks,
   MessagesSquare,
   Newspaper,
@@ -38,6 +39,7 @@ export type NavItem = {
 
 export const NAV: NavItem[] = [
   { href: "/panel", desc: "Ekibin bugünü, tek bakışta.", label: "Genel bakış", short: "Panel", icon: LayoutGrid, screen: "panel", group: "work", mobile: true },
+  { href: "/masam", desc: "Senin köşen. Notların ve yapılacakların.", label: "Masam", icon: NotebookPen, screen: "masam", group: "work" },
   { href: "/akis", desc: "Ekibin günü, tek ekranda.", label: "Akış", icon: Newspaper, screen: "akis", group: "work", mobile: true },
   { href: "/gorevler", desc: "Kartları sürükle, durum kendiliğinden değişsin.", label: "Görevler", icon: ListChecks, screen: "gorevler", group: "work", mobile: true },
   { href: "/projeler", desc: "Her proje, baştan sona bir hikâye.", label: "Projeler", icon: FolderKanban, screen: "projeler", group: "work" },
@@ -50,7 +52,7 @@ export const NAV: NavItem[] = [
   { href: "/mola", desc: "Biraz nefes al.", label: "Mola odası", short: "Mola", icon: Gamepad2, screen: "mola", group: "team" },
   { href: "/dosyalar", desc: "Raporlardan ve projelerden gelen her şey, tek yerde.", label: "Dosyalar", icon: FolderOpen, screen: "dosyalar", group: "archive" },
   { href: "/surumler", desc: "Biten işler, müşterinin anlayacağı dille.", label: "Sürüm notları", short: "Sürümler", icon: Rocket, screen: "surumler", group: "archive" },
-  { href: "/ayarlar", desc: "Günce'nin ayarları. Yalnızca patron görür.", label: "Ayarlar", icon: Settings2, screen: "ayarlar", group: "system" },
+  { href: "/ayarlar", desc: "Günce'nin ayarları. Yalnızca patron görür.", label: "Ayarlar", icon: Settings2, screen: "ayarlar", group: "system", roles: ["OWNER"] },
   { href: "/hesabim", desc: "Sen, şifren ve cihazların.", label: "Hesabım", icon: UserRound, screen: "hesabim", group: "system", hidden: true },
 ];
 

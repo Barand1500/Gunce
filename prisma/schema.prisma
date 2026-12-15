@@ -1,0 +1,131 @@
+// Günce — veritabanı şeması (MySQL / MariaDB, CloudPanel)
+//
+// Aşama 1: kimlik ve organizasyon. User/Session/Account/Verification tabloları
+// Better Auth'un beklediği alanlarla birebir aynıdır; üstüne Günce'ye özel alanlar eklenir.
+// Kalan modüller (proje, görev, rapor…) sonraki aşamalarda bu dosyaya eklenecek.
+//
+//   npx prisma generate          → istemciyi üretir (src/generated/prisma)
+//   npx prisma migrate deploy    → sunucuda tabloları oluşturur/günceller
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum Role {
+  OWNER
+  MANAGER
+  EMPLOYEE
+}
+
+model Branch {
+  id        String   @id @db.VarChar(36)
+  name      String   @db.VarChar(120)
+  city      String   @db.VarChar(80)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users   User[]
+  invites Invite[]
+
+  @@map("branch")
+}
+
+model User {
+  id            String   @id @db.VarChar(36)
+  name          String   @db.VarChar(120)
+  email         String   @unique @db.VarChar(191)
+  emailVerified Boolean  @default(false)
+  image         String?  @db.Text
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // ── Günce alanları ──
+  role     Role    @default(EMPLOYEE)
+  title    String  @default("") @db.VarChar(120)
+  avatar   String? @db.VarChar(40)
+  isActive Boolean @default(true)
+  branchId String? @db.VarChar(36)
+  branch   Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
+
+  sessions Session[]
+  accounts Account[]
+  invitesSent Invite[] @relation("InvitedBy")
+
+  @@index([branchId])
+  @@map("user")
+}
+
+model Session {
+  id        String   @id @db.VarChar(36)
+  expiresAt DateTime
+  token     String   @unique @db.VarChar(191)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?  @db.VarChar(64)
+  userAgent String?  @db.Text
+  userId    String   @db.VarChar(36)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id @db.VarChar(36)
+  accountId             String    @db.VarChar(191)
+  providerId            String    @db.VarChar(64)
+  userId                String    @db.VarChar(36)
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?   @db.Text
+  refreshToken          String?   @db.Text
+  idToken               String?   @db.Text
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?   @db.Text
+  /// Şifre özeti (scrypt). Düz şifre hiçbir yerde tutulmaz.
+  password              String?   @db.Text
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+/// E-posta kodları (giriş, şifre yenileme)
+model Verification {
+  id         String   @id @db.VarChar(36)
+  identifier String   @db.VarChar(191)
+  value      String   @db.Text
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+/// Davetler: link içindeki kod yalnızca özeti (SHA-256) olarak saklanır, tek kullanımlıktır.
+model Invite {
+  id          String    @id @db.VarChar(36)
+  codeHash    String    @unique @db.VarChar(64)
+  email       String    @db.VarChar(191)
+  name        String    @db.VarChar(120)
+  role        Role      @default(EMPLOYEE)
+  title       String    @default("") @db.VarChar(120)
+  branchId    String?   @db.VarChar(36)
+  branch      Branch?   @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  invitedById String    @db.VarChar(36)
+  invitedBy   User      @relation("InvitedBy", fields: [invitedById], references: [id], onDelete: Cascade)
+  expiresAt   DateTime
+  usedAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([email])
+  @@map("invite")
+}

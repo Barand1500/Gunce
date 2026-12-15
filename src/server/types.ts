@@ -172,7 +172,8 @@ export type ScreenKey =
   | "toplanti"
   | "surumler"
   | "ayarlar"
-  | "hesabim";
+  | "hesabim"
+  | "masam";
 export type PresenceStatus = "ONLINE" | "IDLE" | "OFFLINE";
 export type Presence = {
   userId: string;

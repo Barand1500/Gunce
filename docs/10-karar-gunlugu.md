@@ -29,3 +29,10 @@
 | 2026-12-14 | Güni asistan kural tabanlı; `brain.ts` tek giriş noktası | İleride yapay zekâ servisi aynı yerden bağlanacak |
 | 2026-12-14 | Hava durumu için Open-Meteo (anahtarsız), yalnızca şehir konumu gider | Kişisel veri gönderilmez |
 | 2026-12-14 | Odak rengi sıcak kahve tonu (`--focus`) | Mor/mavi uygulamanın paletine uymadı |
+| 2026-12-15 | Kimlik: Better Auth 1.7 + Prisma 7 (MySQL, mariadb sürücüsü) | Dokümandaki plan; e-posta kodu ve şifre yenileme eklentisi hazır, root/Docker gerektirmez |
+| 2026-12-15 | Veritabanı yokken DEMO MODU: bellekte örnek kişiler, ortak şifre, hızlı giriş, kodlar ekranda | Yerelde MySQL yok; giriş akışları gerçek kodla denenebilsin. Canlıda veritabanı unutulursa demo kişileri açılmaz |
+| 2026-12-15 | Kimse kendi hesabını açamaz; hesaplar davetle (tek kullanımlık, 7 gün) oluşur | Şirket içi uygulama; kaydı patron/müdür başlatır |
+| 2026-12-15 | Davet kodu tabloda yalnızca SHA-256 özetiyle; demo modunda link HMAC ile imzalı | Link sızsa bile veritabanından kod okunamaz; demo'da kimse kendine "müdür" daveti uyduramaz |
+| 2026-12-15 | `?as=` ile kimlik değiştirme kaldırıldı | Kimlik yalnızca oturumdan; test için farklı tarayıcı/gizli pencere |
+| 2026-12-15 | Oturum düşünce "Oturumun uykuya daldı" ekranı (`/api/oturum` çerezi temizler) | Süresi dolan oturumda döngüye girmeden nazik bir dönüş |
+| 2026-12-15 | Giriş denemesi sınırı: e-posta+IP başına 5 dakikada 8 (Server Action) + Better Auth sınırlayıcısı (/api/auth) | Şifre deneme saldırılarına karşı |

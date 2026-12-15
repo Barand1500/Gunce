@@ -1,32 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useShell } from "@/components/shell/shell-context";
-import { resolveIdentity } from "@/features/meet/identity";
 import { useMergedSchedule } from "@/features/schedule/store";
 import { dayKey } from "@/features/schedule/time";
 import { useMergedTasks, useWorkspace } from "@/stores/workspace";
 import { buildDraft } from "./generate";
 import { useTodayLog } from "./store";
 
-/**
- * Günü kapatan kişi: oturumdaki kullanıcı.
- * ⚠️ GEÇİCİ: Giriş sistemi gelene kadar toplantıdaki test kimliği (`?as=u-burak`) burada da geçerli,
- * böylece çalışan gözünden denenebilir. Aşama 1'de yalnızca oturumdan gelecek.
- */
+/** Günü kapatan kişi: oturumdaki kullanıcı. */
 export function useDayIdentity() {
   const { viewer, users } = useShell();
-  const [id, setId] = useState(viewer.id);
-  useEffect(() => {
-    const me = resolveIdentity(
-      { id: viewer.id, name: viewer.name },
-      users.map((u) => ({ id: u.id, name: u.name })),
-    );
-    // Tarayıcıya özel kimlik yalnızca açıldıktan sonra okunabilir (sessionStorage)
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setId(me.id);
-  }, [viewer.id, viewer.name, users]);
-  return users.find((u) => u.id === id) ?? viewer;
+  return users.find((u) => u.id === viewer.id) ?? viewer;
 }
 
 /** Kişinin bugünkü rapor taslağı ve gün durumu */

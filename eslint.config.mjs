@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Editör eklentilerinin ürettiği dosyalar
     ".github/modernize/**",
+    // Prisma'nın ürettiği istemci
+    "src/generated/**",
   ]),
 ]);
 

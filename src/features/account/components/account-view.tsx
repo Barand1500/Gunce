@@ -2,7 +2,6 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { CalendarHeart, Download, Flame, LogOut, Mail, MapPin, Pencil, Phone, ShieldCheck } from "lucide-react";
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AvatarArt } from "@/components/avatars/avatar-art";
 import { useAvatarId } from "@/components/avatars/avatar-registry";
@@ -10,6 +9,7 @@ import { avatarById } from "@/components/avatars/presets";
 import { ROLE_LABEL } from "@/components/shell/profile-menu";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { useSignOut } from "@/features/auth/use-sign-out";
 import { OrbitHero, SavedInk, useAutosave } from "@/features/settings/components/parts";
 import { Mascot } from "@/features/tour/mascot";
 import { firstName } from "@/lib/format";
@@ -158,7 +158,7 @@ export function AccountView({ user, now, trail, sessions, lastLogin, pwChangedAt
         pwChangedAt={pwChangedAt}
       />
 
-      <Farewell name={firstName(name)} now={now} />
+      <Farewell name={firstName(name)} email={user.email} now={now} />
     </div>
   );
 }
@@ -203,7 +203,8 @@ function Face({ name, open, onToggle }: { name: string; open: boolean; onToggle:
 }
 
 /** Sayfanın sonu: Güni uğurlar, çıkış düğmesi */
-function Farewell({ name, now }: { name: string; now: string }) {
+function Farewell({ name, email, now }: { name: string; email: string; now: string }) {
+  const { signOut, pending } = useSignOut(email);
   const hour = todayParts(new Date(now)).hour;
   const evening = hour >= 18 || hour < 5;
   return (
@@ -224,13 +225,15 @@ function Farewell({ name, now }: { name: string; now: string }) {
           {evening ? "Bugünlük bu kadar mı? Güni ışıkları kapatır." : "Mola mı? Kapıyı arkandan kapatırız."}
         </p>
       </div>
-      <Link
-        href="/giris"
-        className="group mt-1 inline-flex h-10 items-center gap-2 rounded-full px-5 text-sm font-medium text-destructive ring-1 ring-destructive/30 transition-colors ring-inset hover:bg-destructive hover:text-destructive-foreground"
+      <button
+        type="button"
+        onClick={signOut}
+        disabled={pending}
+        className="group mt-1 inline-flex h-10 items-center gap-2 rounded-full px-5 text-sm font-medium text-destructive ring-1 ring-destructive/30 transition-colors ring-inset hover:bg-destructive hover:text-destructive-foreground disabled:opacity-60"
       >
         <LogOut className="size-4 transition-transform group-hover:translate-x-0.5" />
-        Çıkış yap
-      </Link>
+        {pending ? "Çıkılıyor…" : "Çıkış yap"}
+      </button>
     </section>
   );
 }

@@ -11,6 +11,7 @@ import { rememberEmail, safeBack, useQueryParam } from "../client";
 import { AuthFrame } from "./auth-frame";
 import { CodeForm } from "./code-form";
 import { PasswordForm } from "./password-form";
+import { QuickLogin, type QuickPerson } from "./quick-login";
 import { SuccessOverlay } from "./success-overlay";
 
 type Mode = "password" | "code";
@@ -20,7 +21,7 @@ const MODES: { id: Mode; label: string; icon: typeof Mail }[] = [
   { id: "code", label: "E-posta kodu", icon: Mail },
 ];
 
-export function LoginView() {
+export function LoginView({ quick = [] }: { quick?: QuickPerson[] }) {
   const router = useRouter();
   const ready = useIntroReady();
   const mounted = useMounted();
@@ -37,7 +38,8 @@ export function LoginView() {
   const onSuccess = () => {
     rememberEmail(email);
     setDone(true);
-    setTimeout(() => router.push(safeBack(new URLSearchParams(window.location.search).get("geri"))), 1700);
+    // Tam yenileme: kabuk yeni oturumun kişisiyle baştan kurulsun
+    setTimeout(() => window.location.assign(safeBack(new URLSearchParams(window.location.search).get("geri"))), 1700);
   };
 
   const hour = mounted ? todayParts().hour : 9;
@@ -117,6 +119,7 @@ export function LoginView() {
               </motion.div>
             </AnimatePresence>
           </motion.div>
+          <QuickLogin people={quick} onSuccess={onSuccess} />
         </motion.div>
       )}
     </AuthFrame>

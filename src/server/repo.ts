@@ -1,33 +1,55 @@
 import "server-only";
 import { io } from "next/cache";
 import { computeInsights } from "./assistant";
+import { isDemo } from "./auth/auth";
+import { demoExtraUsers } from "./auth/demo";
+import { getCurrentUser, requireRole } from "./auth/session";
 import { buildMockData } from "./mock/data";
 import { heatFor } from "./mock/heat";
-import type { User } from "./types";
+import type { Role, User } from "./types";
 
 /**
  * Veri erişim katmanı — sayfalar veriyi YALNIZCA buradan alır.
  *
- * Şu an örnek veriden okur. Aşama 1'de her fonksiyonun içi Prisma sorgusuyla
- * değiştirilecek; imzalar (ve dolayısıyla sayfalar) aynı kalacak.
+ * Kimlik gerçek: oturumdaki kişi (src/server/auth). İçerik şimdilik örnek veriden okunur;
+ * sonraki aşamalarda her fonksiyonun içi Prisma sorgusuyla değişecek, imzalar aynı kalacak.
  * `await io()` → Next.js'e "bu veri her istekte taze okunur" der.
  */
 async function load() {
   await io();
-  return buildMockData(new Date());
+  const viewer = await getCurrentUser();
+  const d = buildMockData(new Date());
+  // Demo modunda davetle sonradan katılanlar örnek veride yok: listeye eklenir
+  const extra: User[] = isDemo
+    ? demoExtraUsers().map((u) => ({
+        id: String(u.id),
+        name: String(u.name),
+        email: String(u.email),
+        role: (u.role as Role) ?? "EMPLOYEE",
+        title: String(u.title ?? ""),
+        branchId: String(u.branchId ?? ""),
+        avatar: u.avatar ? String(u.avatar) : undefined,
+      }))
+    : [];
+  const users = [...d.users, ...extra.filter((x) => !d.users.some((u) => u.id === x.id))].map((u) =>
+    // Oturumdaki kişinin güncel bilgisi (ad/avatar) her zaman öncelikli
+    u.id === viewer.id ? { ...u, ...viewer } : u,
+  );
+  if (!users.some((u) => u.id === viewer.id)) users.push(viewer);
+  return { ...d, users, viewer };
 }
 
 const DAY = 86_400_000;
 
-/** Oturumdaki kullanıcı. TODO(Aşama 1): oturumdan okunacak. */
+/** Oturumdaki kullanıcı (yoksa giriş ekranına yönlendirir). */
 export async function getViewer(): Promise<User> {
-  const d = await load();
-  return d.users.find((u) => u.role === "OWNER")!;
+  await io();
+  return getCurrentUser();
 }
 
 export async function getShellData() {
   const d = await load();
-  const viewer = d.users.find((u) => u.role === "OWNER")!;
+  const viewer = d.viewer;
   const sod = new Date(d.now).setHours(0, 0, 0, 0);
   const reported = new Set(d.reports.filter((r) => Date.parse(r.createdAt) >= sod).map((r) => r.userId));
   return {
@@ -73,7 +95,7 @@ export async function getDashboard() {
 
   return {
     now: d.now,
-    viewer: d.users.find((u) => u.role === "OWNER")!,
+    viewer: d.viewer,
     users: d.users,
     stats: {
       reportedToday: reportedIds.size,
@@ -108,7 +130,7 @@ export async function getDashboard() {
 
 export async function getFeed() {
   const d = await load();
-  return { now: d.now, users: d.users, projects: d.projects, reports: d.reports, viewer: d.users[0] };
+  return { now: d.now, users: d.users, projects: d.projects, reports: d.reports, viewer: d.viewer };
 }
 
 export async function getProjects() {
@@ -145,21 +167,22 @@ export async function getBoard() {
 /** Sohbet: konuşmalar + mesajlar. */
 export async function getChat() {
   const d = await load();
-  const viewer = d.users.find((u) => u.role === "OWNER")!;
+  const viewer = d.viewer;
   return { now: d.now, viewer, users: d.users, threads: d.threads, messages: d.messages, presence: d.presence };
 }
 
 /** Canlı takip: kim hangi ekranda + son hareketler + bugünkü çizelge. */
 export async function getLive() {
+  await requireRole("OWNER", "MANAGER");
   const d = await load();
-  const viewer = d.users.find((u) => u.role === "OWNER")!;
+  const viewer = d.viewer;
   return { now: d.now, viewer, users: d.users, presence: d.presence, activity: d.activity, schedule: d.schedule, projects: d.projects };
 }
 
 /** Çizelge: bugünün zaman blokları. */
 export async function getSchedule() {
   const d = await load();
-  const viewer = d.users.find((u) => u.role === "OWNER")!;
+  const viewer = d.viewer;
   return { now: d.now, viewer, users: d.users.filter((u) => u.branchId === "nev"), schedule: d.schedule, projects: d.projects, tasks: d.tasks };
 }
 
@@ -179,14 +202,15 @@ export async function getFiles() {
 /** Mola odası: skorlar ve odadaki kişiler. */
 export async function getMola() {
   const d = await load();
-  const viewer = d.users.find((u) => u.role === "OWNER")!;
+  const viewer = d.viewer;
   return { now: d.now, viewer, users: d.users, scores: d.scores, presence: d.presence };
 }
 
 /** Hızlı onay: patronun/müdürün onayını bekleyen raporlar (eskiden yeniye). */
 export async function getReview() {
+  await requireRole("OWNER", "MANAGER");
   const d = await load();
-  const viewer = d.users.find((u) => u.role === "OWNER")!;
+  const viewer = d.viewer;
   return {
     now: d.now,
     viewer,

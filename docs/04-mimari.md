@@ -11,8 +11,8 @@
 | İkon | **lucide-react** | Sade, tutarlı ikon seti |
 | Tema | **next-themes** | Açık (krem) / koyu tema |
 | Doğrulama | **zod** | Form ve sunucu verisi doğrulama |
-| Veritabanı | **MySQL / MariaDB + Prisma** | CloudPanel'de hazır |
-| Kimlik | **Better Auth** (planlanan) | E-posta+şifre ve e-posta kodu (OTP) eklentisi |
+| Veritabanı | **MySQL / MariaDB + Prisma 7** (`@prisma/adapter-mariadb`) | CloudPanel'de hazır |
+| Kimlik | **Better Auth 1.7** | E-posta+şifre, e-posta kodu (OTP), kodla şifre yenileme, davet |
 | E-posta | **Nodemailer** (planlanan) | SMTP ayarları uygulama içinden |
 | Çalıştırma | **Node.js + PM2** (CloudPanel) | Docker yok, root gerekmez |
 
@@ -21,7 +21,7 @@
 ```
 .
 ├── docs/                    # Bu dokümanlar
-├── prisma/                  # Veritabanı şeması ve migration'lar (Aşama 1)
+├── prisma/                  # schema.prisma + migration'lar (prisma.config.ts kökte)
 ├── public/
 │   └── brand/               # Logo, favicon, PWA ikonları
 ├── scripts/
@@ -44,7 +44,9 @@
 │   │       ├── actions.ts   # Server Actions
 │   │       └── schema.ts    # zod şemaları
 │   ├── lib/                 # Saf yardımcılar (cn, tarih, format)
-│   ├── server/              # Sadece sunucu: db, auth, mail, storage (Aşama 1)
+│   ├── server/              # Sadece sunucu: repo (veri kapısı), db.ts, auth/ (oturum, yetki, davet)
+│   ├── proxy.ts             # İlk kapı: oturum çerezi yoksa /giris'e yönlendirir
+│   ├── generated/prisma/    # Prisma istemcisi (üretilir, git'e girmez)
 │   └── theme/               # ⭐ TASARIM KAYNAĞI: tokens.css, fonts.ts, motion.ts
 └── .env.example
 ```
@@ -63,5 +65,12 @@
    içi Prisma sorgularıyla değişir. Fonksiyonlar `await io()` ile başlar (Cache Components:
    "her istekte taze"). İstemcide yapılan değişiklikler şimdilik `src/stores/workspace.ts` içinde tutulur.
 6. **Asistan saf fonksiyondur:** `src/server/assistant.ts` — veriye bakıp kural tabanlı içgörü üretir.
-7. **Dosyalar repoda değil:** Yüklenen dosyalar `UPLOAD_DIR` ile belirtilen,
+7. **Kimlik tek kapıdan:** Oturum yalnızca `src/server/auth/session.ts` ile okunur
+   (`getSession`, `getCurrentUser`, `requireRole`). `repo.ts` her veride "kim bakıyor"u
+   buradan alır; yetki kuralları `src/server/auth/permissions.ts`'te. `src/proxy.ts` yalnızca
+   çerez var mı diye bakar (iyimser), asıl kontrol sunucuda.
+8. **Demo modu:** `DATABASE_URL` yoksa kimlik bilgileri bellekte tutulur (örnek kişiler,
+   ortak şifre `Gunce2027!`, giriş ekranında "hızlı giriş"). E-posta kodları ekranda gösterilir.
+   Canlı derlemede veritabanı unutulursa demo kişileri açılmaz (kimse giremez).
+9. **Dosyalar repoda değil:** Yüklenen dosyalar `UPLOAD_DIR` ile belirtilen,
    repo dışındaki bir klasöre yazılır.

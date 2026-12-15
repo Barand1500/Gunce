@@ -29,7 +29,7 @@ export function MeetProvider() {
 
   useEffect(() => {
     const list = users.map((u) => ({ id: u.id, name: u.name }));
-    const me = resolveIdentity({ id: viewer.id, name: viewer.name }, list);
+    const me = resolveIdentity({ id: viewer.id, name: viewer.name });
     getEngine().connect({ userId: me.id, name: me.name }, sessionSid(), list);
   }, [viewer.id, viewer.name, users, hasMe]);
 

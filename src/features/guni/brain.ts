@@ -1,3 +1,5 @@
+import { parseTodo } from "@/features/desk/parse";
+import { useDesk } from "@/features/desk/store";
 import type { Mood } from "@/features/tour/mascot";
 import type { Notification, Presence, Role, ScheduleBlock, Task } from "@/server/types";
 
@@ -140,6 +142,37 @@ export async function answer(raw: string, ctx: GuniContext): Promise<GuniReply> 
     (t) => t.dueDate && Date.parse(t.dueDate) >= sod && Date.parse(t.dueDate) < sod + DAY,
   );
   const unread = ctx.notifications.filter((n) => !n.read).length;
+
+  // — Masam: "not al: …", "yapılacak: …", "hatırlat: …", "bana … hatırlat" —
+  const noteM = /^\s*(?:bunu\s+)?(?:not\s+al|not\s+et|notla|not\s+düş)\s*[:,-]?\s*([\s\S]+)$/iu.exec(raw);
+  if (noteM && noteM[1].trim()) {
+    useDesk.getState().addNote(noteM[1].trim());
+    return {
+      mood: "happy",
+      text: "Not aldım, Masam'a bıraktım. 📝 Orayı yalnızca sen görürsün.",
+      actions: [{ label: "Masama git", href: "/masam" }],
+    };
+  }
+  const todoM =
+    /^\s*(?:yapılacak|yapilacak|yapılacaklara\s+ekle|hatırlat|hatirlat|bana\s+hatırlat)\s*[:,-]?\s*([\s\S]+)$/iu.exec(raw) ??
+    /^\s*bana\s+([\s\S]+?)\s+(?:diye\s+)?(?:hatırlat|hatirlat)\s*[.!]?\s*$/iu.exec(raw);
+  if (todoM && todoM[1].trim()) {
+    const p = parseTodo(todoM[1].trim(), ctx.now);
+    useDesk.getState().addTodo({ title: p.title, due: p.due, time: p.time });
+    const when = p.chips.map((c) => c.label).join(" · ");
+    return {
+      mood: "happy",
+      text: `Masana ekledim: “${p.title}”${when ? ` — ${when}` : ""}.${p.time ? " Saati gelince hatırlatırım. ⏰" : ""}`,
+      actions: [{ label: "Masama git", href: "/masam" }],
+    };
+  }
+  if (has(q, "masam", "notlarım", "notlarim", "yapılacaklarım", "yapilacaklarim", "not al", "hızlı not")) {
+    return {
+      mood: "point",
+      text: "Masam senin köşen: yapılacakların ve notların, yalnızca sen görürsün. Her yerden Alt+N ile hızlı not alabilirsin. Bana da “not al: …” ya da “hatırlat: yarın 10:00 faturayı kes” yazabilirsin. 🗒️",
+      actions: [{ label: "Masama git", href: "/masam" }],
+    };
+  }
 
   // — Selam / teşekkür —
   if (has(q, "teşekkür", "sağ ol", "sagol", "eyvallah", "tşk")) {

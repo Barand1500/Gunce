@@ -2,7 +2,8 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { GuniEmpty } from "@/features/guni/empty";
-import { Compass, CornerDownLeft, FolderKanban, Headphones, Moon, PenLine, Search, User } from "lucide-react";
+import { Compass, CornerDownLeft, FolderKanban, Headphones, Moon, NotebookPen, PenLine, Search, User } from "lucide-react";
+import { openQuickNote } from "@/features/desk/store";
 import { startTour } from "@/features/tour/store";
 import { useFocused, useFocusActions } from "@/features/focus/components";
 import { FOCUS_OPTIONS } from "@/features/focus/store";
@@ -70,6 +71,14 @@ export function CommandPalette() {
         hint: "Bugün ne yaptın?",
         icon: PenLine,
         run: () => setComposer(true),
+      },
+      {
+        id: "quick-note",
+        group: "Eylemler",
+        label: "Hızlı not",
+        hint: "Masam'a küçük bir not · Alt+N",
+        icon: NotebookPen,
+        run: openQuickNote,
       },
       {
         id: "tour",
