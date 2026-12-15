@@ -1,21 +1,24 @@
 "use client";
 
 import { Monitor, Moon, SlidersHorizontal, Sun } from "lucide-react";
+import { Confetti, setCelebrations, useCelebrations } from "@/components/motion/confetti";
 import { useTheme } from "next-themes";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Segmented } from "@/components/ui/form-bits";
 import { Switch } from "@/components/ui/switch";
-import { Chips, Panel, Row, ToggleRow, useSaveInk } from "@/features/settings/components/parts";
+import { Panel, Row, ToggleRow, useSaveInk } from "@/features/settings/components/parts";
+import { WorkHoursPreference } from "@/features/quiet/work-hours-preference";
 import { cn } from "@/lib/utils";
 import { useSettings } from "@/stores/settings";
 import { DEFAULT_PREFS, useAccount, type Prefs } from "../store";
 
 const noop = () => () => {};
 const FOCUS_KEY = "gunce-focus-last";
-const FOCUS_STEPS = [25, 45, 60, 90];
+/** -1 = süresiz (ben kapatana kadar); odak düğmesi de aynı anahtarı okur */
+const FOCUS_STEPS = [25, 45, 60, 90, -1];
 
 /** Tercihler: yalnızca bu kişiyi etkiler */
-export function PrefsPanel({ userId }: { userId: string }) {
+export function PrefsPanel({ userId, className }: { userId: string; className?: string }) {
   const prefs = useAccount((s) => s.prefs[userId]) ?? DEFAULT_PREFS;
   const setPrefs = useAccount((s) => s.setPrefs);
   const reminder = useSettings((s) => s.reminder);
@@ -26,7 +29,7 @@ export function PrefsPanel({ userId }: { userId: string }) {
   };
 
   return (
-    <Panel id="tercihler" icon={SlidersHorizontal} title="Tercihler" note="Yalnızca seni etkiler.">
+    <Panel id="tercihler" icon={SlidersHorizontal} title="Tercihler" note="Yalnızca seni etkiler." className={cn("flex flex-col", className)}>
       <Row label="Görünüm">
         <ThemeChoice onPick={mark} />
       </Row>
@@ -58,6 +61,11 @@ export function PrefsPanel({ userId }: { userId: string }) {
       <ToggleRow label="Haftalık özet" hint="Cuma akşamı e-postana kısa bir özet.">
         <Switch checked={prefs.weekly} onChange={(v) => set({ weekly: v })} label="Haftalık özet e-postası" />
       </ToggleRow>
+
+      <CelebrateRow onPick={mark} />
+
+      {/* Mesai saatlerim (Sessiz saatler) */}
+      <WorkHoursPreference />
     </Panel>
   );
 }
@@ -92,15 +100,39 @@ function FocusChoice({ onPick }: { onPick: () => void }) {
     setV(FOCUS_STEPS.includes(n) ? n : raw ? null : 25);
   }, []);
   return (
-    <Chips
-      label="Odak süresi"
-      value={v}
-      onChange={(n) => {
+    // Görünüm ile aynı tek parça seçici: beş seçenek her genişlikte tek satıra sığar
+    <Segmented
+      value={String(v)}
+      onChange={(raw) => {
+        const n = Number(raw);
         setV(n);
         localStorage.setItem(FOCUS_KEY, String(n));
         onPick();
       }}
-      options={FOCUS_STEPS.map((n) => ({ value: n, label: `${n} dk` }))}
+      className="w-full max-w-sm"
+      options={FOCUS_STEPS.map((n) => ({ value: String(n), label: n === -1 ? "Süresiz" : `${n} dk` }))}
     />
+  );
+}
+
+/** Kutlamalar: görev bitince, proje %100 olunca patlayan konfeti. Açınca küçük bir tanesi hemen patlar. */
+function CelebrateRow({ onPick }: { onPick: () => void }) {
+  const on = useCelebrations();
+  const [burst, setBurst] = useState(0);
+  return (
+    <ToggleRow label="Kutlamalar" hint="İş bitince konfeti. Sade sevenler kapatabilir.">
+      <span className="relative">
+        {burst > 0 && on && <Confetti key={burst} seed={burst} count={16} />}
+        <Switch
+          checked={on}
+          onChange={(v) => {
+            setCelebrations(v);
+            if (v) setBurst((n) => n + 1);
+            onPick();
+          }}
+          label="Kutlamalar"
+        />
+      </span>
+    </ToggleRow>
   );
 }

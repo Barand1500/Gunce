@@ -1,0 +1,52 @@
+import {
+  CalendarRange,
+  FolderOpen,
+  Gamepad2,
+  HandHeart,
+  Headphones,
+  Layers,
+  NotebookPen,
+  RadioTower,
+  Rocket,
+  Smile,
+  Sparkles,
+  Video,
+  type LucideIcon,
+} from "lucide-react";
+import type { ModuleId } from "@/lib/modules";
+
+/**
+ * Modüllerin arayüzdeki adı, simgesi ve kısa anlatımı (Ayarlar › Modüller).
+ * `also`: kapanınca başka nerede ne değişir — patron sürpriz yaşamasın.
+ */
+export type ModuleMeta = {
+  id: ModuleId;
+  label: string;
+  icon: LucideIcon;
+  line: string;
+  also?: string;
+  group: "work" | "together" | "helpers";
+};
+
+export const MODULES: ModuleMeta[] = [
+  { id: "masam", label: "Masam", icon: NotebookPen, group: "work", line: "Herkesin kendine ait notları ve yapılacakları.", also: "Alt+N hızlı not ve saatli hatırlatmalar da kapanır." },
+  { id: "cizelge", label: "Çizelge", icon: CalendarRange, group: "work", line: "Kim, ne zaman, neyle meşgul.", also: "Paneldeki ve kenardaki \"sıradaki\" bağlantıları görevlere gider." },
+  { id: "onay", label: "Hızlı onay", icon: Layers, group: "work", line: "Raporları sağa kaydırıp onaylamak.", also: "Raporlar yine Akış'ta onaylanır." },
+  { id: "dosyalar", label: "Dosyalar", icon: FolderOpen, group: "work", line: "Raporlardan ve projelerden gelen her şey, tek yerde.", also: "Sohbet ekleri kalıcı kaydedilemez, süresi dolunca silinir." },
+  { id: "surumler", label: "Sürüm notları", icon: Rocket, group: "work", line: "Biten işler, müşterinin anlayacağı dille." },
+  { id: "toplanti", label: "Toplantı", icon: Video, group: "together", line: "Ekran paylaşımı, sesli ve görüntülü görüşme.", also: "Sohbetteki sesli görüşme düğmesi de kalkar." },
+  { id: "canli", label: "Canlı takip", icon: RadioTower, group: "together", line: "Şu an kim, hangi ekranda.", also: "Kenardaki çevrimiçi kutusu sohbete götürür." },
+  { id: "mola", label: "Mola odası", icon: Gamepad2, group: "together", line: "Küçük oyunlar, kısa bir nefes." },
+  { id: "tesekkur", label: "Teşekkür", icon: HandHeart, group: "together", line: "Tek dokunuşla \"eline sağlık\".", also: "Profillerdeki teşekkür kartı ve bildirimleri de gizlenir." },
+  { id: "ozet", label: "Özet", icon: Sparkles, group: "helpers", line: "Haftanın hikâyesi, panelde kart kart." },
+  { id: "odak", label: "Odak modu", icon: Headphones, group: "helpers", line: "Bildirimleri sustur, ekip seni 🎧 ile görsün." },
+  { id: "guni", label: "Güni", icon: Smile, group: "helpers", line: "Soru soran, not alan küçük asistan.", also: "Rehber turu yine Güni'yle anlatılır." },
+];
+
+export const MODULE_GROUPS: { id: ModuleMeta["group"]; label: string }[] = [
+  { id: "work", label: "Çalışma" },
+  { id: "together", label: "Birlikte" },
+  { id: "helpers", label: "Küçük yardımcılar" },
+];
+
+export const moduleMeta = (id: ModuleId) => MODULES.find((m) => m.id === id)!;

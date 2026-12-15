@@ -164,6 +164,46 @@ export function Row({
   );
 }
 
+/**
+ * Yan yana alanlar için: etiket üstte, denetim altta. Bir Row'un yerine iki-üç alanı aynı satırda
+ * göstermek için `FieldGrid` içinde kullanılır (geniş ekranda boşluk kalmasın).
+ */
+export function Field({
+  label,
+  hint,
+  children,
+  className,
+}: {
+  label: string;
+  hint?: string;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={cn("flex min-w-0 flex-col gap-2", className)}>
+      <div>
+        <p className="text-sm font-medium">{label}</p>
+        {hint && <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{hint}</p>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** Field'ları geniş ekranda yan yana dizer; satırlar ince çizgiyle ayrılır */
+export function FieldGrid({ children, className }: { children: React.ReactNode; className?: string }) {
+  return (
+    <div
+      className={cn(
+        "grid gap-x-8 gap-y-5 border-b border-border/70 py-4 last:border-b-0 @2xl:grid-cols-2",
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
 /** Açık/kapalı satırı: solda etiket ve not, sağda anahtar — her genişlikte yan yana */
 export function ToggleRow({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (

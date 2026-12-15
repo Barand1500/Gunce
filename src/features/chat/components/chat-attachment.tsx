@@ -4,6 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { BookmarkPlus, Download, Hourglass, Pin } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { useModule } from "@/components/shell/shell-context";
 import { FileTypeIcon, fileBadge } from "@/components/ui/file-icon";
 import { AttachmentPreview } from "@/features/reports/components/attachment-preview";
 import { formatBytes } from "@/lib/format";
@@ -144,9 +145,18 @@ function Media({ a, kept, hop }: { a: Attachment; kept: boolean; hop: number }) 
 
 function LifeLine({ life, mine, onKeep }: { life: AttachmentLife; mine: boolean; onKeep: () => void }) {
   const reduce = useReducedMotion();
+  // Dosyalar modülü kapalıysa (Ayarlar › Modüller) ek oraya kaydedilemez, bağlantı da yok
+  const filesOn = useModule("dosyalar");
   if (life.state === "forever" || life.state === "expired") return null;
   const tone = mine ? "text-brand-foreground/80" : "text-muted-foreground";
 
+  if (life.state === "kept" && !filesOn)
+    return (
+      <p className={cn("inline-flex items-center gap-1.5 px-2 pt-1.5 text-[11px] font-medium", tone)}>
+        <Pin className="size-3" />
+        {lifeLabel(life)}
+      </p>
+    );
   if (life.state === "kept")
     return (
       <Link
@@ -169,20 +179,24 @@ function LifeLine({ life, mine, onKeep }: { life: AttachmentLife; mine: boolean;
         <Hourglass className="size-3" />
       </motion.span>
       <span suppressHydrationWarning>{lifeLabel(life)}</span>
-      <span aria-hidden className="opacity-50">
-        ·
-      </span>
-      <button
-        type="button"
-        onClick={onKeep}
-        className={cn(
-          "inline-flex items-center gap-1 underline decoration-current/30 underline-offset-2 transition-colors hover:decoration-current",
-          mine ? "text-brand-foreground" : "text-foreground",
-        )}
-      >
-        <BookmarkPlus className="size-3" />
-        Dosyalar&apos;a kaydet
-      </button>
+      {filesOn && (
+        <>
+          <span aria-hidden className="opacity-50">
+            ·
+          </span>
+          <button
+            type="button"
+            onClick={onKeep}
+            className={cn(
+              "inline-flex items-center gap-1 underline decoration-current/30 underline-offset-2 transition-colors hover:decoration-current",
+              mine ? "text-brand-foreground" : "text-foreground",
+            )}
+          >
+            <BookmarkPlus className="size-3" />
+            Dosyalar&apos;a kaydet
+          </button>
+        </>
+      )}
     </p>
   );
 }

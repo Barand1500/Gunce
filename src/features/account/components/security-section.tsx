@@ -30,7 +30,10 @@ type Props = {
   pwChangedAt: string;
 };
 
-/** Güvenlik: solda şifre, sağda açık oturumlar (gerçek); başlıkta son giriş */
+/**
+ * Güvenlik: üstte tam genişlik şifre satırı (şifrenin yaşı bir çizgide), altında açık oturumlar
+ * yan yana bir cihaz şeridi olarak. Oturum sayısı ne olursa olsun boş köşe kalmaz.
+ */
 export function SecuritySection({ firstName, city, now, sessions, lastLogin, pwChangedAt }: Props) {
   const here = sessions.find((s) => s.current);
 
@@ -48,11 +51,9 @@ export function SecuritySection({ firstName, city, now, sessions, lastLogin, pwC
       }
       bodyClassName="pb-5"
     >
-      <div className="grid gap-x-10 gap-y-6 pt-2 lg:grid-cols-2 lg:divide-x lg:divide-border/70">
-        <div className="lg:pr-10">
-          <PasswordRow firstName={firstName} changedIso={pwChangedAt} now={now} />
-        </div>
-        <div className="border-t border-border/70 pt-6 lg:-ml-10 lg:border-t-0 lg:pt-0 lg:pl-10">
+      <div className="pt-2">
+        <PasswordRow firstName={firstName} changedIso={pwChangedAt} now={now} />
+        <div className="mt-5 border-t border-border/70 pt-5">
           <Sessions now={now} sessions={sessions} />
         </div>
       </div>
@@ -156,34 +157,28 @@ function PasswordRow({
 
   return (
     <div>
-      <div className="mb-3 flex items-center gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
-          <KeyRound className="size-[18px]" />
-        </span>
-        <div>
-          <p className="text-sm font-medium">Şifre</p>
-          <p className="text-xs text-muted-foreground">Son değişiklik {relativeTime(changedIso, now)}.</p>
+      <div className="grid items-center gap-x-8 gap-y-4 md:grid-cols-[minmax(0,15rem)_1fr_auto]">
+        <div className="flex items-center gap-3">
+          <span className="grid size-11 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
+            <KeyRound className="size-5" />
+          </span>
+          <div>
+            <p className="text-sm font-medium">Şifre</p>
+            <p className="text-xs text-muted-foreground">Son değişiklik {relativeTime(changedIso, now)}.</p>
+          </div>
         </div>
+        <PasswordAge changedIso={changedIso} now={now} />
+        {stage === "idle" ? (
+          <Button variant="outline" size="sm" onClick={() => setStage("form")} className="justify-self-start rounded-full px-4 md:justify-self-end">
+            Şifreyi değiştir
+          </Button>
+        ) : (
+          <span className="hidden md:block" />
+        )}
       </div>
 
       <div className="min-w-0">
         <AnimatePresence mode="wait" initial={false}>
-          {stage === "idle" && (
-            <motion.div
-              key="idle"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="flex flex-wrap items-center gap-x-5 gap-y-2"
-            >
-              <span aria-hidden className="text-lg tracking-[0.3em] text-muted-foreground">
-                ••••••••••
-              </span>
-              <Button variant="outline" size="sm" onClick={() => setStage("form")} className="rounded-full px-4">
-                Şifreyi değiştir
-              </Button>
-            </motion.div>
-          )}
 
           {(stage === "form" || stage === "busy") && (
             <motion.form
@@ -193,7 +188,7 @@ function PasswordRow({
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
               transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-              className="overflow-hidden"
+              className="overflow-hidden pt-5"
             >
               <div className="grid max-w-xl gap-x-3 gap-y-3 sm:grid-cols-2">
                 <PwField
@@ -337,7 +332,7 @@ function PasswordRow({
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              className="flex items-center gap-4"
+              className="flex items-center gap-4 pt-5"
             >
               <LockSnap />
               <div>
@@ -352,6 +347,46 @@ function PasswordRow({
             </motion.div>
           )}
         </AnimatePresence>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Şifrenin yaşı: "Yeni" ile "6 ay" arasında bir çizgi; nokta bugünkü yerinde durur.
+ * Altı ayı geçince nokta çizginin sonunda bekler ve küçük bir hatırlatma çıkar.
+ */
+const PW_MAX_DAYS = 180;
+
+function PasswordAge({ changedIso, now }: { changedIso: string; now: string }) {
+  const days = Math.max(0, (Date.parse(now) - Date.parse(changedIso)) / 86_400_000);
+  const at = Math.min(1, days / PW_MAX_DAYS);
+  const line =
+    at < 0.5 ? "Taze. Kale gibi duruyor. 🏰" : at < 1 ? "Yenileme zamanı yaklaşıyor." : "Altı ay oldu, yenileme zamanı.";
+  return (
+    <div className="min-w-0">
+      <div className="relative h-5">
+        <span
+          aria-hidden
+          className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full opacity-35"
+          style={{ background: "linear-gradient(90deg, var(--success), var(--warning) 70%, var(--destructive))" }}
+        />
+        <motion.span
+          aria-hidden
+          className="absolute top-1/2 -ml-2 size-4 -translate-y-1/2 rounded-full bg-card"
+          style={{
+            boxShadow: `0 0 0 3px ${at < 0.5 ? "var(--success)" : at < 1 ? "var(--warning)" : "var(--destructive)"}, 0 4px 10px -4px rgb(var(--shadow-color) / 0.4)`,
+          }}
+          initial={{ left: "0%" }}
+          whileInView={{ left: `${at * 100}%` }}
+          viewport={{ once: true }}
+          transition={{ type: "spring", stiffness: 120, damping: 18, delay: 0.2 }}
+        />
+      </div>
+      <div className="mt-1 flex items-center justify-between gap-3 text-xs text-muted-foreground">
+        <span>Yeni</span>
+        <span className="truncate text-center font-medium text-foreground/80">{line}</span>
+        <span>6 ay</span>
       </div>
     </div>
   );
@@ -475,9 +510,11 @@ function Sessions({ now, sessions }: { now: string; sessions: MySession[] }) {
 
   return (
     <div id="oturumlar" className="scroll-mt-28">
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
         <div>
-          <p className="text-sm font-medium">Açık oturumlar</p>
+          <p className="text-sm font-medium">
+            Açık oturumlar <span className="text-muted-foreground tabular-nums">· {list.length}</span>
+          </p>
           <p className="mt-0.5 text-xs text-muted-foreground">Tanımadığın bir cihaz görürsen kapat, sonra şifreni değiştir.</p>
         </div>
         {others.length > 0 && (
@@ -498,7 +535,8 @@ function Sessions({ now, sessions }: { now: string; sessions: MySession[] }) {
         )}
       </div>
 
-      <ul>
+      {/* Cihaz şeridi: yan yana sütunlar, ince çizgilerle ayrılır (kutu yok) */}
+      <ul className="grid gap-x-0 sm:grid-cols-2 sm:gap-y-3 lg:grid-cols-4">
         <AnimatePresence initial={false}>
           {list.map((s) => {
             const Icon = DEVICE_ICON[s.kind];
@@ -506,12 +544,12 @@ function Sessions({ now, sessions }: { now: string; sessions: MySession[] }) {
               <motion.li
                 key={s.id}
                 layout
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: "auto" }}
-                exit={{ opacity: 0, height: 0, x: 24, transition: { duration: 0.28 } }}
-                className="overflow-hidden"
+                initial={{ opacity: 0, scale: 0.92 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.85, y: 8, transition: { duration: 0.24 } }}
+                className="min-w-0 border-b border-border/50 last:border-b-0 sm:border-b-0 sm:border-l sm:border-border/70 sm:pr-3 sm:pl-4"
               >
-                <div className="flex items-center gap-4 border-b border-border/50 py-3.5 last:border-b-0">
+                <div className="flex h-full items-center gap-3 py-3 sm:flex-col sm:items-start sm:gap-2.5 sm:py-1">
                   <span
                     className={cn(
                       "relative grid size-10 shrink-0 place-items-center rounded-full",
@@ -524,23 +562,22 @@ function Sessions({ now, sessions }: { now: string; sessions: MySession[] }) {
                     )}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="flex flex-wrap items-center gap-x-2 truncate text-sm font-medium">
-                      {s.label}
-                      {s.current && (
-                        <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
-                          Bu cihaz
-                        </span>
-                      )}
+                    <p className="truncate text-sm font-medium">{s.label}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {s.current ? "Şu an burada" : `Son etkinlik ${relativeTime(s.lastActive, now)}`}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {s.place} · {s.current ? "şu an burada" : `son etkinlik ${relativeTime(s.lastActive, now)}`} · giriş{" "}
-                      {formatDate(s.createdAt, { day: "numeric", month: "long" })}
+                      {s.place} · giriş {formatDate(s.createdAt, { day: "numeric", month: "long" })}
                     </p>
                   </div>
-                  {!s.current && (
+                  {s.current ? (
+                    <span className="shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary sm:self-start">
+                      Bu cihaz
+                    </span>
+                  ) : (
                     <button
                       onClick={() => void endOne(s)}
-                      className="shrink-0 rounded-full px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                      className="shrink-0 rounded-full px-2 py-1 text-xs font-medium sm:-ml-2 sm:self-start text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
                     >
                       Çıkış yap
                     </button>

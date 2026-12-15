@@ -25,7 +25,7 @@ type Slot = { key: string; label: string; icon: NavItem["icon"]; href?: string }
 export function MobileNav() {
   const pathname = usePathname();
   const router = useRouter();
-  const { viewer, unreadChat, impersonator } = useShell();
+  const { viewer, unreadChat, impersonator, modules } = useShell();
   const focused = useFocused();
   const openComposer = useWorkspace((s) => s.setComposer);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -34,7 +34,7 @@ export function MobileNav() {
   const x = useMotionValue(0);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
 
-  const all = navFor(viewer.role, { viewOnly: !!impersonator });
+  const all = navFor(viewer.role, { viewOnly: !!impersonator, modules });
   const direct = all.filter((n) => n.mobile);
   const rest = all.filter((n) => !n.mobile);
   const slots: Slot[] = [

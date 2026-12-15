@@ -10,6 +10,8 @@ import { cn } from "@/lib/utils";
 import type { AttachmentKind } from "@/server/types";
 import { chatDaysLabel, limitMb, MB, useSettings } from "@/stores/settings";
 import { useWorkspace } from "@/stores/workspace";
+import { QuietPrompt, QuietRemembered } from "@/features/quiet/components";
+import type { QuietInfo } from "@/features/quiet/model";
 import { EMOJIS, useChat } from "../store";
 import { clipTime, RecorderPill, useCanRecord, useScreenRecorder, type RecordedClip } from "./screen-recorder";
 
@@ -25,6 +27,12 @@ export type Pending = {
   poster?: string;
 };
 export type Draft = { body: string; files: Pending[] };
+
+/**
+ * Gönderim biçimi (Sessiz saatler):
+ * normal · queue: mesai başında iletilmek üzere sıraya · quiet: şimdi gider, bildirimi mesai başında · urgent: hemen bildirir
+ */
+export type SendMode = "normal" | "queue" | "quiet" | "urgent";
 
 const MAX_FILES = 10;
 
@@ -88,12 +96,29 @@ export function Composer({
   onSend,
   placeholder,
   attach,
+  quiet,
+  inject,
 }: {
-  onSend: (d: Draft) => void;
+  onSend: (d: Draft, mode: SendMode) => void;
   placeholder: string;
   attach: AttachDraft;
+  /** Karşı taraf (ya da ekibin çoğu) mesai dışındaysa: gönderirken nazikçe sorulur */
+  quiet?: QuietInfo | null;
+  /** Dışarıdan metin koy (bekleyen mesajı düzenle): n her seferinde değişir */
+  inject?: { text: string; n: number };
 }) {
   const [text, setText] = useState("");
+  // Düzenlenmek üzere geri gelen metin yazma alanına konur
+  const [seenInject, setSeenInject] = useState(inject?.n);
+  if (inject && inject.n !== seenInject) {
+    setSeenInject(inject.n);
+    setText(inject.text);
+  }
+  /** Mesai dışı sorusu açıkken gönderilmeyi bekleyen metin */
+  const [ask, setAsk] = useState<string | null>(null);
+  /** Bu konuşmada verilen cevap, mesai başlayana kadar hatırlanır */
+  const [remember, setRemember] = useState<{ mode: "queue" | "now"; until: number } | null>(null);
+  const remembered = quiet && remember && remember.until === quiet.next.getTime() ? remember : null;
   const [quickOpen, setQuickOpen] = useState(false);
   const ref = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -146,14 +171,33 @@ export function Composer({
   }, [quickOpen]);
 
   const viewOnly = useViewOnly();
+  const dispatch = (body: string, mode: SendMode) => {
+    // Hızlı emoji yazılan taslağı ve ekleri silmesin: yalnız yazma alanındaki metin gönderildiyse temizlenir
+    const fromDraft = body === text;
+    onSend({ body: body.trim(), files: fromDraft ? files : [] }, mode);
+    if (fromDraft) {
+      setText("");
+      attach.clear();
+    }
+    setAsk(null);
+    ref.current?.focus();
+  };
   const send = (body = text) => {
     if (!body.trim() && !files.length) return;
     // Bakış modunda (patron başkasının gözünden bakarken) mesaj gönderilmez
     if (viewOnly.guard()) return;
-    onSend({ body: body.trim(), files });
-    setText("");
-    attach.clear();
-    ref.current?.focus();
+    if (quiet) {
+      // Sessiz saatler: önce sorulur; cevap verildiyse aynı yoldan devam
+      if (remembered) return dispatch(body, remembered.mode === "queue" ? "queue" : "quiet");
+      setAsk(body);
+      return;
+    }
+    dispatch(body, "normal");
+  };
+  const choose = (mode: "queue" | "quiet" | "urgent") => {
+    if (ask === null) return;
+    if (quiet && mode !== "urgent") setRemember({ mode: mode === "queue" ? "queue" : "now", until: quiet.next.getTime() });
+    dispatch(ask, mode);
   };
 
   return (
@@ -205,6 +249,26 @@ export function Composer({
           </AnimatePresence>
         </div>
       </div>
+
+      {/* Sessiz saatler: mesai dışındakine yazarken */}
+      {quiet && (
+        <QuietPrompt
+          open={ask !== null}
+          line={quiet.line}
+          nextLabel={quiet.nextLabel}
+          group={quiet.group}
+          onQueue={() => choose("queue")}
+          onNow={() => choose("quiet")}
+          onUrgent={() => choose("urgent")}
+          onCancel={() => {
+            setAsk(null);
+            ref.current?.focus();
+          }}
+        />
+      )}
+      {quiet && remembered && ask === null && (
+        <QuietRemembered mode={remembered.mode} nextLabel={quiet.nextLabel} onReset={() => setRemember(null)} />
+      )}
 
       {/* Gönderilmeyi bekleyen ekler */}
       <AnimatePresence initial={false}>

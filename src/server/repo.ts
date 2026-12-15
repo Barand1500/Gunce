@@ -5,7 +5,8 @@ import { isDemo } from "./auth/auth";
 import { demo, demoExtraUsers } from "./auth/demo";
 import { securityNotifications } from "./auth/security";
 import { getCurrentUser, getSession, requireRole } from "./auth/session";
-import { buildMockData } from "./mock/data";
+import { buildMockData, mockDecisions } from "./mock/data";
+import { hoursFor } from "@/features/quiet/server";
 import { heatFor } from "./mock/heat";
 import { canManageProject } from "./auth/permissions";
 import { withProgress } from "@/features/projects/progress";
@@ -241,6 +242,8 @@ export async function getProject(id: string) {
     // Çalışan: projesinin tüm görevlerini görür (salt okunur), düzenlemeyi yalnızca kendi görevinde yapar
     tasks: scope.tasksOfProject(id),
     reports: scope.feed.filter((r) => r.projectIds.includes(id)).slice(0, 12),
+    /** Karar defteri: bu projeye mühürlenmiş kararlar (proje görülebiliyorsa) */
+    decisions: mockDecisions(new Date(d.now)).filter((x) => x.projectId === id),
   };
 }
 
@@ -261,6 +264,12 @@ export async function getChat() {
     threads: scope.threads,
     messages: scope.messages,
     presence: scope.presence,
+    /** Sessiz saatler: herkesin mesai saatleri */
+    hours: hoursFor(d.users.map((u) => u.id)),
+    /** Karar mühürlerken seçilebilecek projeler (yalnızca görülebilenler) */
+    projects: scope.projects.map((p) => ({ id: p.id, name: p.name, color: p.color, customColor: p.customColor })),
+    /** Görülebilen konuşmalardaki mühürlü kararlar */
+    decisions: mockDecisions(new Date(d.now)).filter((x) => x.threadId && scope.threads.some((t) => t.id === x.threadId)),
   };
 }
 

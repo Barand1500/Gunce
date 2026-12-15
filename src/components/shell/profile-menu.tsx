@@ -226,14 +226,14 @@ function FocusTile({ onDone }: { onDone: () => void }) {
 
 /** Menünün içeriği — masaüstünde kapsülün içinde, mobilde alt panelde. */
 function MenuBody({ onNavigate }: { onNavigate: () => void }) {
-  const { viewer, impersonator } = useShell();
+  const { viewer, impersonator, modules } = useShell();
   const pathname = usePathname();
   const current = activeNav(pathname);
   const setPalette = useWorkspace((s) => s.setPalette);
   const setPicker = useWorkspace((s) => s.setAvatarPicker);
   const menu = useLayout((s) => s.menu);
   const setMenu = useLayout((s) => s.setMenu);
-  const pages = navFor(viewer.role, { viewOnly: !!impersonator });
+  const pages = navFor(viewer.role, { viewOnly: !!impersonator, modules });
   const MenuIcon = MENU_INFO[menu].icon;
 
   return (
@@ -285,7 +285,7 @@ function MenuBody({ onNavigate }: { onNavigate: () => void }) {
 
       {/* Hızlı düğmeler */}
       <div className="mt-2 grid grid-cols-3 gap-1.5 border-t border-border pt-2.5 pb-1.5 lg:grid-cols-4">
-        <FocusTile onDone={onNavigate} />
+        {modules.odak && <FocusTile onDone={onNavigate} />}
         <Tile
           className="hidden lg:flex"
           title="Sol menü (Ctrl B) · dokun: değiştir"

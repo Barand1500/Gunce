@@ -69,7 +69,20 @@ Durum: ✅ bitti · 🔄 sürüyor · ⏳ sırada
 4. ✅ **İşlem geçmişi** — kim neyi ne zaman değiştirdi
 5. ✅ **Tasarım turu** — Özet, Sürüm notları, Odak modu, Güni (rehber + asistan), bildirim merkezi, gizlenebilir menü, Ayarlar yeniden düzen, rapor defteri
 6. ✅ **Giriş yolculuğu ekranları** — Şifremi unuttum, Davet (mektup), İlk giriş karşılaması, Oturum bitti, Hesabım; Ayarlar ve Hesabım sitenin diliyle yeniden; sohbette süreli dosya + "Bak şuna" ekran kaydı; Teşekkür notu
-7. **Kullanıcı girişleri ve güvenlik** — sıradaki: gerçek giriş, roller, MySQL, oturum, yetki kontrolleri, boşta kalınca /oturum-bitti
+7. ✅ **Kullanıcı girişleri ve güvenlik** — gerçek giriş (Better Auth), roller ve rol bazlı görünürlük, oturumlar, yeni cihaz bildirimi, boşta kilit, "Onun gözünden bak"
+8. ✅ **Proje aşamaları ve gerçek ilerleme** — yüzde görevlerden hesaplanır, "neye göre" açıklaması
+9. ⏳ **Modüller** — patron şirkete göre bölümleri açıp kapatır (Mola, Canlı takip, Toplantı…)
+10. ⏳ **Raporu Günce yazsın** — günün olaylarından rapor taslağı; kişi kabul eder, düzenler ya da kendisi yazar
+11. ⏳ **Manzaran** — giriş ekranındaki sahne kişiye özel: Nevşehir, Antalya, New York, İstanbul
+
+## Ürün olarak satış (kullanıcı onaylı, 2026-12-15)
+Günce başka şirketlere de satılacak: fikirler tek bir şirkete göre değil, her ekibe göre düşünülür.
+- **5 dakikada kurulum** (sonra yapılacak): şirket adı, şubeler ve ekipler müşterinin kendisi tarafından tanımlanır (Nevşehir/Antalya koddan çıkar); davet linki WhatsApp'tan paylaşılır; WhatsApp grubu dışa aktarımı, Excel ve Trello'dan içe aktarma ("yapılır", "halledelim" satırlarından görev taslağı)
+- **Çok şirketli yapı:** her şirketin verisi tamamen ayrı (satışın asıl altyapısı)
+- **Görünürlük aynası (KVKK):** çalışan, yöneticinin kendisi hakkında ne gördüğünü ve kimin "onun gözünden baktığını" görür; Canlı takip ve ekran kaydı için ayrı aydınlatma ve onay
+- **Müşteri penceresi:** girişsiz link; müşteri proje aşamalarını, ilerlemeyi ve sürüm notlarını görür
+- **Okunan rapor:** "Takıldığım bir şey var mı?" satırı ilgili kişiye iş olarak düşer; gerisi haftalık özete; yazan okunduğunu görür
+- **Adil değerlendirme dönemi:** üç ayda bir, kişinin gerçek iziyle önceden dolan değerlendirme; önce kişi kendini değerlendirir
 
 ### Tasarım fikir havuzu (onay bekliyor)
 - Görev bitince "BİTTİ" damgası + konfeti

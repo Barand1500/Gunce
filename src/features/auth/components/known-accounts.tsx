@@ -49,7 +49,8 @@ export function KnownAccounts({
                     animate={{ y: on ? -2 : 0 }}
                     transition={{ type: "spring", stiffness: 420, damping: 22 }}
                     className={cn(
-                      "rounded-full transition-shadow",
+                      // grid: satır içi kutu taban çizgisine oturup halkayı aşağı kaydırmasın
+                      "grid place-items-center rounded-full transition-shadow",
                       on ? "ring-2 ring-primary ring-offset-2 ring-offset-background" : "ring-1 ring-border",
                     )}
                   >

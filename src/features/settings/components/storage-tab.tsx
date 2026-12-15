@@ -5,7 +5,6 @@ import { Gauge, HardDrive, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { fileCategory } from "@/components/ui/file-icon";
 import { Button } from "@/components/ui/button";
-import { Select, type SelectOption } from "@/components/ui/select";
 import { useAllFiles, useFiles } from "@/features/files/store";
 import { formatBytes } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -13,7 +12,7 @@ import type { FileItem, Project } from "@/server/types";
 import { CHAT_DAYS, GB, useSettings, type Storage } from "@/stores/settings";
 import { useWorkspace } from "@/stores/workspace";
 import { ease } from "@/theme/motion";
-import { Chips, LineInput, Panel, Row, Warn, useAutosave } from "./parts";
+import { Chips, Field, FieldGrid, LineInput, Panel, Row, Warn, useAutosave } from "./parts";
 
 const QUOTAS = [5, 10, 20, 50, 100];
 const CATS = [
@@ -65,19 +64,16 @@ export function StorageTab({ files: server, projects, now }: Props) {
     };
     return groups;
   }, [files, projects, now]);
-  const CLEANUPS: SelectOption[] = [
+  const CLEANUPS = [
+    { value: "video30", label: "30 günden eski videolar" },
     { value: "video90", label: "90 günden eski videolar" },
     { value: "image180", label: "180 günden eski görseller" },
-    { value: "video30", label: "30 günden eski videolar" },
     { value: "done", label: "Tamamlanan projelerin ekleri" },
   ].map((o) => {
     const list = cleanups[o.value];
-    return {
-      ...o,
-      hint: list.length ? `${list.length} · ${formatBytes(list.reduce((a, f) => a + f.size, 0))}` : "boş",
-    };
+    return { ...o, count: list.length, bytes: list.reduce((a, f) => a + f.size, 0) };
   });
-  const [cleanup, setCleanup] = useState("video90");
+  const [cleanup, setCleanup] = useState(() => CLEANUPS.find((o) => o.count)?.value ?? "");
   const [confirm, setConfirm] = useState(false);
   const target = cleanups[cleanup] ?? [];
 
@@ -162,28 +158,30 @@ export function StorageTab({ files: server, projects, now }: Props) {
           </AnimatePresence>
           {v.quotaGb * GB < used && <Warn>Kota, kullanılan alandan ({formatBytes(used)}) küçük olamaz.</Warn>}
         </Row>
-        <Row label="Dosya başına" hint="Tek bir dosya en fazla">
-          <LineInput
-            aria-label="Dosya başına sınır (MB)"
-            inputMode="numeric"
-            value={String(v.fileMb)}
-            suffix="MB"
-            onChange={(e) => d.set({ fileMb: Number(e.target.value.replace(/\D/g, "")) || 0 })}
-            className="w-32 tabular-nums"
-          />
-          {(v.fileMb < 1 || v.fileMb > 2048) && <Warn>1 ile 2048 MB arası olmalı.</Warn>}
-        </Row>
-        <Row label="Video başına" hint="Tek bir video en fazla">
-          <LineInput
-            aria-label="Video başına sınır (MB)"
-            inputMode="numeric"
-            value={String(v.videoMb)}
-            suffix="MB"
-            onChange={(e) => d.set({ videoMb: Number(e.target.value.replace(/\D/g, "")) || 0 })}
-            className="w-32 tabular-nums"
-          />
-          {(v.videoMb < 1 || v.videoMb > 2048) && <Warn>1 ile 2048 MB arası olmalı.</Warn>}
-        </Row>
+        <FieldGrid className="grid-cols-2">
+          <Field label="Dosya başına" hint="Tek bir dosya en fazla">
+            <LineInput
+              aria-label="Dosya başına sınır (MB)"
+              inputMode="numeric"
+              value={String(v.fileMb)}
+              suffix="MB"
+              onChange={(e) => d.set({ fileMb: Number(e.target.value.replace(/\D/g, "")) || 0 })}
+              className="w-full max-w-32 tabular-nums"
+            />
+            {(v.fileMb < 1 || v.fileMb > 2048) && <Warn>1 ile 2048 MB arası olmalı.</Warn>}
+          </Field>
+          <Field label="Video başına" hint="Tek bir video en fazla">
+            <LineInput
+              aria-label="Video başına sınır (MB)"
+              inputMode="numeric"
+              value={String(v.videoMb)}
+              suffix="MB"
+              onChange={(e) => d.set({ videoMb: Number(e.target.value.replace(/\D/g, "")) || 0 })}
+              className="w-full max-w-32 tabular-nums"
+            />
+            {(v.videoMb < 1 || v.videoMb > 2048) && <Warn>1 ile 2048 MB arası olmalı.</Warn>}
+          </Field>
+        </FieldGrid>
         <Row label="Sohbet ekleri" hint="Bu süre dolunca sohbetten silinir">
           <Chips
             label="Sohbet eklerinin ömrü"
@@ -205,18 +203,72 @@ export function StorageTab({ files: server, projects, now }: Props) {
         title="Toplu temizlik"
         note="Seçilen gruptaki dosyalar kalıcı olarak silinir. Geri alınamaz."
       >
-        <Row label="Temizlenecekler">
-          <Select
-            value={cleanup}
-            onChange={(c) => {
-              setCleanup(c);
-              setConfirm(false);
-            }}
-            options={CLEANUPS}
-            label="Temizlenecekler"
-            tone="danger"
-            className="w-full max-w-sm"
-          />
+        <div role="radiogroup" aria-label="Temizlenecekler" className="grid gap-1 pt-2 @2xl:grid-cols-2 @2xl:gap-x-4">
+          {CLEANUPS.map((o) => {
+            const on = o.value === cleanup && !!o.count;
+            const empty = !o.count;
+            return (
+              <button
+                key={o.value}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                disabled={empty}
+                onClick={() => {
+                  setCleanup(o.value);
+                  setConfirm(false);
+                }}
+                className={cn(
+                  "relative flex items-center gap-3 rounded-xl px-3 py-3 text-left transition-colors",
+                  on ? "text-foreground" : "hover:bg-muted/60",
+                  empty && "cursor-not-allowed opacity-50 hover:bg-transparent",
+                )}
+              >
+                {on && (
+                  <motion.span
+                    layoutId="cleanup-pick"
+                    className="absolute inset-0 rounded-xl bg-destructive/8 ring-1 ring-destructive/25"
+                    transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                  />
+                )}
+                <span
+                  className={cn(
+                    "relative grid size-4.5 shrink-0 place-items-center rounded-full border-2 transition-colors",
+                    on ? "border-destructive" : "border-border",
+                  )}
+                >
+                  {on && <span className="size-2 rounded-full bg-destructive" />}
+                </span>
+                <span className="relative min-w-0 flex-1 text-sm font-medium">{o.label}</span>
+                <span className="relative shrink-0 text-xs text-muted-foreground tabular-nums">
+                  {empty ? "boş" : `${o.count} dosya · ${formatBytes(o.bytes)}`}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-border/70 pt-4 pb-1">
+          <p className="mr-auto text-sm text-muted-foreground">
+            {target.length ? (
+              <>
+                <span className="font-semibold text-foreground">{target.length} dosya</span> silinecek,{" "}
+                {formatBytes(target.reduce((a, f) => a + f.size, 0))} yer açılacak.
+              </>
+            ) : CLEANUPS.some((o) => o.count) ? (
+              "Bir grup seç."
+            ) : (
+              "Temizlenecek bir şey yok, her şey taze. 🌱"
+            )}
+          </p>
+          {confirm && (
+            <button
+              type="button"
+              onClick={() => setConfirm(false)}
+              className="text-sm text-muted-foreground hover:text-foreground"
+            >
+              Vazgeç
+            </button>
+          )}
           <Button
             size="sm"
             variant={confirm ? "primary" : "outline"}
@@ -240,16 +292,7 @@ export function StorageTab({ files: server, projects, now }: Props) {
             <Trash2 />
             {confirm ? `Evet, ${target.length} dosyayı sil` : "Temizle"}
           </Button>
-          {confirm && (
-            <button
-              type="button"
-              onClick={() => setConfirm(false)}
-              className="text-sm text-muted-foreground hover:text-foreground"
-            >
-              Vazgeç
-            </button>
-          )}
-        </Row>
+        </div>
       </Panel>
     </div>
   );

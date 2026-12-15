@@ -170,3 +170,14 @@ model Notification {
   @@index([userId, createdAt])
   @@map("notification")
 }
+
+/// Şirket geneli ayarlar (anahtar → JSON). Şimdilik: "modules" (Ayarlar › Modüller).
+/// Aşama 7'de SMTP, hatırlatma ve depolama ayarları da buraya taşınacak.
+model Setting {
+  key       String   @id @db.VarChar(64)
+  value     Json
+  updatedAt DateTime @updatedAt
+  updatedBy String?  @db.VarChar(36)
+
+  @@map("setting")
+}

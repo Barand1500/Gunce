@@ -184,8 +184,10 @@ const clock = (iso: string) =>
   new Date(iso).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
 
 export function NextUpCard() {
-  const { viewer, now: serverNow, dayClose, users } = useShell();
+  const { viewer, now: serverNow, dayClose, users, modules } = useShell();
   const blocks = useMergedSchedule(dayClose.schedule, serverNow);
+  // Çizelge kapalıysa (Ayarlar › Modüller) kart görevlere götürür
+  const scheduleOn = modules.cizelge;
   const now = useMinute();
   // Kendi bloğun yoksa (patron/yönetici) ekibin toplantılarına bakılır
   const mine = blocks.filter((b) => b.userId === viewer.id);
@@ -202,7 +204,7 @@ export function NextUpCard() {
   const who = b && team ? users.find((u) => u.id === b.userId)?.name.split(" ")[0] : null;
 
   let title = "Bugün başka plan yok";
-  let sub = "Çizelgeye bir blok ekle";
+  let sub = scheduleOn ? "Çizelgeye bir blok ekle" : "Sakin bir gün";
   let pct = -1;
   if (current) {
     const s = Date.parse(current.start);
@@ -217,7 +219,7 @@ export function NextUpCard() {
 
   return (
     <Link
-      href="/cizelge"
+      href={scheduleOn ? "/cizelge" : "/gorevler"}
       className="group flex h-full items-center gap-3 rounded-xl p-2 transition-colors hover:bg-muted/60"
     >
       <span className={cn("relative grid size-9 shrink-0 place-items-center rounded-full bg-muted", k?.text)}>

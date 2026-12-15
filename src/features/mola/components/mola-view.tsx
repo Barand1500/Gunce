@@ -1,50 +1,36 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { Grid3x3, Send, Sparkles, UserPlus, Utensils, Zap, type LucideIcon } from "lucide-react";
+import { Check, Circle, Grid3x3, Send, Sparkles, SquareDashed, UserPlus, Zap, type LucideIcon } from "lucide-react";
 import { useState } from "react";
+import { useModule } from "@/components/shell/shell-context";
 import { Avatar } from "@/components/ui/avatar";
 import { Sheet } from "@/components/ui/sheet";
 import { firstName } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { MolaData } from "@/server/repo";
 import type { GameKey } from "@/server/types";
-import { useWorkspace } from "@/stores/workspace";
+import { DUEL_DATIVE, DUEL_LABEL } from "../games";
+import { isDuelGame, type BotLevel, type DuelGame } from "../games/engine";
+import { useMolaHub } from "../use-mola-hub";
 import { BubbleWrap } from "./bubble-wrap";
+import { Duel, type DuelMode } from "./duel";
 import { Leaderboard, type Row } from "./leaderboard";
 import { Reflex } from "./reflex";
-import { TierList } from "./tier-list";
-import { Xox } from "./xox";
 
 const GAMES: { id: GameKey; label: string; hint: string; icon: LucideIcon; emoji: string; tint: string }[] = [
   { id: "balon", label: "Balon patlatma", hint: "Pıt pıt pıt…", icon: Sparkles, emoji: "🫧", tint: "from-chart-3/20" },
-  {
-    id: "xox",
-    label: "XOX düellosu",
-    hint: "Bir arkadaşına meydan oku",
-    icon: Grid3x3,
-    emoji: "⭕",
-    tint: "from-primary/20",
-  },
+  { id: "xox", label: "XOX düellosu", hint: "Arkadaşınla ya da botla", icon: Grid3x3, emoji: "⭕", tint: "from-primary/20" },
+  { id: "dortbagla", label: "Dört Bağla", hint: "Dördünü yan yana diz", icon: Circle, emoji: "🔴", tint: "from-chart-1/20" },
+  { id: "kutu", label: "Nokta Kutu", hint: "Kutuları kap, bir daha oyna", icon: SquareDashed, emoji: "🟧", tint: "from-chart-4/20" },
   { id: "refleks", label: "Refleks", hint: "Ne kadar hızlısın?", icon: Zap, emoji: "⚡", tint: "from-warning/25" },
-  {
-    id: "siralama",
-    label: "Öğle yemeği",
-    hint: "Tier listesi yap",
-    icon: Utensils,
-    emoji: "🍽️",
-    tint: "from-chart-4/20",
-  },
 ];
 
-/** Türkçe yönelme eki: Elif'e, Emre'ye, Can'a, Burak'a */
-function dative(name: string) {
-  const vowels = name.toLocaleLowerCase("tr").match(/[aeıioöuü]/g);
-  const last = vowels?.[vowels.length - 1] ?? "e";
-  const suffix = "aıou".includes(last) ? "a" : "e";
-  const endsWithVowel = /[aeıioöuü]$/i.test(name);
-  return `${name}'${endsWithVowel ? "y" : ""}${suffix}`;
-}
+const BOARD_TITLE: Record<DuelGame, string> = {
+  xox: "XOX galibiyetleri",
+  dortbagla: "Dört Bağla galibiyetleri",
+  kutu: "Nokta Kutu galibiyetleri",
+};
 
 /** Buharı tüten küçük çay bardağı — başlığın canlı öğesi. */
 function SteamingTea() {
@@ -65,35 +51,63 @@ function SteamingTea() {
 }
 
 export function MolaView({ data }: { data: MolaData }) {
-  const toast = useWorkspace((s) => s.toast);
+  const hub = useMolaHub();
+  const guniOn = useModule("guni");
   const [game, setGame] = useState<GameKey>("balon");
+  const [modes, setModes] = useState<Record<DuelGame, DuelMode>>({ xox: "bot", dortbagla: "bot", kutu: "bot" });
+  const [levels, setLevels] = useState<Record<DuelGame, BotLevel>>({ xox: "kolay", dortbagla: "kolay", kutu: "kolay" });
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [inviteGame, setInviteGame] = useState<DuelGame>("dortbagla");
   const [myBalon, setMyBalon] = useState(0);
-  const [myXox, setMyXox] = useState(0);
   const [myReflex, setMyReflex] = useState<number | null>(null);
 
   const { viewer } = data;
+  const me = { id: viewer.id, name: viewer.name };
   const userOf = (id: string) => data.users.find((u) => u.id === id);
-  const teammates = data.users.filter((u) => u.id !== viewer.id && u.branchId === "nev");
+  // Düelloya herkes çağrılabilir (şube fark etmez)
+  const people = data.users.filter((u) => u.id !== viewer.id).map(({ id, name }) => ({ id, name }));
+
+  // Yeni bir düello başlayınca o oyuna ve "Arkadaşla" sekmesine geç
+  const match = hub.state?.match ?? null;
+  const [seenMatch, setSeenMatch] = useState<string | null>(null);
+  if ((match?.id ?? null) !== seenMatch) {
+    setSeenMatch(match?.id ?? null);
+    if (match && !match.over) {
+      setGame(match.game);
+      setModes((m) => ({ ...m, [match.game]: "friend" }));
+    }
+  }
+
+  // Odadakiler: sunucuda şu an Mola odasını açık tutanlar + örnek veri
+  const liveIds = new Set(hub.state?.online ?? []);
   const inRoom = [
     viewer,
-    ...data.presence
-      .filter((p) => p.screen === "mola" && p.status !== "OFFLINE" && p.userId !== viewer.id)
-      .map((p) => userOf(p.userId))
-      .filter((u): u is NonNullable<typeof u> => !!u),
+    ...data.users.filter(
+      (u) =>
+        u.id !== viewer.id &&
+        (liveIds.has(u.id) || data.presence.some((p) => p.userId === u.id && p.screen === "mola" && p.status !== "OFFLINE")),
+    ),
   ];
+
+  const incoming = (hub.state?.invites ?? []).filter((i) => i.to.id === viewer.id);
 
   const rowsFor = (g: GameKey, mine: number | null): Row[] => {
     const rows: Row[] = data.scores
       .filter((s) => s.game === g)
       .map((s) => ({ userId: s.userId, name: userOf(s.userId)?.name ?? "?", value: s.value }));
+    // Düello galibiyetleri sunucudan (botla kazanılanlar dahil)
+    const live = isDuelGame(g) ? (hub.state?.wins[g] ?? {}) : {};
+    for (const [uid, n] of Object.entries(live)) {
+      const r = rows.find((x) => x.userId === uid);
+      if (r) r.value += n;
+      else rows.push({ userId: uid, name: userOf(uid)?.name ?? "?", value: n });
+    }
     if (mine !== null && mine > 0) {
       const existing = rows.find((r) => r.userId === viewer.id);
-      if (existing) {
-        existing.value = g === "refleks" ? Math.min(existing.value, mine) : existing.value + mine;
-        existing.you = true;
-      } else rows.push({ userId: viewer.id, name: viewer.name, value: mine, you: true });
+      if (existing) existing.value = g === "refleks" ? Math.min(existing.value, mine) : existing.value + mine;
+      else rows.push({ userId: viewer.id, name: viewer.name, value: mine });
     }
+    for (const r of rows) if (r.userId === viewer.id) r.you = true;
     return rows;
   };
 
@@ -101,9 +115,18 @@ export function MolaView({ data }: { data: MolaData }) {
   const reflexScores = data.scores.filter((s) => s.game === "refleks").map((s) => s.value);
   const teamBestReflex = reflexScores.length ? Math.min(...reflexScores) : null;
 
-  const invite = (name: string) => {
+  const openGame = (g: DuelGame, mode: DuelMode) => {
+    setGame(g);
+    setModes((m) => ({ ...m, [g]: mode }));
+  };
+
+  const invite = async (to: { id: string; name: string }) => {
     setInviteOpen(false);
-    toast(`${dative(firstName(name))} davet gönderildi`, "info");
+    if (await hub.send({ a: "invite", game: inviteGame, to: to.id, toName: to.name })) openGame(inviteGame, "friend");
+  };
+
+  const accept = async (id: string, g: DuelGame) => {
+    if (await hub.send({ a: "accept", id })) openGame(g, "friend");
   };
 
   const current = GAMES.find((g) => g.id === game)!;
@@ -122,6 +145,7 @@ export function MolaView({ data }: { data: MolaData }) {
                     key={u.id}
                     initial={{ scale: 0, y: 6 }}
                     animate={{ scale: 1, y: 0 }}
+                    exit={{ scale: 0 }}
                     transition={{ type: "spring", stiffness: 500, damping: 22, delay: i * 0.08 }}
                     className="relative"
                   >
@@ -130,24 +154,64 @@ export function MolaView({ data }: { data: MolaData }) {
                 ))}
               </AnimatePresence>
             </div>
-            <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <span className="relative flex size-2">
+            <span className="flex items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground">
+              <span className="relative flex size-2 shrink-0">
                 <span className="absolute inset-0 animate-ping rounded-full bg-success opacity-60" />
                 <span className="relative size-2 rounded-full bg-success" />
               </span>
-              Şu an odada {inRoom.length}
+              <span className="hidden sm:inline">Şu an odada</span>
+              <span className="sm:hidden">Odada</span> {inRoom.length}
             </span>
           </div>
         </div>
         <button
-          onClick={() => setInviteOpen(true)}
-          className="flex h-10 items-center gap-2 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground shadow-[0_8px_20px_-8px_var(--primary)] transition-transform active:scale-[0.97]"
+          onClick={() => {
+            setInviteGame(isDuelGame(game) ? game : "dortbagla");
+            setInviteOpen(true);
+          }}
+          className="flex h-10 shrink-0 items-center gap-2 rounded-full bg-primary px-4 text-sm font-medium whitespace-nowrap text-primary-foreground shadow-[0_8px_20px_-8px_var(--primary)] transition-transform active:scale-[0.97]"
         >
           <UserPlus className="size-4" />
-          <span className="hidden sm:inline">Arkadaşını davet et</span>
-          <span className="sm:hidden">Davet et</span>
+          <span className="hidden sm:inline">Arkadaşına meydan oku</span>
+          <span className="sm:hidden">Meydan oku</span>
         </button>
       </div>
+
+      {/* Gelen davetler: hangi oyunda olursan ol önüne düşer */}
+      <AnimatePresence initial={false}>
+        {incoming.map((inv) => (
+          <motion.div
+            key={inv.id}
+            layout
+            initial={{ opacity: 0, y: -10, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, height: 0, marginTop: 0 }}
+            transition={{ type: "spring", stiffness: 380, damping: 28 }}
+            className="shadow-soft mt-4 flex items-center gap-3 overflow-hidden rounded-2xl border border-primary/30 bg-card px-4 py-3"
+          >
+            <motion.span animate={{ rotate: [0, -12, 12, -6, 0] }} transition={{ duration: 0.9, repeat: Infinity, repeatDelay: 2.4 }}>
+              <Avatar name={inv.from.name} size="md" />
+            </motion.span>
+            <p className="min-w-0 flex-1 text-sm">
+              <span className="font-semibold">{firstName(inv.from.name)}</span> seni{" "}
+              <span className="font-semibold">{DUEL_DATIVE[inv.game]}</span> çağırıyor
+            </p>
+            <button
+              onClick={() => void hub.send({ a: "decline", id: inv.id })}
+              className="h-9 rounded-full px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              Sonra
+            </button>
+            <button
+              onClick={() => void accept(inv.id, inv.game)}
+              className="flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground"
+            >
+              <Check className="size-4" />
+              Oyna
+            </button>
+          </motion.div>
+        ))}
+      </AnimatePresence>
 
       {/* Mobil oyun seçici */}
       <div className="-mx-4 mt-5 flex scrollbar-none gap-2 overflow-x-auto px-4 pb-1 lg:hidden">
@@ -161,9 +225,7 @@ export function MolaView({ data }: { data: MolaData }) {
               game === g.id ? "border-primary/40 text-foreground" : "border-border bg-card text-muted-foreground",
             )}
           >
-            {game === g.id && (
-              <motion.span layoutId="mola-chip" className="absolute inset-0 rounded-full bg-primary/10" />
-            )}
+            {game === g.id && <motion.span layoutId="mola-chip" className="absolute inset-0 rounded-full bg-primary/10" />}
             <span className="relative">{g.emoji}</span>
             <span className="relative">{g.label}</span>
           </button>
@@ -175,6 +237,7 @@ export function MolaView({ data }: { data: MolaData }) {
         <div className="hidden flex-col gap-2.5 lg:flex">
           {GAMES.map((g, i) => {
             const active = game === g.id;
+            const playing = match && !match.over && match.game === g.id;
             return (
               <motion.button
                 key={g.id}
@@ -205,14 +268,10 @@ export function MolaView({ data }: { data: MolaData }) {
                 </motion.span>
                 <span className="relative min-w-0">
                   <span className="block text-sm font-semibold">{g.label}</span>
-                  <span className="block truncate text-xs text-muted-foreground">{g.hint}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{playing ? "Masan seni bekliyor" : g.hint}</span>
                 </span>
-                {active && (
-                  <motion.span
-                    layoutId="mola-bar"
-                    className="absolute top-3 bottom-3 left-0 w-[3px] rounded-full bg-primary"
-                  />
-                )}
+                {playing && <span className="relative ml-auto size-2 shrink-0 animate-pulse rounded-full bg-success" />}
+                {active && <motion.span layoutId="mola-bar" className="absolute top-3 bottom-3 left-0 w-[3px] rounded-full bg-primary" />}
               </motion.button>
             );
           })}
@@ -233,11 +292,18 @@ export function MolaView({ data }: { data: MolaData }) {
               transition={{ duration: 0.25 }}
             >
               {game === "balon" && <BubbleWrap onPop={() => setMyBalon((n) => n + 1)} teamTotal={balonTeam} />}
-              {game === "xox" && (
-                <Xox
-                  opponents={teammates.map(({ id, name }) => ({ id, name }))}
-                  viewerName={viewer.name}
-                  onWin={() => setMyXox((n) => n + 1)}
+              {isDuelGame(game) && (
+                <Duel
+                  game={game}
+                  mode={modes[game]}
+                  onMode={(m) => setModes((x) => ({ ...x, [game]: m }))}
+                  level={levels[game]}
+                  onLevel={(l) => setLevels((x) => ({ ...x, [game]: l }))}
+                  hub={hub}
+                  viewer={me}
+                  people={people}
+                  guniOn={guniOn}
+                  onGoto={(g) => openGame(g, "friend")}
                 />
               )}
               {game === "refleks" && (
@@ -247,7 +313,6 @@ export function MolaView({ data }: { data: MolaData }) {
                   onResult={(ms) => setMyReflex((b) => (b === null ? ms : Math.min(b, ms)))}
                 />
               )}
-              {game === "siralama" && <TierList />}
             </motion.div>
           </AnimatePresence>
         </div>
@@ -255,57 +320,61 @@ export function MolaView({ data }: { data: MolaData }) {
         {/* Sıralama */}
         <div className="space-y-4">
           {game === "balon" && <Leaderboard title="Balon ustaları" rows={rowsFor("balon", myBalon)} unit="🫧" />}
-          {game === "xox" && <Leaderboard title="XOX galibiyetleri" rows={rowsFor("xox", myXox)} />}
-          {game === "refleks" && (
-            <Leaderboard title="En hızlılar" rows={rowsFor("refleks", myReflex)} unit="ms" lowerIsBetter />
+          {isDuelGame(game) && (
+            <Leaderboard title={BOARD_TITLE[game]} rows={rowsFor(game, null)} empty="İlk galibiyet senin olsun" />
           )}
-          {game === "siralama" && (
-            <div className="shadow-soft rounded-2xl border border-border bg-card p-4">
-              <h3 className="font-display text-[0.95rem] font-semibold tracking-tight">Ekibin favorisi</h3>
-              <div className="mt-3 flex items-center gap-3 rounded-xl bg-muted/50 p-3">
-                <span className="text-3xl">🏺</span>
-                <div>
-                  <p className="text-sm font-semibold">Testi kebabı</p>
-                  <p className="text-xs text-muted-foreground">5 kişi S sırasına koydu</p>
-                </div>
-              </div>
-            </div>
-          )}
-          <div className="rounded-2xl border border-dashed border-border p-4 text-xs leading-relaxed text-muted-foreground">
-            Mola da işin parçası. 10 dakika ara, 1 saat odak. ☕
-          </div>
+          {game === "refleks" && <Leaderboard title="En hızlılar" rows={rowsFor("refleks", myReflex)} unit="ms" lowerIsBetter />}
         </div>
       </div>
 
-      {/* Davet */}
-      <Sheet open={inviteOpen} onClose={() => setInviteOpen(false)} title="Kimi çağıralım?">
-        <div className="grid grid-cols-2 gap-2 px-5 pb-6 sm:grid-cols-3">
-          {teammates.map((u) => {
-            const p = data.presence.find((x) => x.userId === u.id);
-            const online = p && p.status !== "OFFLINE";
-            return (
+      {/* Meydan okuma: oyun + kişi */}
+      <Sheet open={inviteOpen} onClose={() => setInviteOpen(false)} title="Kime meydan okuyalım?">
+        <div className="px-5 pb-6">
+          <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Oyun">
+            {(["xox", "dortbagla", "kutu"] as const).map((g) => (
               <button
-                key={u.id}
-                onClick={() => invite(u.name)}
-                className="group flex flex-col items-center gap-2 rounded-2xl border border-border p-4 transition-colors hover:border-primary/40 hover:bg-primary/5"
+                key={g}
+                role="radio"
+                aria-checked={inviteGame === g}
+                onClick={() => setInviteGame(g)}
+                className={cn(
+                  "h-9 rounded-full border px-3.5 text-sm font-medium transition-colors",
+                  inviteGame === g ? "border-primary/40 bg-primary/10 text-foreground" : "border-border text-muted-foreground hover:text-foreground",
+                )}
               >
-                <span className="relative">
-                  <Avatar name={u.name} size="lg" />
-                  <span
-                    className={cn(
-                      "absolute right-0 bottom-0 size-3 rounded-full ring-2 ring-card",
-                      online ? "bg-success" : "bg-muted-foreground/40",
-                    )}
-                  />
-                </span>
-                <span className="text-sm font-medium">{firstName(u.name)}</span>
-                <span className="flex items-center gap-1 text-xs text-muted-foreground transition-colors group-hover:text-primary">
-                  <Send className="size-3" />
-                  Davet et
-                </span>
+                {DUEL_LABEL[g]}
               </button>
-            );
-          })}
+            ))}
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {[...people]
+              .sort((a, b) => Number(liveIds.has(b.id)) - Number(liveIds.has(a.id)))
+              .map((u) => {
+                const online = liveIds.has(u.id);
+                return (
+                  <button
+                    key={u.id}
+                    onClick={() => void invite(u)}
+                    className="group flex flex-col items-center gap-2 rounded-2xl border border-border p-4 transition-colors hover:border-primary/40 hover:bg-primary/5"
+                  >
+                    <span className="relative">
+                      <Avatar name={u.name} size="lg" />
+                      <span
+                        className={cn(
+                          "absolute right-0 bottom-0 size-3 rounded-full ring-2 ring-card",
+                          online ? "bg-success" : "bg-muted-foreground/40",
+                        )}
+                      />
+                    </span>
+                    <span className="text-sm font-medium">{firstName(u.name)}</span>
+                    <span className="flex items-center gap-1 text-xs text-muted-foreground transition-colors group-hover:text-primary">
+                      <Send className="size-3" />
+                      {online ? "Odada · çağır" : "Çağır"}
+                    </span>
+                  </button>
+                );
+              })}
+          </div>
         </div>
       </Sheet>
     </div>

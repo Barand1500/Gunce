@@ -1,5 +1,6 @@
 import { clientMessage, envelope } from "@/features/meet/protocol";
 import { meetHub } from "@/server/meet-hub";
+import { moduleClosedResponse } from "@/server/modules";
 
 /**
  * Toplantı komutları: oluştur, katıl, ayrıl, sinyal (SDP/ICE), durum, tepki, sohbet,
@@ -8,6 +9,9 @@ import { meetHub } from "@/server/meet-hub";
  * ⚠️ Kimlik şimdilik istemciden gelir — Aşama 1'de oturumdan okunacak.
  */
 export async function POST(request: Request) {
+  // Toplantı modülü kapalıysa (Ayarlar › Modüller) uç da kapalı
+  const closed = await moduleClosedResponse("toplanti");
+  if (closed) return closed;
   let body: unknown;
   try {
     body = await request.json();

@@ -87,9 +87,21 @@ export function TimeSelect({
       const t = e.target as Node;
       if (!root.current?.contains(t) && !list.current?.contains(t)) setOpen(false);
     };
+    // Esc önce listeyi kapatır; içinde bulunduğu pencere (Sheet) açık kalır
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      setOpen(false);
+      trigger.current?.focus();
+    };
     document.addEventListener("pointerdown", onDown);
+    window.addEventListener("keydown", onEsc, true);
     list.current?.focus();
-    return () => document.removeEventListener("pointerdown", onDown);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("keydown", onEsc, true);
+    };
   }, [open]);
 
   // Vurgulanan seçenek görünür alanda kalsın
@@ -125,6 +137,7 @@ export function TimeSelect({
       pick(hi);
     } else if (e.key === "Escape") {
       e.preventDefault();
+      // Pencere içindeyse yalnızca liste kapansın, pencere değil
       setOpen(false);
       trigger.current?.focus();
     } else if (e.key === "Tab") setOpen(false);
@@ -180,7 +193,13 @@ export function TimeSelect({
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: -4, scale: 0.98 }}
                 transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-                style={{ left: pos.left, width: Math.max(pos.width, 144), top: pos.top, bottom: pos.bottom }}
+                style={{
+                  // Süre yazısı ("2 sa 30 dk") tek satıra sığsın; ekranın sağından taşmasın
+                  width: Math.max(pos.width, from ? 196 : 148),
+                  left: Math.max(8, Math.min(pos.left, window.innerWidth - Math.max(pos.width, from ? 196 : 148) - 8)),
+                  top: pos.top,
+                  bottom: pos.bottom,
+                }}
                 className="shadow-soft fixed z-[90] max-h-60 origin-top overflow-y-auto overscroll-contain rounded-xl border border-border bg-popover p-1.5 text-popover-foreground outline-none"
               >
                 {options.map((o, i) => {
@@ -204,7 +223,7 @@ export function TimeSelect({
                         {sel && <Check className="size-3.5" />}
                       </span>
                       <span className="flex-1 font-mono tabular-nums">{o}</span>
-                      {d && <span className="text-[11px] text-muted-foreground">{d}</span>}
+                      {d && <span className="text-[11px] whitespace-nowrap text-muted-foreground">{d}</span>}
                     </li>
                   );
                 })}

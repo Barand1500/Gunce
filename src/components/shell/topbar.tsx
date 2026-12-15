@@ -11,7 +11,7 @@ import { useLayout } from "@/stores/layout";
 import { activeNav, descOf } from "./nav";
 import { NotificationsButton } from "./notifications";
 import { MobileProfileButton, ProfileCapsule } from "./profile-menu";
-import { useShell } from "./shell-context";
+import { useModule, useShell } from "./shell-context";
 
 /** Masaüstü üst bar: sayfa konumu · tema · bildirimler · profil kapsülü. */
 export function Topbar() {
@@ -69,12 +69,17 @@ export function Topbar() {
         </AnimatePresence>
       </div>
       <FocusPill className="relative" />
-      <GuniButton className="relative" />
+      <GuniGate className="relative" />
       <ThemeToggle className="relative" />
       <NotificationsButton className="relative" />
       <ProfileCapsule />
     </header>
   );
+}
+
+/** Güni asistanı şirkette kapalıysa başlıkta görünmez (Ayarlar › Modüller) */
+function GuniGate(props: React.ComponentProps<typeof GuniButton>) {
+  return useModule("guni") ? <GuniButton {...props} /> : null;
 }
 
 /** Mobil üst bar: kompakt, cam efektli. */
@@ -85,7 +90,7 @@ export function MobileHeader() {
         <GunceLogo size={26} />
       </Link>
       <FocusPillCompact />
-      <GuniButton mobile />
+      <GuniGate mobile />
       <ThemeToggle />
       <NotificationsButton />
       <MobileProfileButton />

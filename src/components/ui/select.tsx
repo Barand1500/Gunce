@@ -36,9 +36,21 @@ export function Select<T extends string>({ value, onChange, options, label, clas
     const onDown = (e: PointerEvent) => {
       if (!root.current?.contains(e.target as Node)) setOpen(false);
     };
+    // Esc önce listeyi kapatır; içinde bulunduğu pencere (Sheet) açık kalır
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      setOpen(false);
+      trigger.current?.focus();
+    };
     document.addEventListener("pointerdown", onDown);
+    window.addEventListener("keydown", onEsc, true);
     list.current?.focus();
-    return () => document.removeEventListener("pointerdown", onDown);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("keydown", onEsc, true);
+    };
   }, [open]);
 
   const show = () => {
@@ -74,6 +86,7 @@ export function Select<T extends string>({ value, onChange, options, label, clas
       pick(hi);
     } else if (e.key === "Escape") {
       e.preventDefault();
+      // Pencere içindeyse yalnızca liste kapansın, pencere değil
       setOpen(false);
       trigger.current?.focus();
     } else if (e.key === "Tab") setOpen(false);

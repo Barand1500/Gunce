@@ -7,7 +7,9 @@ import { dateToIso, DateInput, Label, PeoplePicker, Segmented, TextArea, TextInp
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Project, ProjectStatus, User } from "@/server/types";
-import { MILESTONE_TEMPLATES, milestonesFromTemplate } from "../progress";
+import { milestonesFromTemplate } from "../progress";
+import { useSavedTemplates } from "../templates";
+import { TemplateChips } from "./template-chips";
 import { STATUS } from "./project-card";
 
 export type ProjectDraft = Pick<
@@ -54,7 +56,8 @@ export function ProjectForm({
   const [tried, setTried] = useState(false);
   /** İsteğe bağlı: aşamalar bir şablondan başlar, proje sayfasında düzenlenir */
   const [template, setTemplate] = useState<string>("");
-  const steps = MILESTONE_TEMPLATES.find((t) => t.id === template)?.steps ?? [];
+  const saved = useSavedTemplates();
+  const steps = saved.find((t) => t.id === template)?.steps ?? [];
   const startIso = dateToIso(start);
   const dueIso = dateToIso(due);
   // Önizleme: tarihler başlangıç–bitiş arasına yayılır (bitiş seçilmeden tarih gösterilmez)
@@ -173,25 +176,25 @@ export function ProjectForm({
 
       <div>
         <Label>Aşamalar (isteğe bağlı)</Label>
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Aşama şablonu">
-          {[{ id: "", label: "Sonra eklerim", emoji: "" }, ...MILESTONE_TEMPLATES].map((t) => (
+        <TemplateChips
+          selected={steps.length ? template : undefined}
+          onPick={(t) => setTemplate(t.id)}
+          before={
             <button
-              key={t.id || "none"}
               type="button"
-              aria-pressed={template === t.id}
-              onClick={() => setTemplate(t.id)}
+              aria-pressed={!steps.length}
+              onClick={() => setTemplate("")}
               className={cn(
                 "flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium transition-colors",
-                template === t.id
+                !steps.length
                   ? "border-primary bg-primary text-primary-foreground"
                   : "border-border bg-card text-muted-foreground hover:text-foreground",
               )}
             >
-              {t.emoji && <span aria-hidden>{t.emoji}</span>}
-              {t.label}
+              Sonra eklerim
             </button>
-          ))}
-        </div>
+          }
+        />
         {steps.length > 0 && (
           <ol className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
             {steps.map((st, i) => (

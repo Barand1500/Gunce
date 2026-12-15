@@ -5,6 +5,7 @@ import { CalendarRange, Eye, MessageCircle, Pause, Play, Sparkles } from "lucide
 import Link from "next/link";
 import { memo, useMemo } from "react";
 import { SCREENS } from "@/components/shell/nav";
+import { useModule } from "@/components/shell/shell-context";
 import { Avatar } from "@/components/ui/avatar";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Timeline } from "@/features/schedule/components/timeline";
@@ -102,6 +103,8 @@ function DayStrip({ userId, data, now }: { userId: string; data: LiveData; now: 
 
 export function LiveView({ data }: { data: LiveData }) {
   const now = useNow(data.now, 10_000);
+  // Çizelge kapalıysa (Ayarlar › Modüller) oraya giden bağlantılar yok
+  const scheduleOn = useModule("cizelge");
   const { presence, events, paused, setPaused } = useLivePresence(data.presence, data.activity, data.viewer.id);
   const userOf = (id: string) => data.users.find((u) => u.id === id)!;
   const counts = {
@@ -357,13 +360,15 @@ export function LiveView({ data }: { data: LiveData }) {
                     >
                       <MessageCircle className="size-4" /> Mesaj
                     </Link>
-                    <Link
-                      href="/cizelge"
-                      aria-label="Çizelge"
-                      className="grid size-9 place-items-center rounded-xl border border-border text-muted-foreground transition-colors hover:text-foreground"
-                    >
-                      <CalendarRange className="size-4" />
-                    </Link>
+                    {scheduleOn && (
+                      <Link
+                        href="/cizelge"
+                        aria-label="Çizelge"
+                        className="grid size-9 place-items-center rounded-xl border border-border text-muted-foreground transition-colors hover:text-foreground"
+                      >
+                        <CalendarRange className="size-4" />
+                      </Link>
+                    )}
                   </div>
                 </Card>
               </motion.div>
@@ -376,9 +381,11 @@ export function LiveView({ data }: { data: LiveData }) {
       <section className="hidden lg:block">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="font-display text-xl font-semibold tracking-tight">Bugünün çizelgesi</h2>
-          <Link href="/cizelge" className="text-sm font-medium text-primary hover:underline">
-            Çizelgeye git
-          </Link>
+          {scheduleOn && (
+            <Link href="/cizelge" className="text-sm font-medium text-primary hover:underline">
+              Çizelgeye git
+            </Link>
+          )}
         </div>
         <StillTimeline users={team} blocks={data.schedule} projects={data.projects} now={now} hourWidth={96} compact animateIn={false} />
       </section>

@@ -150,3 +150,25 @@ export async function passwordChangedAt(userId: string): Promise<string | null> 
   const acc = (await ctx.internalAdapter.findAccounts(userId)).find((a) => a.providerId === "credential");
   return acc ? new Date(acc.updatedAt).toISOString() : null;
 }
+
+/* ── E-posta değişikliği isteği (giriş adresini patron değiştirir) ── */
+
+const emailRequestSchema = z.object({
+  email: z.string().trim().toLowerCase().email("Geçerli bir e-posta yaz").max(191),
+  note: z.string().trim().max(240, "Not en fazla 240 karakter").optional(),
+});
+
+export async function requestEmailChange(input: unknown): Promise<Result> {
+  const block = await viewOnlyBlock();
+  if (block) return { ok: false, error: block };
+  const s = (await getSession())!;
+  const parsed = emailRequestSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Bilgiler geçersiz" };
+  const { email, note } = parsed.data;
+  if (email === s.user.email.toLowerCase()) return { ok: false, error: "Bu zaten şu anki adresin" };
+  if (s.user.role === "OWNER") return { ok: false, error: "Patron adresini Ekip sayfasındaki kendi kartından değiştirir" };
+  const { sendEmailRequest } = await import("./email-request");
+  const sent = await sendEmailRequest({ userId: s.user.id, name: s.user.name, current: s.user.email, next: email, note: note || undefined });
+  if (!sent) return { ok: false, error: "İsteği alacak bir patron bulunamadı" };
+  return { ok: true };
+}

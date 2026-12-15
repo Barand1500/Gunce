@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Check, Loader2, MapPin, Search } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Floating } from "@/components/ui/floating";
-import { useSettings } from "@/stores/settings";
+import { hoursFor, useSettings } from "@/stores/settings";
 import { cn } from "@/lib/utils";
 import { FortuneCard, NextUpCard, TasksCard } from "./sidebar-fun";
 
@@ -395,8 +395,9 @@ function WorkdayCard() {
   if (now) {
     const weekday = (now.getDay() + 6) % 7; // 0 = Pazartesi
     const m = now.getHours() * 60 + now.getMinutes();
-    const start = toMin(work.start);
-    const end = toMin(work.end);
+    const today = hoursFor(work, weekday); // Cumartesi gibi günlerin kendi saati olabilir
+    const start = toMin(today?.start ?? work.start);
+    const end = toMin(today?.end ?? work.end);
     const lunchS = toMin(work.lunchStart);
     const lunchE = lunchS + work.lunchMin;
     const fmt = (mins: number) => {
@@ -405,14 +406,14 @@ function WorkdayCard() {
       return h > 0 ? `${h} sa ${r} dk` : `${r} dk`;
     };
 
-    if (!work.days.includes(weekday)) {
+    if (!today) {
       icon = "🌴";
       title = "Bugün tatil";
       sub = "Keyfini çıkar";
     } else if (m < start) {
       icon = "☕";
       title = `Mesaiye ${fmt(start - m)}`;
-      sub = `${work.start} – ${work.end}`;
+      sub = `${today.start} – ${today.end}`;
     } else if (m >= end) {
       icon = "🌙";
       title = "Mesai bitti";

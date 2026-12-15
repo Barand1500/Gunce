@@ -22,11 +22,14 @@ type State = {
   closed: Record<string, string[]>;
   /** Şifrenin son değiştiği an (ms) */
   pwChanged: Record<string, number>;
+  /** Patrona iletilen e-posta değişikliği isteği (yeni adres + an) */
+  emailRequest: Record<string, { email: string; at: number }>;
   setIdentity: (userId: string, v: Partial<Identity>) => void;
   setPrefs: (userId: string, v: Prefs) => void;
   closeSessions: (userId: string, ids: string[]) => void;
   reopenSessions: (userId: string, ids: string[]) => void;
   markPassword: (userId: string, at: number) => void;
+  setEmailRequest: (userId: string, v: { email: string; at: number } | null) => void;
 };
 
 export const useAccount = create<State>()(
@@ -36,6 +39,7 @@ export const useAccount = create<State>()(
       prefs: {},
       closed: {},
       pwChanged: {},
+      emailRequest: {},
       setIdentity: (id, v) => set((s) => ({ identity: { ...s.identity, [id]: { ...s.identity[id], ...v } } })),
       setPrefs: (id, v) => set((s) => ({ prefs: { ...s.prefs, [id]: v } })),
       closeSessions: (id, ids) =>
@@ -43,6 +47,13 @@ export const useAccount = create<State>()(
       reopenSessions: (id, ids) =>
         set((s) => ({ closed: { ...s.closed, [id]: (s.closed[id] ?? []).filter((x) => !ids.includes(x)) } })),
       markPassword: (id, at) => set((s) => ({ pwChanged: { ...s.pwChanged, [id]: at } })),
+      setEmailRequest: (id, v) =>
+        set((s) => {
+          const next = { ...s.emailRequest };
+          if (v) next[id] = v;
+          else delete next[id];
+          return { emailRequest: next };
+        }),
     }),
     { name: "gunce-account", skipHydration: true },
   ),

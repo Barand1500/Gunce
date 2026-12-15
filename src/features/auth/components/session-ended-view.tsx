@@ -31,7 +31,6 @@ const dawnBg = {
 };
 /** Gece Kapadokya'sı: kayalar kararır, güneş ve balonlar uyur; pencerelerde ışık yanmaya devam eder */
 const nightRock = { "--sunset-4": "var(--night-rock)" } as React.CSSProperties;
-const sleepingScene = "[&>g:first-of-type]:hidden [&>g:not(:nth-of-type(2)):not(:first-of-type):not(:last-of-type)]:hidden";
 
 /**
  * Oturum süresi doldu: kilit ekranı gibi bir gece. Saat, uyuyan Güni, hatırlanan e-posta.
@@ -136,7 +135,7 @@ export function SessionEndedView() {
             animate={{ opacity: awake ? 0 : 1 }}
             transition={{ duration: 1.2 }}
           >
-            <Valley className="h-[36%]" style={nightRock} sceneClassName={sleepingScene} delay={0.2} />
+            <Valley className="h-[36%]" style={nightRock} night delay={0.2} />
           </motion.div>
           {awake && <Valley className="h-[36%]" delay={0.1} />}
         </>

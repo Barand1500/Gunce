@@ -1,12 +1,12 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Check, ImagePlus, Paperclip, Plus, Send, Sunset, Video, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Check, ImagePlus, Paperclip, PencilLine, Plus, Send, Video, X } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useShell } from "@/components/shell/shell-context";
 import { ColorDot } from "@/components/ui/badge";
 import { Sheet } from "@/components/ui/sheet";
-import { useDayDraft } from "@/features/day-close/use-day-draft";
+import { useChat } from "@/features/chat/store";
 import { useReportPrefill } from "@/features/desk/bridge";
 import { formatBytes } from "@/lib/format";
 import { cn, TIME_ZONE } from "@/lib/utils";
@@ -14,7 +14,10 @@ import type { Attachment } from "@/server/types";
 import { limitMb, useSettings } from "@/stores/settings";
 import { useWorkspace } from "@/stores/workspace";
 import { useViewOnly } from "@/components/shell/view-as";
+import { useDraftPrefs } from "../draft-prefs";
+import { useReportDraft } from "../use-report-draft";
 import { AttachmentPreview } from "./attachment-preview";
+import { DraftSuggestion } from "./composer/draft-suggestion";
 import { PaperPlaneFlight } from "./composer/paper-plane";
 
 /** Defter satır yüksekliği (px): yazı ve çizgiler aynı ritimde */
@@ -62,6 +65,7 @@ export function ReportComposer() {
   const paperRef = useRef<HTMLDivElement>(null);
   const startRef = useRef<{ x: number; y: number } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const textRef = useRef<HTMLTextAreaElement>(null);
 
   // Masam › "Rapora ekle": gelen not metni taslağın sonuna eklenir
   useEffect(
@@ -75,15 +79,64 @@ export function ReportComposer() {
     [],
   );
 
-  // "Günümden doldur": çizelge + görevlerden kural tabanlı taslak
-  const { draft } = useDayDraft();
-  const fillFromDay = () => {
-    if (!draft.lines.length) {
-      toast("Bugün için çizelgede ya da görevlerde kayıt yok", "info");
+  // ── "Raporu Günce yazsın": bugünün gerçek olaylarından kurşun kalem taslak ──
+  const viewOnly = useViewOnly();
+  const { draft, userId, today } = useReportDraft();
+  const pref = useDraftPrefs((s) => s.byUser[userId]);
+  const setDraftOff = useDraftPrefs((s) => s.setOff);
+  const dismissDraft = useDraftPrefs((s) => s.dismiss);
+  /** Alttaki düğmeyle istendi (tercih kapalı olsa da çıkar) */
+  const [draftAsked, setDraftAsked] = useState(false);
+  /** Bu açılışta kapatıldı / kullanıldı */
+  const [draftClosed, setDraftClosed] = useState(false);
+
+  // Taslağın kaynakları ve tercih tarayıcıdan yüklensin (sohbet yalnızca Sohbet sayfasında yükleniyor)
+  useEffect(() => {
+    if (!open) return;
+    void useDraftPrefs.persist.rehydrate();
+    if (!useChat.persist.hasHydrated()) void useChat.persist.rehydrate();
+  }, [open]);
+
+  const autoDraft = !viewOnly.on && !pref?.off && pref?.dismissed !== today;
+  const showDraft = draft.lines.length > 0 && (draftAsked || (autoDraft && !draftClosed && !text.trim()));
+
+  const applyDraft = (body: string, ids: string[]) => {
+    setText((cur) => (cur.trim() ? `${cur.trim()}\n\n${body}` : body));
+    setPicked((cur) => [...new Set([...cur, ...ids.filter((id) => projects.some((p) => p.id === id))])]);
+    setDraftAsked(false);
+    setDraftClosed(true);
+  };
+  const closeDraft = () => {
+    setDraftAsked(false);
+    setDraftClosed(true);
+    // "Kendim yazacağım": bugün bir daha kendiliğinden çıkmaz (bakış modunda tercih yazılmaz)
+    if (!viewOnly.on) dismissDraft(userId, today);
+  };
+  const rememberDraft = (on: boolean) => {
+    setDraftOff(userId, !on);
+    if (!on) {
+      setDraftAsked(false);
+      setDraftClosed(true);
+      toast("Taslak artık kendiliğinden çıkmayacak. İstersen alttaki kalemle açarsın.", "info");
+    } else toast("Taslak her gün önerilecek", "success");
+  };
+  const toggleDraft = () => {
+    if (showDraft) {
+      setDraftAsked(false);
+      setDraftClosed(true);
       return;
     }
-    setText((cur) => (cur.trim() ? `${cur.trim()}\n${draft.text}` : draft.text));
-    setPicked((cur) => [...new Set([...cur, ...draft.projectIds.filter((id) => projects.some((p) => p.id === id))])]);
+    if (!draft.lines.length) {
+      toast("Bugün Günce'de henüz bir iz yok; taslak çıkacak bir şey olmadı", "info");
+      return;
+    }
+    setDraftAsked(true);
+  };
+  /** Defter kapanınca taslak durumu sıfırlanır: bir sonraki açılışta yeniden değerlendirilir */
+  const closeSheet = () => {
+    setDraftAsked(false);
+    setDraftClosed(false);
+    setOpen(false);
   };
 
   const addFiles = (list: FileList | File[]) => {
@@ -128,14 +181,13 @@ export function ReportComposer() {
     reset();
   };
 
-  const viewOnly = useViewOnly();
   const submit = () => {
     if (!text.trim() || folding) return;
     // Bakış modunda rapor gönderilmez (defter açık kalır, yazı kaybolmaz)
     if (viewOnly.guard()) return;
     if (reduce) {
       commit();
-      setOpen(false);
+      closeSheet();
       toast("Raporun yola çıktı ✈️");
       return;
     }
@@ -151,7 +203,7 @@ export function ReportComposer() {
     if (!folding) return;
     setFolding(false);
     commit();
-    setOpen(false);
+    closeSheet();
     setFlight(startRef.current);
   };
 
@@ -159,6 +211,17 @@ export function ReportComposer() {
     setFlight(null);
     toast("Raporun yola çıktı ✈️");
   }, [toast]);
+
+  // Taslak açıkken defterin boş satırları kısalır (sayfa uzamasın)
+  const minRows = showDraft ? 3 : 7;
+
+  // Yazı alanı içeriğe göre uzar (taslaktan ya da Masam'dan gelen metin dahil)
+  useLayoutEffect(() => {
+    const el = textRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(Math.max(el.scrollHeight, LINE * minRows), LINE * 14)}px`;
+  }, [text, minRows, open]);
 
   const date = new Date(now);
   const weekday = date.toLocaleDateString("tr-TR", { weekday: "long", timeZone: TIME_ZONE });
@@ -168,7 +231,7 @@ export function ReportComposer() {
     <>
       <Sheet
         open={open}
-        onClose={() => (folding ? finishFold() : setOpen(false))}
+        onClose={() => (folding ? finishFold() : closeSheet())}
         className="h-[92dvh] overflow-visible border-0 bg-transparent shadow-none! lg:h-auto lg:max-w-2xl"
       >
         <motion.div
@@ -234,7 +297,7 @@ export function ReportComposer() {
                   <p className="font-serif text-lg text-paper-ink/80 italic">{dayMonth}</p>
                 </div>
                 <button
-                  onClick={() => setOpen(false)}
+                  onClick={closeSheet}
                   aria-label="Kapat"
                   className="-mt-1 -mr-2 grid size-9 shrink-0 place-items-center rounded-full text-paper-ink/50 transition-colors hover:bg-paper-line/60 hover:text-paper-ink"
                 >
@@ -242,15 +305,26 @@ export function ReportComposer() {
                 </button>
               </div>
 
+              {/* Günce'nin kurşun kalem taslağı (isteğe bağlı) */}
+              <AnimatePresence initial={false}>
+                {showDraft && (
+                  <DraftSuggestion
+                    key={today}
+                    draft={draft}
+                    remember={viewOnly.on ? null : !pref?.off}
+                    onUse={applyDraft}
+                    onDismiss={closeDraft}
+                    onRemember={rememberDraft}
+                  />
+                )}
+              </AnimatePresence>
+
               {/* Yazı alanı: çizgilerin üstüne yazılır */}
               <textarea
                 autoFocus
                 value={text}
-                onChange={(e) => {
-                  setText(e.target.value);
-                  e.target.style.height = "auto";
-                  e.target.style.height = `${Math.min(Math.max(e.target.scrollHeight, LINE * 7), LINE * 14)}px`;
-                }}
+                ref={textRef}
+                onChange={(e) => setText(e.target.value)}
                 onPaste={(e) => {
                   if (e.clipboardData.files.length) {
                     e.preventDefault();
@@ -260,13 +334,13 @@ export function ReportComposer() {
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) submit();
                 }}
-                placeholder="Neler yaptın, nerede kaldın? Yazmaya başla…"
+                placeholder={showDraft ? "Ya da kendin yaz…" : "Neler yaptın, nerede kaldın? Yazmaya başla…"}
                 aria-label="Bugünkü rapor"
-                rows={7}
+                rows={minRows}
                 className="mt-4 w-full flex-1 resize-none bg-transparent text-[15.5px] text-paper-ink outline-none placeholder:text-paper-ink/35 lg:flex-none"
                 style={{
                   lineHeight: `${LINE}px`,
-                  minHeight: LINE * 7,
+                  minHeight: LINE * minRows,
                   backgroundImage: `linear-gradient(to bottom, transparent ${LINE - 1}px, var(--paper-line) ${LINE - 1}px)`,
                   backgroundSize: `100% ${LINE}px`,
                   backgroundPosition: "0 -5px",
@@ -391,12 +465,17 @@ export function ReportComposer() {
                   <Paperclip className="size-5" />
                 </button>
                 <button
-                  onClick={fillFromDay}
-                  className="ml-1 flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-primary decoration-primary/40 underline-offset-4 transition-colors hover:bg-primary/10 hover:underline"
+                  onClick={toggleDraft}
+                  aria-pressed={showDraft}
+                  title="Bugün Günce'de olanlardan bir taslak"
+                  className={cn(
+                    "ml-1 flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-primary decoration-primary/40 underline-offset-4 transition-colors hover:bg-primary/10 hover:underline",
+                    showDraft && "bg-primary/10",
+                  )}
                 >
-                  <Sunset className="size-4" />
-                  <span className="hidden sm:inline">Günümden doldur</span>
-                  <span className="sm:hidden">Doldur</span>
+                  <PencilLine className="size-4" />
+                  <span className="hidden sm:inline">{"Günce'nin taslağı"}</span>
+                  <span className="sm:hidden">Taslak</span>
                 </button>
                 <div className="flex-1" />
                 <kbd className="mr-2 hidden rounded border border-paper-edge px-1.5 py-0.5 font-mono text-[10px] text-paper-ink/45 lg:inline">

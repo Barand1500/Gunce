@@ -1,7 +1,7 @@
 "use client";
 
-import { Download, History, Search } from "lucide-react";
-import { useMemo, useState } from "react";
+import { ChevronLeft, ChevronRight, Download, History, Search } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { useNow } from "@/hooks/use-now";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { useAudit, type AuditEntry } from "@/stores/audit";
 import { GROUP_OF, GROUPS, ICON, dayHeader, timeOf, toCsv, toneOf, VERB, type AuditGroup } from "../describe";
 
-const PAGE = 60;
+const PAGE = 25;
 
 /** Ayarlar › İşlem geçmişi — kim, neyi, ne zaman değiştirdi (yalnızca patron görür). */
 export function AuditLog({ now }: { now: string }) {
@@ -20,7 +20,8 @@ export function AuditLog({ now }: { now: string }) {
   const [who, setWho] = useState("all");
   const [group, setGroup] = useState<AuditGroup | "all">("all");
   const [q, setQ] = useState("");
-  const [limit, setLimit] = useState(PAGE);
+  const [page, setPage] = useState(1);
+  const top = useRef<HTMLDivElement>(null);
 
   const name = (id: string) => people[id] ?? (id === "sistem" ? "Sistem" : "Bilinmeyen kişi");
 
@@ -50,16 +51,24 @@ export function AuditLog({ now }: { now: string }) {
     );
   }, [entries, who, group, q, people]);
 
+  const pages = Math.max(1, Math.ceil(filtered.length / PAGE));
+  const current = Math.min(page, pages);
+  const go = (n: number) => {
+    setPage(n);
+    const el = top.current;
+    if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
   const days = useMemo(() => {
     const out: { label: string; items: AuditEntry[] }[] = [];
-    for (const e of filtered.slice(0, limit)) {
+    for (const e of filtered.slice((current - 1) * PAGE, current * PAGE)) {
       const label = dayHeader(e.at, clock);
       const last = out.at(-1);
       if (last?.label === label) last.items.push(e);
       else out.push({ label, items: [e] });
     }
     return out;
-  }, [filtered, limit, clock]);
+  }, [filtered, current, clock]);
 
   const download = () => {
     const blob = new Blob([toCsv(filtered, name)], { type: "text/csv;charset=utf-8" });
@@ -72,7 +81,7 @@ export function AuditLog({ now }: { now: string }) {
   };
 
   return (
-    <div className="space-y-5" data-audit-log>
+    <div ref={top} className="scroll-mt-24 space-y-5" data-audit-log>
       <div className="grid gap-2 sm:grid-cols-[1fr_1fr] xl:grid-cols-[1.4fr_1fr_1fr_auto]">
         <label className="relative flex h-11 items-center rounded-xl border border-input bg-card/70 transition-colors focus-within:border-primary sm:col-span-2 xl:col-span-1">
           <Search className="ml-3.5 size-4 shrink-0 text-muted-foreground" />
@@ -80,20 +89,15 @@ export function AuditLog({ now }: { now: string }) {
             value={q}
             onChange={(e) => {
               setQ(e.target.value);
-              setLimit(PAGE);
+              setPage(1);
             }}
             placeholder="Kayıtlarda ara…"
             aria-label="Kayıtlarda ara"
             className="h-full w-full bg-transparent px-3 text-sm outline-none placeholder:text-muted-foreground"
           />
         </label>
-        <Select label="Kişi" value={who} onChange={(v) => (setWho(v), setLimit(PAGE))} options={personOptions} />
-        <Select
-          label="İşlem türü"
-          value={group}
-          onChange={(v) => (setGroup(v), setLimit(PAGE))}
-          options={groupOptions}
-        />
+        <Select label="Kişi" value={who} onChange={(v) => (setWho(v), setPage(1))} options={personOptions} />
+        <Select label="İşlem türü" value={group} onChange={(v) => (setGroup(v), setPage(1))} options={groupOptions} />
         <Button
           variant="outline"
           onClick={download}
@@ -136,17 +140,97 @@ export function AuditLog({ now }: { now: string }) {
               </ol>
             </section>
           ))}
-          {filtered.length > limit && (
-            <div className="text-center">
-              <Button variant="ghost" size="sm" onClick={() => setLimit((l) => l + PAGE)}>
-                Daha fazla göster ({filtered.length - limit})
-              </Button>
-            </div>
-          )}
+          {pages > 1 && <Pager page={current} pages={pages} total={filtered.length} onChange={go} />}
         </div>
       )}
-
     </div>
+  );
+}
+
+/** 1 … 4 5 6 … 12 gibi kısa sayfa dizisi */
+function pageList(page: number, pages: number): (number | "…")[] {
+  const keep = new Set([1, pages, page - 1, page, page + 1].filter((n) => n >= 1 && n <= pages));
+  const out: (number | "…")[] = [];
+  let prev = 0;
+  for (const n of [...keep].sort((a, b) => a - b)) {
+    if (n - prev === 2) out.push(n - 1);
+    else if (n - prev > 2) out.push("…");
+    out.push(n);
+    prev = n;
+  }
+  return out;
+}
+
+function Pager({
+  page,
+  pages,
+  total,
+  onChange,
+}: {
+  page: number;
+  pages: number;
+  total: number;
+  onChange: (n: number) => void;
+}) {
+  const from = (page - 1) * PAGE + 1;
+  const to = Math.min(total, page * PAGE);
+  const arrow =
+    "grid size-9 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-35";
+  return (
+    <nav
+      aria-label="İşlem geçmişi sayfaları"
+      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border/70 pt-4"
+    >
+      <p className="text-xs text-muted-foreground tabular-nums">
+        <span className="font-semibold text-foreground">
+          {from}–{to}
+        </span>{" "}
+        / {total} kayıt
+      </p>
+      <div className="flex items-center gap-0.5">
+        <button
+          type="button"
+          aria-label="Önceki sayfa"
+          className={arrow}
+          disabled={page === 1}
+          onClick={() => onChange(page - 1)}
+        >
+          <ChevronLeft className="size-4" />
+        </button>
+        {pageList(page, pages).map((n, i) =>
+          n === "…" ? (
+            <span key={`gap-${i}`} className="w-6 text-center text-xs text-muted-foreground">
+              …
+            </span>
+          ) : (
+            <button
+              key={n}
+              type="button"
+              aria-label={`Sayfa ${n}`}
+              aria-current={n === page ? "page" : undefined}
+              onClick={() => onChange(n)}
+              className={cn(
+                "grid h-9 min-w-9 place-items-center rounded-full px-2 text-sm tabular-nums transition-colors",
+                n === page
+                  ? "bg-foreground font-semibold text-background"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground",
+              )}
+            >
+              {n}
+            </button>
+          ),
+        )}
+        <button
+          type="button"
+          aria-label="Sonraki sayfa"
+          className={arrow}
+          disabled={page === pages}
+          onClick={() => onChange(page + 1)}
+        >
+          <ChevronRight className="size-4" />
+        </button>
+      </div>
+    </nav>
   );
 }
 

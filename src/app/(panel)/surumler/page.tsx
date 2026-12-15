@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ReleasesView } from "@/features/releases/components/releases-view";
+import { requireModule } from "@/server/modules";
 import { getBoard, getChat } from "@/server/repo";
 
 export const metadata: Metadata = { title: "Sürüm notları" };
@@ -25,6 +26,8 @@ export default function Page() {
 }
 
 async function Content() {
+  // Modül kapalıysa sayfa açılmaz (Ayarlar › Modüller)
+  await requireModule("surumler");
   const [board, chat] = await Promise.all([getBoard(), getChat()]);
   return <ReleasesView data={{ ...board, chat }} />;
 }

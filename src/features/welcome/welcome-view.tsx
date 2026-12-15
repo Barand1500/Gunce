@@ -5,7 +5,7 @@ import { useTheme } from "next-themes";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AvatarArt } from "@/components/avatars/avatar-art";
-import { ANIMAL_AVATARS, FORMAL_AVATARS, HUMAN_AVATARS, avatarById } from "@/components/avatars/presets";
+import { ANIMAL_AVATARS, DEV_AVATARS, FORMAL_AVATARS, HUMAN_AVATARS, avatarById } from "@/components/avatars/presets";
 import { GunceLogo } from "@/components/brand/gunce-logo";
 import { useIntroReady, useMounted } from "@/components/brand/intro";
 import { Button } from "@/components/ui/button";
@@ -29,6 +29,7 @@ const MOOD: Record<Step, Mood> = { merhaba: "wave", yuz: "happy", goz: "wink", h
 
 const SHELVES = [
   { id: "insan", label: "İnsanlar", items: HUMAN_AVATARS },
+  { id: "yazilim", label: "Yazılımcılar", items: DEV_AVATARS },
   { id: "hayvan", label: "Hayvanlar", items: ANIMAL_AVATARS },
   { id: "resmi", label: "Resmî", items: FORMAL_AVATARS },
 ];

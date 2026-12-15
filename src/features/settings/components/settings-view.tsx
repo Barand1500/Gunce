@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { BellRing, Building2, Clock, HardDrive, History, LockKeyhole, Mail, Pencil } from "lucide-react";
+import { BellRing, Blocks, Building2, Clock, HardDrive, History, LockKeyhole, Mail, Pencil } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 import { GunceMark } from "@/components/brand/gunce-logo";
@@ -10,11 +10,13 @@ import { Avatar } from "@/components/ui/avatar";
 import { Card } from "@/components/ui/card";
 import { AuditLog } from "@/features/audit/components/audit-log";
 import { formatBytes } from "@/lib/format";
+import { MODULE_IDS } from "@/lib/modules";
 import { cn } from "@/lib/utils";
-import type { FileItem, Project } from "@/server/types";
+import type { FileItem, Project, User } from "@/server/types";
 import { GB, idleLabel, useSettings } from "@/stores/settings";
 import { CompanyTab, LOGO_INPUT_ID } from "./company-tab";
 import { EmailTab } from "./email-tab";
+import { ModulesTab } from "./modules-tab";
 import { NotifyTab } from "./notify-tab";
 import { OrbitHero, SavedInk, dayPhrase, dayRange } from "./parts";
 import { SecurityTab } from "./security-tab";
@@ -29,7 +31,7 @@ import { WorkTab } from "./work-tab";
  * TODO(Aşama 7): `Setting` tablosuna yazılacak, SMTP şifresi şifrelenerek saklanacak.
  */
 
-type TabId = "sirket" | "mesai" | "hatirlatma" | "eposta" | "depolama" | "guvenlik" | "gecmis";
+type TabId = "sirket" | "moduller" | "mesai" | "hatirlatma" | "eposta" | "depolama" | "guvenlik" | "gecmis";
 
 /** Eski adresler (?sekme=subeler …) yeni bölüme gider; profil artık Hesabım'da */
 const ALIAS: Record<string, { tab: TabId; section?: string }> = {
@@ -37,14 +39,15 @@ const ALIAS: Record<string, { tab: TabId; section?: string }> = {
   raporlar: { tab: "hatirlatma", section: "raporlar" },
 };
 
-/** nevIds: Nevşehir şubesindeki kişiler; diğerleri Antalya */
-type Props = { files: FileItem[]; projects: Project[]; now: string; nevIds: string[] };
+/** people: şubelerin kişileri (şube kimliğiyle) */
+type Props = { files: FileItem[]; projects: Project[]; now: string; people: User[] };
 
-export function SettingsView({ files, projects, now, nevIds }: Props) {
+export function SettingsView({ files, projects, now, people }: Props) {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
-  const { viewer, users } = useShell();
+  const { viewer, users, modules } = useShell();
+  const modulesOn = MODULE_IDS.filter((id) => modules[id]).length;
   const isOwner = viewer.role === "OWNER";
 
   const company = useSettings((s) => s.company);
@@ -52,21 +55,50 @@ export function SettingsView({ files, projects, now, nevIds }: Props) {
   const reminder = useSettings((s) => s.reminder);
   const smtp = useSettings((s) => s.smtp);
   const storage = useSettings((s) => s.storage);
-  const antalya = useSettings((s) => s.antalya);
+  const branches = useSettings((s) => s.branches);
   const idleMin = useSettings((s) => s.security.idleMin);
   const { used } = useStorageUse(files);
   const pct = Math.min(100, (used / (Math.max(storage.quotaGb, 1) * GB)) * 100);
   const pctText = `%${pct.toFixed(pct < 1 ? 1 : 0)}`;
 
   const hours = `${work.start}–${work.end}`;
-  const nevPeople = users.filter((u) => nevIds.includes(u.id)).map((u) => u.name);
-  const antPeople = users.filter((u) => !nevIds.includes(u.id)).map((u) => u.name);
-  const nev = nevPeople.length;
-  const ant = antPeople.length;
+  /** Tepedeki iki şube bilgisi: ilk iki şube; fazlası varsa ikincinin altında "+N şube" */
+  const branchFact = (i: number) => {
+    const b = branches[i];
+    if (!b)
+      return {
+        icon: Building2,
+        label: "Şube",
+        value: "Şube ekle",
+        sub: "Her şubenin kendi müdürü ve saatleri",
+        onClick: () => go("sirket", "subeler"),
+      };
+    const n = people.filter((u) => u.branchId === b.id).length;
+    const more = i === 1 && branches.length > 2 ? ` · +${branches.length - 2} şube` : "";
+    return {
+      icon: Building2,
+      label: b.name,
+      value: b.line || `${b.icon} Şube`,
+      sub: `${n} kişi${b.hours ? ` · ${b.hours.start}–${b.hours.end}` : ""}${more}`,
+      onClick: () => go("sirket", "subeler"),
+    };
+  };
 
   const TABS: { id: TabId; label: string; icon: typeof Building2; sub: string; owner?: boolean }[] = [
-    { id: "sirket", label: "Şirket ve şubeler", icon: Building2, sub: company.name || "—" },
-    { id: "mesai", label: "Çalışma saatleri", icon: Clock, sub: `${hours} · ${dayRange(work.days)}` },
+    { id: "sirket", label: "Şirket ve şubeler", icon: Building2, sub: `${company.name || "—"} · ${branches.length} şube` },
+    {
+      id: "moduller",
+      label: "Modüller",
+      icon: Blocks,
+      sub: modulesOn === MODULE_IDS.length ? "Hepsi açık" : `${modulesOn}/${MODULE_IDS.length} açık`,
+      owner: true,
+    },
+    {
+      id: "mesai",
+      label: "Çalışma saatleri",
+      icon: Clock,
+      sub: `${hours} · ${dayRange(work.days)}${Object.values(work.exceptions ?? {}).some(Boolean) ? " · özel günler" : ""}`,
+    },
     {
       id: "hatirlatma",
       label: "Hatırlatma ve raporlar",
@@ -170,13 +202,7 @@ export function SettingsView({ files, projects, now, nevIds }: Props) {
         }
         subtitle={<p className="text-sm text-muted-foreground">{company.slogan || "Slogan yok"}</p>}
         left={[
-          {
-            icon: Building2,
-            label: "Nevşehir",
-            value: "Yazılım ekibi",
-            sub: `${nev} kişi · açık`,
-            onClick: () => go("sirket", "subeler"),
-          },
+          branchFact(0),
           { icon: Clock, label: "Mesai", value: hours, sub: `${dayRange(work.days)} · öğle ${work.lunchMin || 0} dk`, onClick: () => go("mesai") },
           {
             icon: BellRing,
@@ -187,13 +213,7 @@ export function SettingsView({ files, projects, now, nevIds }: Props) {
           },
         ]}
         right={[
-          {
-            icon: Building2,
-            label: "Antalya",
-            value: "Satış ekibi",
-            sub: `${ant} kişi · satış modülü ${antalya ? "açık" : "kapalı"}`,
-            onClick: () => go("sirket", "subeler"),
-          },
+          branchFact(1),
           {
             icon: HardDrive,
             label: "Depolama",
@@ -285,7 +305,8 @@ export function SettingsView({ files, projects, now, nevIds }: Props) {
               exit={{ opacity: 0, y: -4 }}
               transition={{ duration: 0.18 }}
             >
-              {tab === "sirket" && <CompanyTab nev={nevPeople} ant={antPeople} />}
+              {tab === "sirket" && <CompanyTab people={people} />}
+              {tab === "moduller" && isOwner && <ModulesTab />}
               {tab === "mesai" && <WorkTab />}
               {tab === "hatirlatma" && <NotifyTab />}
               {tab === "eposta" && <EmailTab />}

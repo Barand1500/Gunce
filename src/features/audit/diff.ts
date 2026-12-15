@@ -149,6 +149,13 @@ export function settingsDiff(section: string, prev: Record<string, unknown>, nex
     if (ch("lunchStart") || ch("lunchMin"))
       d.push(`Öğle arası: ${prev.lunchStart} (${prev.lunchMin} dk) → ${next.lunchStart} (${next.lunchMin} dk)`);
     if (ch("days")) d.push(`Çalışma günleri: ${dayList(next.days as number[])}`);
+    if (ch("exceptions")) {
+      const ex = (next.exceptions ?? {}) as Record<string, { start: string; end: string } | undefined>;
+      const list = Object.entries(ex)
+        .filter(([, h]) => h)
+        .map(([k, h]) => `${DAYS[Number(k)]} ${h!.start}–${h!.end}`);
+      d.push(list.length ? `Özel günler: ${list.join(", ")}` : "Özel gün saatleri kaldırıldı");
+    }
   } else if (section === "storage") {
     if (ch("quotaGb")) d.push(`Kota: ${prev.quotaGb} GB → ${next.quotaGb} GB`);
     if (ch("fileMb")) d.push(`Dosya sınırı: ${prev.fileMb} MB → ${next.fileMb} MB`);

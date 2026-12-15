@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { MasamView } from "@/features/desk/components/masam-view";
+import { requireModule } from "@/server/modules";
 
 export const metadata: Metadata = { title: "Masam" };
 
@@ -8,5 +10,15 @@ export const metadata: Metadata = { title: "Masam" };
  * TODO(Aşama 1): `DeskItem` tablosundan, yalnızca oturumdaki kişinin kayıtları okunacak.
  */
 export default function DeskPage() {
+  return (
+    <Suspense fallback={null}>
+      <Gate />
+    </Suspense>
+  );
+}
+
+/** Modül kapalıysa sayfa açılmaz (Ayarlar › Modüller) */
+async function Gate() {
+  await requireModule("masam");
   return <MasamView />;
 }

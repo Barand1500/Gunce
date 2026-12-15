@@ -155,13 +155,7 @@ export function partOf(n: number) {
 
 /* ─── Şablonlar ─────────────────────────────────────────── */
 
-export type MilestoneTemplate = { id: string; label: string; emoji: string; steps: string[] };
-
-export const MILESTONE_TEMPLATES: MilestoneTemplate[] = [
-  { id: "yazilim", label: "Yazılım", emoji: "🧩", steps: ["Analiz", "Tasarım", "Geliştirme", "Test", "Yayın"] },
-  { id: "web", label: "Web sitesi", emoji: "🌐", steps: ["Keşif", "Tasarım", "İçerik", "Geliştirme", "Yayın"] },
-  { id: "mobil", label: "Mobil uygulama", emoji: "📱", steps: ["MVP", "Beta", "Mağaza hazırlığı", "Yayın"] },
-];
+// Hazır şablon yok: şirket kendi şablonlarını kaydeder (bkz. ./templates.ts)
 
 /** Şablon adımlarını başlangıç–bitiş arasına eşit aralıklarla yayar. */
 export function milestonesFromTemplate(steps: string[], startIso: string, dueIso: string, seed = Date.now()) {

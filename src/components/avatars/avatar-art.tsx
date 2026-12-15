@@ -1,5 +1,5 @@
 import { AnimalArt } from "./animal-art";
-import type { AvatarSpec, HumanSpec } from "./presets";
+import type { AvatarSpec, HumanSpec, Outfit } from "./presets";
 
 /** Hazır avatar: insan ya da hayvan çizimi. */
 export function AvatarArt({ spec, className, title }: { spec: AvatarSpec; className?: string; title?: string }) {
@@ -34,6 +34,12 @@ function HumanArt({ spec, className, title }: { spec: HumanSpec; className?: str
       )}
       {s === "bob" && <path d="M22.5 40C21 21 30 15 40 15s19 6 17.5 25l.5 10c-6 3-11 1-12-3H34c-1 4-6 6-12 3z" fill={hair} />}
       {s === "bun" && <circle cx="40" cy="13" r="6.5" fill={hair} />}
+      {s === "manbun" && (
+        <>
+          <circle cx="40" cy="14.4" r="5.3" fill={hair} />
+          <path d="M35.6 17.6q4.4 2 8.8 0" stroke="black" strokeOpacity="0.22" strokeWidth="1.6" fill="none" strokeLinecap="round" />
+        </>
+      )}
       {s === "ponytail" && <path d="M53 25c11 0 13 15 9 27-2 5-6 4-5-2 2-8 1-16-5-19z" fill={hair} />}
       {s === "afro" && <circle cx="40" cy="31" r="23" fill={hair} />}
       {hijab && <path d="M17 82c-1-18 2-26 7-32-5-10-3-35 16-36 19 1 21 26 16 36 5 6 8 14 7 32z" fill={hat} />}
@@ -42,14 +48,24 @@ function HumanArt({ spec, className, title }: { spec: HumanSpec; className?: str
       <path d="M12 82c0-16 12-24 28-24s28 8 28 24z" fill={spec.shirt} />
       <path d="M12 82c0-16 12-24 28-24s28 8 28 24z" fill="black" opacity="0.06" />
       {formal && <Formal neck={formal.neck} color={formal.color} hijab={hijab} />}
+      {spec.outfit && <OutfitUnder outfit={spec.outfit} color={spec.shirt} />}
       {!hijab && (
         <>
           <path d="M34.5 46h11v8.5c-3.6 3.4-7.4 3.4-11 0z" fill={skin} />
           <path d="M34.5 46h11v4c-3.6 2.4-7.4 2.4-11 0z" fill="black" opacity="0.08" />
-          {!formal && (
+          {!formal && !spec.outfit && (
             <path d="M33 58.6 40 65l7-6.4" fill="none" stroke="white" strokeOpacity="0.55" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
           )}
         </>
+      )}
+      {spec.outfit && <OutfitOver outfit={spec.outfit} color={spec.shirt} />}
+      {has("headphones-neck") && (
+        <g>
+          <path d="M28.5 55.5c2.5 6.5 20.5 6.5 23 0" stroke={ink} strokeWidth="2.6" fill="none" strokeLinecap="round" />
+          <rect x="23.6" y="51.4" width="7.2" height="9.4" rx="3.4" fill="var(--chart-1)" transform="rotate(-24 27.2 56.1)" />
+          <rect x="49.2" y="51.4" width="7.2" height="9.4" rx="3.4" fill="var(--chart-1)" transform="rotate(24 52.8 56.1)" />
+          <rect x="23.6" y="51.4" width="7.2" height="9.4" rx="3.4" fill="black" opacity="0.14" transform="rotate(-24 27.2 56.1)" />
+        </g>
       )}
       {formal?.neck === "pearl" && (
         <g fill="white">
@@ -115,7 +131,33 @@ function HumanArt({ spec, className, title }: { spec: HumanSpec; className?: str
         </>
       )}
 
+      {s === "quiff" && (
+        <>
+          <path d="M24 37C22.5 25 27 18 33 15.5 36 11 46 10 50.5 13.5 55.5 16.5 58 25 56 37 55 31 52.5 27 48.5 25.5 43 28 33.5 28 28.5 26.5 26.3 29 24.8 32.5 24 37z" fill={hair} />
+          <path d="M35 16.4q6-3.2 12.4-1" stroke="white" strokeOpacity="0.22" strokeWidth="1.6" fill="none" strokeLinecap="round" />
+        </>
+      )}
+      {s === "undercut" && (
+        <>
+          <path d="M24.6 36c-.1-11.5 6.9-17.5 15.4-17.5S55.5 24.5 55.4 36c-4.4-6-9.4-7.5-15.4-7.5S29 30 24.6 36z" fill={hair} opacity="0.42" />
+          <path d="M27.4 29.5c-1.4-10 5-15.6 13.4-15.6s14.4 5 12.8 15.2c-3.6-3.6-8-5-13.2-5s-9.6 1.6-13 5.4z" fill={hair} />
+          <path d="M33 18.6q6-2.4 12.6.2" stroke="white" strokeOpacity="0.2" strokeWidth="1.4" fill="none" strokeLinecap="round" />
+        </>
+      )}
+      {s === "manbun" && (
+        <>
+          <path d="M24.5 35.5c-.8-12 6.5-18.5 15.5-18.5S56.3 23.5 55.5 35.5c-2.5-5.5-8-8.6-15.5-8.6S27 30 24.5 35.5z" fill={hair} />
+          <path d="M31 22.6q4-3 9-3.2M42 19.6q5 .4 8.6 3.6" stroke="black" strokeOpacity="0.16" strokeWidth="1.1" fill="none" strokeLinecap="round" />
+        </>
+      )}
+      {s === "messy" && (
+        <path d="M24 37c-2-12 3-19.5 9-21.5l2.2 2.4 2.6-4.6 3.4 3 3.8-3.6 1.6 4 5.2-1.4c4.4 4 6 11 4.2 21.7-1-6-3.5-9.5-8-11-5 3.5-15 3.5-20.5 1.5-1.9 2.5-2.9 5.5-3.5 9.5z" fill={hair} />
+      )}
+
       {/* ── Sakal (ağızdan önce) ── */}
+      {has("stubble") && (
+        <path d="M25.6 40.5c.8 9.6 7 14.8 14.4 14.8S53.6 50.1 54.4 40.5c-2.3 5.4-7 7.8-14.4 7.8S27.9 45.9 25.6 40.5z" fill={hair} opacity="0.3" />
+      )}
       {has("beard") && <path d="M24.8 39c0 12.5 7 17.8 15.2 17.8S55.2 51.5 55.2 39c-2 6.5-6.5 9.6-15.2 9.6S26.8 45.5 24.8 39z" fill={hair} />}
 
       {/* ── Yüz ── */}
@@ -183,7 +225,91 @@ function HumanArt({ spec, className, title }: { spec: HumanSpec; className?: str
         </>
       )}
       {has("earring") && <circle cx="24.6" cy="43.8" r="1.4" fill="var(--sunset-3)" />}
+      {has("earbuds") && (
+        <g fill="white" stroke="white" strokeLinecap="round">
+          <circle cx="24.4" cy="39.4" r="1.9" stroke="none" />
+          <path d="M24.4 41v3.6" strokeWidth="1.3" fill="none" />
+          <circle cx="55.6" cy="39.4" r="1.9" stroke="none" />
+          <path d="M55.6 41v3.6" strokeWidth="1.3" fill="none" />
+        </g>
+      )}
     </svg>
+  );
+}
+
+
+/** Gündelik kıyafetin boyundan ÖNCE çizilen kısmı: kapüşon, oduncu gömleğinin ekoseleri. */
+function OutfitUnder({ outfit, color }: { outfit: Outfit; color: string }) {
+  if (outfit === "hoodie")
+    return (
+      <g>
+        <path d="M24.5 62.5c1-6.4 7.2-10.2 15.5-10.2s14.5 3.8 15.5 10.2c-3.6 3.2-8.4 4.6-15.5 4.6s-11.9-1.4-15.5-4.6z" fill={color} />
+        <path d="M24.5 62.5c1-6.4 7.2-10.2 15.5-10.2s14.5 3.8 15.5 10.2c-3.6 3.2-8.4 4.6-15.5 4.6s-11.9-1.4-15.5-4.6z" fill="white" opacity="0.1" />
+        <path d="M27.5 62.2c3 2 7 3 12.5 3s9.5-1 12.5-3" stroke="black" strokeOpacity="0.2" strokeWidth="1.2" fill="none" strokeLinecap="round" />
+      </g>
+    );
+  if (outfit === "flannel")
+    // Ekoseler gövdenin omuz eğrisine göre önceden kesilmiş çokgenler: clipPath kimliği
+    // kullanmıyoruz, çünkü aynı avatar sayfada birkaç kez (biri gizli olabilir) çizilince
+    // tarayıcı ilk kimliği bulur ve kesme bozulur.
+    return (
+      <g>
+        <g fill="black" opacity="0.2">
+          <polygon points="16,68.2 20,64 20,82 16,82" />
+          <polygon points="27,60.1 31,59 31,82 27,82" />
+          <polygon points="38,58 42,58 42,82 38,82" />
+          <polygon points="49,59 53,60.1 53,82 49,82" />
+          <polygon points="60,64 64,68.2 64,82 60,82" />
+          <polygon points="20,64 60,64 63.5,67.6 16.5,67.6" />
+          <polygon points="13.2,74 66.8,74 67.7,77.6 12.3,77.6" />
+        </g>
+        <g fill="white" opacity="0.14">
+          <polygon points="21.5,62.9 22.5,62.3 22.5,82 21.5,82" />
+          <polygon points="32.5,58.6 33.5,58.5 33.5,82 32.5,82" />
+          <polygon points="43.5,58.1 44.5,58.2 44.5,82 43.5,82" />
+          <polygon points="54.5,60.7 55.5,61.2 55.5,82 54.5,82" />
+          <polygon points="15.1,69.6 64.9,69.6 65.4,70.6 14.6,70.6" />
+        </g>
+      </g>
+    );
+  return null;
+}
+
+/** Gündelik kıyafetin boyundan SONRA çizilen kısmı: balıkçı yaka, yakalar, ipler, kod işareti. */
+function OutfitOver({ outfit, color }: { outfit: Outfit; color: string }) {
+  if (outfit === "turtleneck")
+    return (
+      <g>
+        <rect x="33" y="49.6" width="14" height="10.4" rx="3.4" fill={color} />
+        <rect x="33" y="49.6" width="14" height="10.4" rx="3.4" fill="white" opacity="0.08" />
+        <path d="M33.8 53.2h12.4M33.8 56.4h12.4" stroke="white" strokeOpacity="0.16" strokeWidth="0.9" />
+      </g>
+    );
+  if (outfit === "hoodie")
+    return (
+      <g stroke="white" strokeOpacity="0.75" strokeLinecap="round">
+        <path d="M36.6 64.6v8.4M43.4 64.6v8.4" strokeWidth="1.1" />
+        <circle cx="36.6" cy="73.6" r="0.9" fill="white" fillOpacity="0.75" stroke="none" />
+        <circle cx="43.4" cy="73.6" r="0.9" fill="white" fillOpacity="0.75" stroke="none" />
+      </g>
+    );
+  if (outfit === "flannel")
+    return (
+      <g>
+        {/* İçteki tişört + açık yaka */}
+        <path d="M33.6 58.4Q40 61.4 46.4 58.4L40 71.5z" fill="var(--av-suit-2)" />
+        <path d="M33 58.2 29.2 64.8l6.4.8zM47 58.2l3.8 6.6-6.4.8z" fill={color} />
+        <path d="M33 58.2 29.2 64.8l6.4.8zM47 58.2l3.8 6.6-6.4.8z" fill="black" opacity="0.22" />
+        <circle cx="40" cy="75" r="0.85" fill="white" opacity="0.5" />
+        <circle cx="40" cy="79.5" r="0.85" fill="white" opacity="0.5" />
+      </g>
+    );
+  // Kod tişörtü: bisiklet yaka + göğüste </>
+  return (
+    <g stroke="white" strokeLinecap="round" strokeLinejoin="round" fill="none">
+      <path d="M33.6 58.6q6.4 3.6 12.8 0" strokeOpacity="0.5" strokeWidth="1.4" />
+      <path d="M36 68.4 33.4 71l2.6 2.6M44 68.4l2.6 2.6-2.6 2.6M41.3 67.4l-2.6 7.2" strokeOpacity="0.92" strokeWidth="1.5" />
+    </g>
   );
 }
 

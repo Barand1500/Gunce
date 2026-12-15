@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { Play, RefreshCw, Sparkles } from "lucide-react";
+import { FolderOpen, RefreshCw, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useShell } from "@/components/shell/shell-context";
 import { cn } from "@/lib/utils";
@@ -10,7 +10,7 @@ import { ease } from "@/theme/motion";
 import { useThanks } from "@/features/thanks/store";
 import { buildRecap, PERIODS, withThanks, type RecapPeriod } from "../data";
 import { useRecap } from "../store";
-import { RecapStory } from "./recap-story";
+import { RecapDossier } from "./dossier";
 
 const STEPS = ["Görevler sayılıyor…", "Raporlar okunuyor…", "Yıldızlar seçiliyor…", "Konfeti hazırlanıyor…"];
 
@@ -26,7 +26,7 @@ const SPARKS = [
 ];
 
 /**
- * Panelde patronun "Özetiniz hazır" kartı. Tıklayınca hikâye tarzı özet açılır.
+ * Panelde patronun "Özetiniz hazır" kartı. Tıklayınca özet, masada mühürlü bir dosya olarak açılır.
  * Yalnızca OWNER / MANAGER görür.
  */
 export function RecapCard({ data }: { data: DashboardData }) {
@@ -135,7 +135,7 @@ export function RecapCard({ data }: { data: DashboardData }) {
                     exit={{ opacity: 0, scale: 0.6 }}
                     className="transition-transform group-hover:scale-110"
                   >
-                    {ready ? <Play className="size-6 fill-current" /> : <Sparkles className="size-6" />}
+                    {ready ? <FolderOpen className="size-6" /> : <Sparkles className="size-6" />}
                   </motion.span>
                 )}
               </AnimatePresence>
@@ -146,7 +146,7 @@ export function RecapCard({ data }: { data: DashboardData }) {
               )}
             </span>
             <div className="relative min-w-0">
-              <p className="font-mono text-[10px] tracking-[0.25em] uppercase opacity-80">{label} · Özet</p>
+              <p className="text-xs font-medium opacity-85">{label} · Özet</p>
               <AnimatePresence mode="popLayout" initial={false}>
                 <motion.h2
                   key={preparing ? `p${step % STEPS.length}` : ready ? "ready" : "idle"}
@@ -161,8 +161,8 @@ export function RecapCard({ data }: { data: DashboardData }) {
               </AnimatePresence>
               <p className="mt-0.5 text-sm opacity-85">
                 {ready && recap
-                  ? `${recap.tasksDone} görev, ${recap.reports} rapor ve birkaç sürpriz. İzlemek için dokun.`
-                  : "Ekibin hikâyesi birkaç sahnede, istediğin an."}
+                  ? `${recap.tasksDone} görev, ${recap.reports} rapor ve birkaç sürpriz. Dosyayı açmak için dokun.`
+                  : "Ekibin dönemi sayfa sayfa, mühürlü bir dosyada."}
               </p>
             </div>
           </button>
@@ -199,8 +199,8 @@ export function RecapCard({ data }: { data: DashboardData }) {
                   onClick={watch}
                   className="flex h-9 items-center gap-1.5 rounded-full bg-background px-4 text-sm font-semibold text-primary shadow-sm transition-transform hover:scale-[1.03] active:scale-95"
                 >
-                  <Play className="size-3.5 fill-current" />
-                  İzle
+                  <FolderOpen className="size-3.5" />
+                  Dosyayı aç
                 </button>
                 <button
                   onClick={start}
@@ -238,7 +238,7 @@ export function RecapCard({ data }: { data: DashboardData }) {
         </AnimatePresence>
       </motion.section>
 
-      <RecapStory open={open} recap={recap} onClose={() => setOpen(false)} />
+      <RecapDossier open={open} recap={recap} users={data.users} onClose={() => setOpen(false)} />
     </>
   );
 }

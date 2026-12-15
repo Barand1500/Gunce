@@ -30,6 +30,7 @@ import { GuniEmpty } from "@/features/guni/empty";
 import { Mascot } from "@/features/tour/mascot";
 import { useShell } from "@/components/shell/shell-context";
 import { milestonesFromTemplate, projectProgress, type MilestoneProgress } from "../progress";
+import { DecisionLog } from "@/features/decisions/components/decision-log";
 import { MilestoneEditor, MilestoneTemplates } from "./milestone-editor";
 import { MilestoneTimeline } from "./milestone-timeline";
 import { ProgressExplain } from "./progress-explain";
@@ -374,8 +375,20 @@ export function ProjectDetail({ data }: { data: ProjectData }) {
           )}
         </div>
 
+        <div className="space-y-5 self-start lg:col-span-5">
+        {/* Karar defteri: sohbetten mühürlenen ya da burada yazılan kararlar */}
+        <DecisionLog
+          projectId={p.id}
+          seeds={data.decisions}
+          users={users}
+          viewer={viewer}
+          now={now}
+          canWrite={data.canManage || p.memberIds.includes(viewer.id)}
+          canManage={data.canManage}
+        />
+
         {/* Zaman akışı */}
-        <Card className="self-start lg:col-span-5">
+        <Card>
           <CardHeader title="Son aktiviteler" />
           <ol className="relative p-5">
             <span className="absolute top-7 bottom-7 left-[2.05rem] w-px bg-border" />
@@ -410,6 +423,7 @@ export function ProjectDetail({ data }: { data: ProjectData }) {
             })}
           </ol>
         </Card>
+        </div>
       </div>
 
       <Sheet open={!!adding} onClose={() => setAdding(null)} title="Yeni görev">

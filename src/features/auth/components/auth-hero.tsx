@@ -5,7 +5,7 @@ import { useRef } from "react";
 import { GunceLogo } from "@/components/brand/gunce-logo";
 import { useIntroReady, useMounted } from "@/components/brand/intro";
 import { Aurora } from "@/components/motion/aurora";
-import { Cappadocia } from "@/components/motion/cappadocia";
+import { MyScene } from "@/components/motion/scenes";
 import { RollingNumber } from "@/components/motion/rolling-number";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { cn, todayParts } from "@/lib/utils";
@@ -82,7 +82,7 @@ export function DesktopHero() {
         {ready && <GunceLogo size={34} animated tone="light" />}
       </div>
 
-      {ready && <Cappadocia className="absolute inset-x-0 bottom-0 h-[52%] w-full" delay={0.5} />}
+      {ready && <MyScene className="absolute inset-x-0 bottom-0 h-[52%] w-full" delay={0.5} />}
 
       <div className="relative -mt-16">
         <TodayStamp delay={0.3} />
@@ -114,7 +114,7 @@ export function MobileHero() {
         {ready ? <GunceLogo size={28} animated tone="light" /> : <div className="h-7" />}
         <ThemeToggle className="border-white/20 bg-white/10 text-brand-foreground hover:bg-white/20" />
       </div>
-      {ready && <Cappadocia compact className="absolute inset-x-0 bottom-0 h-[58%] w-full" delay={0.3} />}
+      {ready && <MyScene compact className="absolute inset-x-0 bottom-0 h-[58%] w-full" delay={0.3} />}
       <div className="relative">
         <TodayStamp compact delay={0.2} />
       </div>

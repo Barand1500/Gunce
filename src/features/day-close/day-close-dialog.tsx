@@ -10,14 +10,15 @@ import { Button } from "@/components/ui/button";
 import { Label, TextArea, TextInput } from "@/components/ui/form-bits";
 import { Sheet } from "@/components/ui/sheet";
 import { KINDS } from "@/features/schedule/kinds";
-import { hoursOf } from "@/features/schedule/time";
+import { hoursOf, weekdayOf } from "@/features/schedule/time";
 import { cn } from "@/lib/utils";
-import { useSettings } from "@/stores/settings";
+import { hoursFor, useSettings } from "@/stores/settings";
 import { useWorkspace } from "@/stores/workspace";
 import { composeReport, formatMinutes, type Draft } from "./generate";
 import { useDayClose } from "./store";
 import { useDayDraft } from "./use-day-draft";
 import { DeskCarryLine } from "@/features/desk/components/carry-line";
+import { useModule } from "@/components/shell/shell-context";
 
 const first = (name: string) => name.split(" ")[0];
 
@@ -154,7 +155,9 @@ function Chip({ icon: Icon, children }: { icon: React.ComponentType<{ className?
 }
 
 function Timeline({ draft }: { draft: Draft }) {
-  const work = useSettings((s) => s.work);
+  const base = useSettings((s) => s.work);
+  // Bugünün mesaisi (güne özel saat varsa o)
+  const work = hoursFor(base, weekdayOf(new Date().toISOString())) ?? base;
   const from = Math.floor(hoursOf(work.start));
   const to = Math.ceil(hoursOf(work.end));
   const span = Math.max(1, to - from);
@@ -301,8 +304,8 @@ function DraftForm({
         </div>
       </div>
 
-      {/* Masam: yarım kalan kişisel işler */}
-      <DeskCarryLine />
+      {/* Masam: yarım kalan kişisel işler (Masam modülü açıksa) */}
+      <DeskOnly />
 
       <div className="flex items-center justify-end gap-2 border-t border-border pt-4">
         <Button variant="ghost" onClick={onCancel}>
@@ -349,4 +352,8 @@ function Stat({ label, value }: { label: string; value: string }) {
       <p className="text-[11px] text-muted-foreground">{label}</p>
     </div>
   );
+}
+
+function DeskOnly() {
+  return useModule("masam") ? <DeskCarryLine /> : null;
 }

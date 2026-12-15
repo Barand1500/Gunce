@@ -320,11 +320,25 @@ export function FilesView({ data }: { data: FilesData }) {
 
       {/* Dosyalar */}
       <section ref={listRef} className="scroll-mt-28">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <h2 className="font-display text-lg font-semibold tracking-tight">
-            {where === "all" ? "Son dosyalar" : folderName(where)}
-          </h2>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        {/* Başlık + tür filtresi aynı satırda (masaüstü); arama ve klasör sağda */}
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
+          <div className="flex min-w-0 flex-col gap-2.5 lg:flex-row lg:items-center lg:gap-4">
+            <h2 className="shrink-0 font-display text-lg font-semibold tracking-tight">
+              {where === "all" ? "Son dosyalar" : folderName(where)}
+            </h2>
+            <div className="-mx-1 flex scrollbar-none gap-1.5 overflow-x-auto px-1">
+              <Chip active={!cat} onClick={() => setCat(null)}>
+                Tümü
+              </Chip>
+              {CATEGORIES.map((c) => (
+                <Chip key={c.id} active={cat === c.id} onClick={() => setCat(cat === c.id ? null : c.id)}>
+                  <span className={cn("size-2 rounded-full", c.dot)} />
+                  {c.label}
+                </Chip>
+              ))}
+            </div>
+          </div>
+          <div className="flex shrink-0 flex-col gap-2 sm:flex-row sm:items-center">
             <Select value={where} onChange={setWhere} options={whereOptions} label="Klasör" className="sm:w-56" />
             <label className="relative flex h-11 items-center rounded-xl border border-input bg-card px-3.5 focus-within:border-primary/50 sm:w-60">
               <Search className="size-4 text-muted-foreground" />
@@ -345,17 +359,6 @@ export function FilesView({ data }: { data: FilesData }) {
               )}
             </label>
           </div>
-        </div>
-        <div className="mt-3 flex scrollbar-none gap-1.5 overflow-x-auto">
-          <Chip active={!cat} onClick={() => setCat(null)}>
-            Tümü
-          </Chip>
-          {CATEGORIES.map((c) => (
-            <Chip key={c.id} active={cat === c.id} onClick={() => setCat(cat === c.id ? null : c.id)}>
-              <span className={cn("size-2 rounded-full", c.dot)} />
-              {c.label}
-            </Chip>
-          ))}
         </div>
 
         <Card className="mt-4 overflow-hidden">

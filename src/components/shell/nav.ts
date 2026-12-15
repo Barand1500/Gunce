@@ -17,6 +17,7 @@ import {
   Video,
   type LucideIcon,
 } from "lucide-react";
+import { type ModuleState, pathOn } from "@/lib/modules";
 import type { Role, ScreenKey } from "@/server/types";
 
 export type NavItem = {
@@ -48,7 +49,7 @@ export const NAV: NavItem[] = [
   { href: "/gorevler", desc: "Kartları sürükle, durum kendiliğinden değişsin.", label: "Görevler", icon: ListChecks, screen: "gorevler", group: "work", mobile: true },
   { href: "/projeler", desc: "Her proje, baştan sona bir hikâye.", label: "Projeler", icon: FolderKanban, screen: "projeler", group: "work" },
   { href: "/cizelge", desc: "Kim, ne zaman, neyle meşgul.", label: "Çizelge", icon: CalendarRange, screen: "cizelge", group: "work" },
-  { href: "/onay", desc: "Sağa onay, sola düzeltme. Bu kadar.", label: "Hızlı onay", short: "Onay", icon: Layers, screen: "onay", group: "work", roles: ["OWNER", "MANAGER"] },
+  { href: "/onay", desc: "Sağa onay, sola düzeltme. Bu kadar.", label: "Hızlı onay", short: "Onay", icon: Layers, screen: "onay", group: "work", roles: ["OWNER", "MANAGER"], hidden: true },
   { href: "/sohbet", desc: "Kısa yaz, hızlı çöz.", label: "Sohbet", icon: MessagesSquare, screen: "sohbet", group: "team", mobile: true },
   { href: "/toplanti", desc: "Ekranını paylaş, sesini aç, birlikte çöz.", label: "Toplantı", icon: Video, screen: "toplanti", group: "team" },
   { href: "/ekip", desc: "Her gün, bir iz. Kim ne kadar iz bıraktı?", label: "Ekip", icon: Users, screen: "ekip", group: "team" },
@@ -72,9 +73,18 @@ export function descOf(item: { desc: string; descFor?: Partial<Record<Role, stri
   return item.descFor?.[role] ?? item.desc;
 }
 
-/** viewOnly: bakış modu — kişiye özel sayfalar (Masam) listelenmez */
-export function navFor(role: Role, opts?: { viewOnly?: boolean }) {
-  return NAV.filter((n) => !n.hidden && (!n.roles || n.roles.includes(role)) && !(opts?.viewOnly && n.personal));
+/**
+ * viewOnly: bakış modu — kişiye özel sayfalar (Masam) listelenmez
+ * modules: şirkette kapalı modüllerin sayfaları listelenmez (Ayarlar › Modüller)
+ */
+export function navFor(role: Role, opts?: { viewOnly?: boolean; modules?: ModuleState | null }) {
+  return NAV.filter(
+    (n) =>
+      !n.hidden &&
+      (!n.roles || n.roles.includes(role)) &&
+      !(opts?.viewOnly && n.personal) &&
+      (!opts?.modules || pathOn(opts.modules, n.href)),
+  );
 }
 
 export function activeNav(pathname: string) {

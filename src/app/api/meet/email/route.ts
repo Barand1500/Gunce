@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { moduleClosedResponse } from "@/server/modules";
 
 const schema = z.object({
   roomId: z.string().min(1).max(80),
@@ -14,6 +15,8 @@ const schema = z.object({
  * TODO(Aşama 7): nodemailer + Ayarlar'daki SMTP bilgileriyle gerçekten gönder.
  */
 export async function POST(request: Request) {
+  const closed = await moduleClosedResponse("toplanti");
+  if (closed) return closed;
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ ok: false, error: "E-posta adreslerini kontrol et" }, { status: 400 });
   return Response.json({ ok: true, queued: parsed.data.emails.length, sent: 0, note: "SMTP bağlanınca gönderilecek" });

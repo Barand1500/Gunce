@@ -18,7 +18,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { isAssigned } from "@/features/tasks/assignees";
-import { useShell } from "@/components/shell/shell-context";
+import { useModule, useShell } from "@/components/shell/shell-context";
 import { ViewAsButton } from "@/components/shell/view-as";
 import { Sheet } from "@/components/ui/sheet";
 import { useMergedProjects, useMergedTasks, useWorkspace } from "@/stores/workspace";
@@ -73,6 +73,7 @@ function Fact({ label, value, sub }: { label: string; value: string; sub?: strin
 export function MemberView({ data }: { data: MemberData }) {
   const { heat, presence, limited } = data;
   const { viewer } = useShell();
+  const thanksOn = useModule("tesekkur");
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
@@ -346,15 +347,17 @@ export function MemberView({ data }: { data: MemberData }) {
           </>
         )}
 
-        {/* Teşekkür notları */}
-        <Card className="lg:col-span-12">
-          <CardHeader
-            title="Teşekkürler"
-            icon={HandHeart}
-            action={viewer.id !== user.id ? <ThanksButton to={user} variant="soft" /> : undefined}
-          />
-          <ThanksList user={user} />
-        </Card>
+        {/* Teşekkür notları (modül kapalıysa yok) */}
+        {thanksOn && (
+          <Card className="lg:col-span-12">
+            <CardHeader
+              title="Teşekkürler"
+              icon={HandHeart}
+              action={viewer.id !== user.id ? <ThanksButton to={user} variant="soft" /> : undefined}
+            />
+            <ThanksList user={user} />
+          </Card>
+        )}
 
         {/* İşlem geçmişinden: bu kişinin yaptıkları ve kişi kaydındaki değişiklikler (işlem geçmişi patrona özel) */}
         {viewer.role === "OWNER" && (

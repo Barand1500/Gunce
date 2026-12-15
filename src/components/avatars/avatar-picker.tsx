@@ -11,10 +11,11 @@ import { useProfile } from "@/stores/profile";
 import { useWorkspace } from "@/stores/workspace";
 import { useAvatarId } from "./avatar-registry";
 import { AvatarArt } from "./avatar-art";
-import { ANIMAL_AVATARS, AVATARS, FORMAL_AVATARS, HUMAN_AVATARS, avatarById, type AvatarSpec } from "./presets";
+import { ANIMAL_AVATARS, AVATARS, DEV_AVATARS, FORMAL_AVATARS, HUMAN_AVATARS, avatarById, type AvatarSpec } from "./presets";
 
 const GROUPS: { label: string; items: AvatarSpec[] }[] = [
   { label: "İnsanlar", items: HUMAN_AVATARS },
+  { label: "Yazılımcılar", items: DEV_AVATARS },
   { label: "Hayvanlar", items: ANIMAL_AVATARS },
   { label: "Resmî", items: FORMAL_AVATARS },
 ];

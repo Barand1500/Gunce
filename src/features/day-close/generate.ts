@@ -15,6 +15,8 @@ export type DraftLine = {
   text: string;
   /** Zaman şeridinde konum için (ISO) */
   at?: string;
+  /** Kalıcı anahtar (rapor taslağında satır seçimi için): "task:<id>", "block:<id>", "meet:<başlangıç>" */
+  key?: string;
 };
 
 export type TimelineItem =
@@ -44,7 +46,8 @@ function blockSentence(b: ScheduleBlock, project?: string) {
     case "MEETING":
       return `${hm(b.start)} ${b.title}${p}`;
     case "REVIEW":
-      return `${range} ${b.title} incelemesi${p}`;
+      // "PR inceleme" gibi başlıklar "PR inceleme incelemesi" olmasın
+      return /incele/i.test(b.title) ? `${range} ${b.title}${p}` : `${range} ${b.title} incelemesi${p}`;
     case "SUPPORT":
       return `${range} ${b.title} desteği${p}`;
     default:
@@ -90,16 +93,16 @@ export function buildDraft({
     const p = pName(t.projectId);
     const tail = p ? ` (${p})` : "";
     if (doneToday) {
-      lines.push({ kind: "done", text: `✓ ${t.title} tamamlandı${tail}`, at });
+      lines.push({ kind: "done", text: `✓ ${t.title} tamamlandı${tail}`, at, key: `task:${t.id}` });
       if (at) timeline.push({ type: "task", id: t.id, title: t.title, at });
     } else if (l?.status === "REVIEW" || (t.status === "REVIEW" && l)) {
-      lines.push({ kind: "review", text: `• ${t.title} incelemeye gönderildi${tail}`, at });
+      lines.push({ kind: "review", text: `• ${t.title} incelemeye gönderildi${tail}`, at, key: `task:${t.id}` });
     } else if (l?.progressTo !== undefined) {
       const from = l.progressFrom;
       const txt = from !== undefined && from !== l.progressTo ? `%${from} → %${l.progressTo}` : `%${l.progressTo}'e ulaştı`;
-      lines.push({ kind: "progress", text: `• ${t.title}: ${txt}${tail}`, at });
+      lines.push({ kind: "progress", text: `• ${t.title}: ${txt}${tail}`, at, key: `task:${t.id}` });
     } else if (l?.status === "IN_PROGRESS") {
-      lines.push({ kind: "started", text: `• ${t.title} üzerinde çalışmaya başlandı${tail}`, at });
+      lines.push({ kind: "started", text: `• ${t.title} üzerinde çalışmaya başlandı${tail}`, at, key: `task:${t.id}` });
     } else continue;
     if (t.projectId) projectIds.add(t.projectId);
   }
@@ -121,7 +124,12 @@ export function buildDraft({
       if (b.projectId) projectIds.add(b.projectId);
       continue;
     }
-    lines.push({ kind: b.kind === "MEETING" ? "meeting" : "block", text: `• ${blockSentence(b, pName(b.projectId))}`, at: b.start });
+    lines.push({
+      kind: b.kind === "MEETING" ? "meeting" : "block",
+      text: `• ${blockSentence(b, pName(b.projectId))}`,
+      at: b.start,
+      key: `block:${b.id}`,
+    });
     if (b.projectId) projectIds.add(b.projectId);
   }
 
@@ -130,7 +138,7 @@ export function buildDraft({
     const start = new Date(m.startedAt).toISOString();
     const dur = Math.max(1, Math.round((m.endedAt - m.startedAt) / 60000));
     const others = m.people.length > 1 ? ` · ${m.people.length} kişi` : "";
-    lines.push({ kind: "meeting", text: `• ${hm(start)} "${m.title}" toplantısı (${dur} dk${others})`, at: start });
+    lines.push({ kind: "meeting", text: `• ${hm(start)} "${m.title}" toplantısı (${dur} dk${others})`, at: start, key: `meet:${m.startedAt}` });
   }
 
   // Sıra: önce bitenler, sonra gün akışı (saat sırasıyla)

@@ -8,6 +8,7 @@ import { useMemo, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { dayKey, dayLabel } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { useModule } from "@/components/shell/shell-context";
 import type { FeedData } from "@/server/repo";
 import type { ReportStatus } from "@/server/types";
 import { useMergedReports, useWorkspace } from "@/stores/workspace";
@@ -31,6 +32,7 @@ export function FeedView({ data }: { data: FeedData }) {
   const team = data.users.filter((u) => u.branchId === "nev");
   // Onay durumu filtreleri ve Hızlı onay yalnızca patron/müdür içindir
   const lead = data.viewer.role !== "EMPLOYEE";
+  const quickApprove = useModule("onay");
   const filters = lead ? FILTERS : FILTERS.slice(0, 1);
 
   const visible = reports.filter((r) => (filter === "ALL" || r.status === filter) && (!person || r.userId === person));
@@ -90,7 +92,7 @@ export function FeedView({ data }: { data: FeedData }) {
                 </button>
               ))}
             </div>
-            {lead && (
+            {lead && quickApprove && (
               <Link
                 href="/onay"
                 aria-label="Hızlı onay"

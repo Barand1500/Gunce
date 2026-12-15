@@ -9,7 +9,7 @@ import { useMeetStore } from "@/features/meet/store";
 import { useSchedulePlan } from "@/features/schedule/store";
 import { hoursOf, weekdayOf } from "@/features/schedule/time";
 import { useNow } from "@/hooks/use-now";
-import { useSettings } from "@/stores/settings";
+import { hoursFor, useSettings } from "@/stores/settings";
 import { useWorkspace } from "@/stores/workspace";
 import { DayCloseDialog } from "./day-close-dialog";
 import { formatMinutes } from "./generate";
@@ -83,8 +83,9 @@ function DayClosePrompt() {
   const { me, draft, reportedToday } = useDayDraft();
 
   const h = hourOf(now);
-  const end = hoursOf(work.end);
-  const workday = work.days.includes(weekdayOf(now));
+  const today = hoursFor(work, weekdayOf(now));
+  const end = hoursOf(today?.end ?? work.end);
+  const workday = !!today;
   const todayKey = new Date(now).toDateString();
   const show =
     mounted &&

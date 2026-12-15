@@ -27,6 +27,7 @@ import { InsightsCard } from "./insights-card";
 import { UpcomingCard } from "./upcoming-card";
 import { DayCloseEntry } from "@/features/day-close/day-close-provider";
 import { WeeklyChart } from "./weekly-chart";
+import { useModules } from "@/components/shell/shell-context";
 import { RecapCard } from "@/features/recap/components/recap-card";
 import { MiniBars, rise, StatTile, TaskSplit } from "./tiles";
 import { doneSentence } from "@/features/projects/progress";
@@ -41,6 +42,7 @@ export function DashboardView({ data }: { data: DashboardData }) {
 /** Patron (tüm ekip) ve şube müdürü (kendi şubesi) paneli */
 function TeamDashboard({ data }: { data: DashboardData }) {
   const { stats, now, viewer } = data;
+  const modules = useModules();
   const toast = useWorkspace((s) => s.toast);
   const reports = useMergedReports(data.latestReports).slice(0, 4);
   const patches = useWorkspace((s) => s.reportPatches);
@@ -74,7 +76,8 @@ function TeamDashboard({ data }: { data: DashboardData }) {
         <div className="flex flex-wrap items-center gap-3">
           {pending > 0 && (
             <Link
-              href="/onay"
+              // Hızlı onay kapalıysa raporlar Akış'ta onaylanır
+              href={modules?.onay === false ? "/akis" : "/onay"}
               className="group relative flex h-10 items-center gap-2 overflow-hidden rounded-full pr-4 pl-1.5 text-sm font-medium text-brand-foreground shadow-[0_8px_20px_-8px_var(--primary)]"
               style={{ background: "linear-gradient(135deg, var(--sunset-2), var(--sunset-1))" }}
             >
@@ -105,7 +108,7 @@ function TeamDashboard({ data }: { data: DashboardData }) {
       </motion.header>
 
       {/* Patron / yönetici için: Özetiniz hazır */}
-      <RecapCard data={data} />
+      {modules?.ozet !== false && <RecapCard data={data} />}
 
       {/* Çalışan için: Günü kapat (patron görmez) */}
       <DayCloseEntry />

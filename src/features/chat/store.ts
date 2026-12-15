@@ -2,7 +2,26 @@
 
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import type { ChatMessage, ChatThread } from "@/server/types";
+import type { Attachment, ChatMessage, ChatThread } from "@/server/types";
+
+/**
+ * Sessiz saatler: mesai dışındaki birine yazılan, sabah iletilmeyi bekleyen mesaj.
+ * TODO(Aşama 8): sıra sunucuda tutulacak, zamanı gelince sunucudaki zamanlanmış iş (cron) iletecek.
+ * Şimdilik tarayıcı iletir: Günce açıkken zamanı gelince, kapalıysa bir sonraki açılışta (mesajın
+ * zamanı yine planlanan an olur).
+ */
+export type QueuedMessage = {
+  id: string;
+  threadId: string;
+  authorId: string;
+  body: string;
+  attachments: Attachment[];
+  /** İletileceği an (ISO) */
+  sendAt: string;
+  /** "yarın sabah 09:00'da" */
+  sendLabel: string;
+  createdAt: string;
+};
 
 /**
  * Sohbet istemci durumu — veritabanı/gerçek zamanlı bağlantı gelene kadar
@@ -24,6 +43,11 @@ type State = {
   groups: ChatThread[];
   /** Dosyalar'a kaydedilen (süresi dolmayacak) sohbet eklerinin kimlikleri */
   kept: string[];
+  /** Sabah iletilmeyi bekleyenler (Sessiz saatler) */
+  queued: QueuedMessage[];
+  enqueue: (q: QueuedMessage) => void;
+  /** Sıradan çıkarır (iptal / düzenle / şimdi gönder) ve çıkanı döner */
+  dequeue: (id: string) => QueuedMessage | undefined;
   send: (m: ChatMessage) => void;
   keep: (attachmentId: string) => void;
   markRead: (threadId: string, at: string) => void;
@@ -44,7 +68,7 @@ export const DEFAULT_QUICK_REPLIES = [
 
 export const useChat = create<State>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       sent: [],
       readAt: {},
       typing: {},
@@ -52,6 +76,13 @@ export const useChat = create<State>()(
       pins: {},
       groups: [],
       kept: [],
+      queued: [],
+      enqueue: (q) => set((s) => ({ queued: [...s.queued.filter((x) => x.id !== q.id), q] })),
+      dequeue: (id) => {
+        const q = get().queued.find((x) => x.id === id);
+        set((s) => ({ queued: s.queued.filter((x) => x.id !== id) }));
+        return q;
+      },
       send: (m) => set((s) => ({ sent: [...s.sent, m] })),
       keep: (id) => set((s) => (s.kept.includes(id) ? s : { kept: [...s.kept, id] })),
       markRead: (threadId, at) => set((s) => ({ readAt: { ...s.readAt, [threadId]: at } })),
@@ -87,6 +118,11 @@ export const useChat = create<State>()(
         pins: s.pins,
         groups: s.groups,
         kept: s.kept,
+        // Bekleyenler de yenilemede kalır (geçici dosya bağlantıları düşer)
+        queued: s.queued.map((q) => ({
+          ...q,
+          attachments: q.attachments.map((a) => (a.url?.startsWith("blob:") ? { ...a, url: undefined } : a)),
+        })),
       }),
     },
   ),

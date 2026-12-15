@@ -160,11 +160,11 @@ function union(b: Box[]): Box {
 /* ─── Rehber ──────────────────────────────────────────────────────────────── */
 
 function Tour() {
-  const { viewer } = useShell();
+  const { viewer, modules } = useShell();
   const desktop = useIsDesktop();
   const reduce = useReducedMotion();
   const maskId = useId().replace(/:/g, "");
-  const steps = useMemo(() => stepsFor(viewer.role, !desktop), [viewer.role, desktop]);
+  const steps = useMemo(() => stepsFor(viewer.role, !desktop, modules), [viewer.role, desktop, modules]);
   const raw = useTour((s) => s.step);
   const go = useTour((s) => s.go);
   const finish = useTour((s) => s.finish);

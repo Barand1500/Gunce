@@ -1,9 +1,19 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { Check, CheckCheck, ChevronLeft, Headphones } from "lucide-react";
+import { Check, CheckCheck, ChevronLeft, Headphones, Moon, Stamp, X, Zap } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useViewOnly } from "@/components/shell/view-as";
+import { MarkDecisionSheet } from "@/features/decisions/components/mark-sheet";
+import { WaxSeal } from "@/features/decisions/components/wax-seal";
+import { useDecisions, useDecisionStore } from "@/features/decisions/store";
+import type { Decision } from "@/features/decisions/types";
+import { QueuedBubble, QuietTag } from "@/features/quiet/components";
+import { quietFor } from "@/features/quiet/model";
+import { deliverQueued } from "@/features/quiet/runner";
+import { useModules } from "@/components/shell/shell-context";
 import { Avatar, AvatarStack } from "@/components/ui/avatar";
 import { FileTypeIcon } from "@/components/ui/file-icon";
 import { useFiles } from "@/features/files/store";
@@ -21,7 +31,7 @@ import { useWorkspace } from "@/stores/workspace";
 import { attachmentLife, isEmojiOnly, statusLine, type AttachmentLife, type ThreadInfo } from "../model";
 import { AUTO_CLIP_REPLIES, AUTO_FILE_REPLIES, AUTO_REPLIES, useChat } from "../store";
 import { ChatAttachment } from "./chat-attachment";
-import { Composer, useAttachDraft, type Draft } from "./composer";
+import { Composer, useAttachDraft, type Draft, type SendMode } from "./composer";
 import { GroupMark, PresenceDot } from "./thread-list";
 
 const sunset = { background: "linear-gradient(135deg, var(--sunset-2), var(--sunset-1))" };
@@ -38,7 +48,18 @@ function dayGroups(messages: ChatMessage[]) {
   return out;
 }
 
-export function ThreadPane({ info, data, onBack }: { info: ThreadInfo; data: ChatData; onBack?: () => void }) {
+export function ThreadPane({
+  info,
+  data,
+  onBack,
+  focusId,
+}: {
+  info: ThreadInfo;
+  data: ChatData;
+  onBack?: () => void;
+  /** Karar defterinden dönüş: bu mesaja kay ve kısaca parlat */
+  focusId?: string;
+}) {
   const { thread, messages, other, presence } = info;
   const viewerId = data.viewer.id;
   const send = useChat((s) => s.send);
@@ -48,6 +69,7 @@ export function ThreadPane({ info, data, onBack }: { info: ThreadInfo; data: Cha
   const scrollRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const inMeet = useMeetStore((s) => !!s.room);
+  const modules = useModules();
   const focusOthers = useFocus((s) => s.others);
   const keep = useChat((s) => s.keep);
   const keptIds = useChat((s) => s.kept);
@@ -56,6 +78,78 @@ export function ThreadPane({ info, data, onBack }: { info: ThreadInfo; data: Cha
   const storage = useSettings((s) => s.storage);
   const now = useNow(data.now, 60_000);
   const attach = useAttachDraft();
+  const viewOnly = useViewOnly();
+
+  /* ─── Sessiz saatler ─── */
+  const quiet = useMemo(
+    () => quietFor(thread, viewerId, data.users, data.hours, new Date(now)),
+    [thread, viewerId, data.users, data.hours, now],
+  );
+  const enqueue = useChat((s) => s.enqueue);
+  const dequeue = useChat((s) => s.dequeue);
+  const allQueued = useChat((s) => s.queued);
+  const queued = allQueued.filter((q) => q.threadId === thread.id && q.authorId === viewerId);
+  const [inject, setInject] = useState<{ text: string; n: number }>();
+
+  /* ─── Karar defteri ─── */
+  const decisions = useDecisions(data.decisions);
+  const decisionOf = useMemo(() => {
+    const m = new Map<string, Decision>();
+    for (const d of decisions) if (d.messageId && d.threadId === thread.id) m.set(d.messageId, d);
+    return m;
+  }, [decisions, thread.id]);
+  const markDecision = useDecisionStore((s) => s.mark);
+  const unmarkDecision = useDecisionStore((s) => s.unmark);
+  const restoreDecision = useDecisionStore((s) => s.restore);
+  const [marking, setMarking] = useState<ChatMessage | null>(null);
+  const [openedAt] = useState(() => Date.now());
+  const projectName = (id?: string) => data.projects.find((p) => p.id === id)?.name;
+  const canUnmark = (d: Decision) => !viewOnly.on && (d.markedBy === viewerId || data.viewer.role !== "EMPLOYEE");
+  const seal = (text: string, projectId?: string) => {
+    const m = marking;
+    if (!m || viewOnly.guard()) return;
+    const at = new Date().toISOString();
+    markDecision({
+      id: `karar-${Date.now().toString(36)}`,
+      projectId,
+      text,
+      threadId: thread.id,
+      messageId: m.id,
+      threadMemberIds: thread.memberIds,
+      authorId: m.authorId,
+      markedBy: viewerId,
+      decidedAt: m.createdAt,
+      markedAt: at,
+    });
+    setMarking(null);
+    const name = projectName(projectId);
+    toast(name ? `Karar mühürlendi · ${name}` : "Karar mühürlendi", "success", name ? { label: "Projede gör", run: () => router.push(`/projeler/${projectId}`) } : undefined);
+  };
+  const unseal = (d: Decision) => {
+    if (viewOnly.guard()) return;
+    unmarkDecision(d.id);
+    toast("Mühür kaldırıldı", "info", { label: "Geri al", run: () => restoreDecision(d) });
+  };
+  const startMark = (m: ChatMessage) => {
+    if (viewOnly.guard()) return;
+    setMarking(m);
+  };
+
+  /* ─── Karar defterinden dönüş: mesaja kay, kısaca parlat ─── */
+  const [glow, setGlow] = useState<string | null>(null);
+  useEffect(() => {
+    if (!focusId) return;
+    const t = window.setTimeout(() => {
+      const el = scrollRef.current?.querySelector(`[data-mid="${CSS.escape(focusId)}"]`);
+      el?.scrollIntoView({ block: "center", behavior: "smooth" });
+      setGlow(focusId);
+    }, 350);
+    const off = window.setTimeout(() => setGlow(null), 3200);
+    return () => {
+      window.clearTimeout(t);
+      window.clearTimeout(off);
+    };
+  }, [focusId]);
 
   // Dosyalar'a kaydederken mevcut kayıtların üstüne yazılmasın
   useEffect(() => {
@@ -97,7 +191,9 @@ export function ThreadPane({ info, data, onBack }: { info: ThreadInfo; data: Cha
     addUploads([
       { id: `chat-${a.id}`, kind: a.kind, name: a.name, size: a.size, url: a.url, preview: a.preview, userId: m.authorId, createdAt: new Date().toISOString() },
     ]);
-    toast(`${a.name} Dosyalar'a kaydedildi, artık silinmez 📌`, "success", { label: "Dosyalar", run: () => router.push("/dosyalar") });
+    // Dosyalar modülü kapalıysa (Ayarlar › Modüller) bildirimde oraya giden düğme yok
+    const go = modules?.dosyalar === false ? undefined : { label: "Dosyalar", run: () => router.push("/dosyalar") };
+    toast(`${a.name} Dosyalar'a kaydedildi, artık silinmez 📌`, "success", go);
   };
   const lifeOf = (m: ChatMessage): AttachmentLife | undefined =>
     m.attachment && attachmentLife(m.createdAt, storage.chatDays, now, !!m.attachment.kept || keptIds.includes(m.attachment.id));
@@ -128,8 +224,23 @@ export function ThreadPane({ info, data, onBack }: { info: ThreadInfo; data: Cha
     firstPaint.current = true;
   }, [thread.id]);
 
-  const onSend = (d: Draft) => {
+  const onSend = (d: Draft, mode: SendMode = "normal") => {
     const at = Date.now();
+    const files = d.files.map((f, i) => ({ id: `att-${at}-${i}`, kind: f.kind, name: f.name, size: f.size, url: f.url, clip: f.clip, poster: f.poster }));
+    // Sessiz saatler: mesai başında iletilmek üzere sıraya
+    if (mode === "queue" && quiet) {
+      enqueue({
+        id: `q-${at.toString(36)}`,
+        threadId: thread.id,
+        authorId: viewerId,
+        body: d.body,
+        attachments: files,
+        sendAt: quiet.next.toISOString(),
+        sendLabel: quiet.nextLabel,
+        createdAt: new Date(at).toISOString(),
+      });
+      return;
+    }
     // Her ek ayrı bir mesaj; yazılan metin ilk ekin altına düşer
     const parts = d.files.length ? d.files : [undefined];
     parts.forEach((f, i) =>
@@ -140,9 +251,14 @@ export function ThreadPane({ info, data, onBack }: { info: ThreadInfo; data: Cha
         body: i === 0 ? d.body : "",
         createdAt: new Date(at + i).toISOString(),
         readBy: [viewerId],
-        attachment: f && { id: `att-${at}-${i}`, kind: f.kind, name: f.name, size: f.size, url: f.url, clip: f.clip, poster: f.poster },
+        attachment: f && files[i],
+        // Mesai dışı: bildirimi mesai başına bekletildi / acil: hemen bildirildi
+        quiet: mode === "quiet" || undefined,
+        urgent: mode === "urgent" || undefined,
       }),
     );
+    // Mesai dışındaki kişi (acil değilse) hemen yanıt vermez
+    if (quiet && mode !== "urgent") return;
     const replies = d.files.some((f) => f.clip) ? AUTO_CLIP_REPLIES : d.files.length ? AUTO_FILE_REPLIES : AUTO_REPLIES;
 
     // Örnek yanıt: DM'de karşı taraf, grupta çevrimiçi biri
@@ -194,6 +310,12 @@ export function ThreadPane({ info, data, onBack }: { info: ThreadInfo; data: Cha
           <p className="flex items-center gap-2 font-display text-base font-semibold tracking-tight">
             <span className="truncate">{info.title}</span>
             {other && <FocusTag userId={other.id} className="shrink-0 font-sans tracking-normal" />}
+            {quiet && (
+              <QuietTag
+                title={`${quiet.line} ${quiet.group ? "Mesajlar" : "Mesajın"} istersen ${quiet.nextLabel} iletilir.`}
+                className="shrink-0 font-sans tracking-normal"
+              />
+            )}
           </p>
           <AnimatePresence mode="wait" initial={false}>
             <motion.p
@@ -217,17 +339,20 @@ export function ThreadPane({ info, data, onBack }: { info: ThreadInfo; data: Cha
             <AvatarStack names={thread.memberIds.map((id) => userOf(id)?.name ?? "")} max={5} size="sm" />
           </div>
         )}
-        <button
-          onClick={huddle}
-          title={inMeet ? "Toplantıya dön" : "Sesli görüşme başlat"}
-          aria-label={inMeet ? "Toplantıya dön" : "Sesli görüşme başlat"}
-          className={cn(
-            "grid size-9 shrink-0 place-items-center rounded-full border border-border text-muted-foreground transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary",
-            inMeet && "border-[var(--meet-danger)]/40 bg-[var(--meet-danger)]/10 text-[var(--meet-danger)]",
-          )}
-        >
-          <Headphones className="size-[18px]" />
-        </button>
+        {/* Toplantı modülü kapalıysa (Ayarlar › Modüller) sesli görüşme yok */}
+        {modules?.toplanti !== false && (
+          <button
+            onClick={huddle}
+            title={inMeet ? "Toplantıya dön" : "Sesli görüşme başlat"}
+            aria-label={inMeet ? "Toplantıya dön" : "Sesli görüşme başlat"}
+            className={cn(
+              "grid size-9 shrink-0 place-items-center rounded-full border border-border text-muted-foreground transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary",
+              inMeet && "border-[var(--meet-danger)]/40 bg-[var(--meet-danger)]/10 text-[var(--meet-danger)]",
+            )}
+          >
+            <Headphones className="size-[18px]" />
+          </button>
+        )}
       </header>
 
       {/* Mesajlar */}
@@ -257,6 +382,13 @@ export function ThreadPane({ info, data, onBack }: { info: ThreadInfo; data: Cha
                   </div>
                 )}
                 <Bubble
+                  decision={decisionOf.get(m.id)}
+                  projectName={projectName(decisionOf.get(m.id)?.projectId)}
+                  fresh={(decisionOf.get(m.id)?.markedAt ?? "") > new Date(openedAt).toISOString()}
+                  glow={glow === m.id}
+                  onMark={viewOnly.on ? undefined : () => startMark(m)}
+                  onUnmark={(d) => (canUnmark(d) ? unseal(d) : undefined)}
+                  canUnmark={canUnmark}
                   m={m}
                   mine={m.authorId === viewerId}
                   firstOfRun={firstOfRun}
@@ -272,6 +404,31 @@ export function ThreadPane({ info, data, onBack }: { info: ThreadInfo; data: Cha
           })}
             </div>
           ))}
+
+          {/* Sessiz saatler: mesai başında iletilmeyi bekleyenler */}
+          <AnimatePresence initial={false}>
+            {queued.map((q) => (
+              <QueuedBubble
+                key={q.id}
+                body={q.body}
+                files={q.attachments.length}
+                sendLabel={q.sendLabel}
+                onNow={() => {
+                  if (viewOnly.guard()) return;
+                  const taken = dequeue(q.id);
+                  if (taken) deliverQueued(taken, new Date());
+                }}
+                onEdit={() => {
+                  const taken = dequeue(q.id);
+                  if (taken) setInject({ text: taken.body, n: Date.now() });
+                }}
+                onCancel={() => {
+                  const taken = dequeue(q.id);
+                  if (taken) toast("Bekleyen mesaj iptal edildi", "info", { label: "Geri al", run: () => enqueue(taken) });
+                }}
+              />
+            ))}
+          </AnimatePresence>
 
           <AnimatePresence>
             {typer && (
@@ -301,7 +458,22 @@ export function ThreadPane({ info, data, onBack }: { info: ThreadInfo; data: Cha
       </div>
 
       {other && <FocusHint userId={other.id} name={other.name} className="shrink-0 px-3 pt-2 lg:px-6" />}
-      <Composer attach={attach} onSend={onSend} placeholder={other ? `${firstName(other.name)} kişisine yaz…` : "Gruba yaz…"} />
+      <Composer
+        attach={attach}
+        onSend={onSend}
+        quiet={quiet}
+        inject={inject}
+        placeholder={other ? `${firstName(other.name)} kişisine yaz…` : "Gruba yaz…"}
+      />
+
+      <MarkDecisionSheet
+        open={!!marking}
+        onClose={() => setMarking(null)}
+        message={marking ?? undefined}
+        author={marking ? userOf(marking.authorId) : undefined}
+        projects={data.projects}
+        onSeal={seal}
+      />
     </div>
   );
 }
@@ -316,6 +488,13 @@ function Bubble({
   animate,
   life,
   onKeep,
+  decision,
+  projectName,
+  fresh,
+  glow,
+  onMark,
+  onUnmark,
+  canUnmark,
 }: {
   m: ChatMessage;
   mine: boolean;
@@ -326,24 +505,66 @@ function Bubble({
   animate: boolean;
   life?: AttachmentLife;
   onKeep: () => void;
+  /** Karar defteri: bu mesaj mühürlü mü */
+  decision?: Decision;
+  projectName?: string;
+  /** Mühür az önce basıldı (bir kez basılma animasyonu) */
+  fresh: boolean;
+  /** Karar defterinden dönüldü: kısaca parlar */
+  glow: boolean;
+  onMark?: () => void;
+  onUnmark: (d: Decision) => void;
+  canUnmark: (d: Decision) => boolean;
 }) {
   const emoji = !m.attachment && isEmojiOnly(m.body);
   const showAuthor = group && !mine && firstOfRun;
   // Süresi dolan ek: baloncuk soluk, kesik çizgili bir ize döner
   const gone = life?.state === "expired";
+  // Mobil: uzun basınca "Karar olarak işaretle"
+  const press = useRef<number | undefined>(undefined);
+  const longPress = onMark && !decision
+    ? {
+        onPointerDown: (e: React.PointerEvent) => {
+          if (e.pointerType !== "touch") return;
+          press.current = window.setTimeout(() => {
+            navigator.vibrate?.(12);
+            onMark();
+          }, 520);
+        },
+        onPointerUp: () => window.clearTimeout(press.current),
+        onPointerLeave: () => window.clearTimeout(press.current),
+        onPointerCancel: () => window.clearTimeout(press.current),
+      }
+    : {};
+
+  const markButton = onMark && !decision && (
+    <button
+      type="button"
+      onClick={onMark}
+      aria-label="Karar olarak işaretle"
+      title="Karar olarak işaretle"
+      className="mb-1 hidden size-7 shrink-0 place-items-center rounded-full text-muted-foreground opacity-0 transition hover:bg-[var(--seal)]/10 hover:text-[var(--seal)] focus-visible:opacity-100 group-hover/msg:opacity-100 lg:grid"
+    >
+      <Stamp className="size-3.5" />
+    </button>
+  );
 
   return (
     <motion.div
+      data-mid={m.id}
       initial={animate ? { opacity: 0, y: 14, scale: 0.92 } : false}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ type: "spring", stiffness: 520, damping: 32 }}
       style={{ transformOrigin: mine ? "bottom right" : "bottom left" }}
-      className={cn("flex items-end gap-2", mine ? "justify-end" : "justify-start", firstOfRun && "mt-2.5")}
+      className={cn("group/msg flex items-end gap-2", mine ? "justify-end" : "justify-start", firstOfRun && "mt-2.5", decision && "mt-3.5")}
     >
       {group && !mine && (showAuthor ? <Avatar name={authorName} size="sm" className="mb-0.5" /> : <span className="w-8 shrink-0" />)}
+      {mine && markButton}
+      <div className={cn("flex max-w-[82%] min-w-0 flex-col lg:max-w-[min(68%,46rem)]", mine ? "items-end" : "items-start")}>
       <div
+        {...longPress}
         className={cn(
-          "relative max-w-[82%] text-sm leading-relaxed lg:max-w-[min(68%,46rem)]",
+          "relative max-w-full text-sm leading-relaxed select-text",
           emoji
             ? "px-1 text-4xl leading-tight"
             : gone
@@ -360,6 +581,26 @@ function Bubble({
         )}
         style={mine && !emoji && !gone ? sunset : undefined}
       >
+        {/* Karar defterinden dönüş: kısa bir parıltı */}
+        <AnimatePresence>
+          {glow && (
+            <motion.span
+              aria-hidden
+              className="pointer-events-none absolute -inset-1.5 rounded-[1.35rem] ring-2 ring-[var(--seal)]"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: [0, 1, 0.35, 1, 0.35, 1] }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 2.2 }}
+            />
+          )}
+        </AnimatePresence>
+        {decision && (
+          <WaxSeal
+            stamp={fresh}
+            title="Karar"
+            className={cn("absolute -top-3 z-[1] size-7", mine ? "-left-3" : "-right-3")}
+          />
+        )}
         {showAuthor && <p className={cn("mb-0.5 text-xs font-semibold text-primary", m.attachment && "px-2 pt-1")}>{firstName(authorName)}</p>}
         {m.attachment && life && <ChatAttachment a={m.attachment} life={life} mine={mine} onKeep={onKeep} />}
         <span className={cn("whitespace-pre-wrap break-words", m.attachment && m.body && "block px-2 pt-1.5", gone && "opacity-60")}>{m.body}</span>
@@ -372,6 +613,15 @@ function Bubble({
           )}
           suppressHydrationWarning
         >
+          {/* Sessiz saatler: bildirimi mesai başına bekletildi / sabah iletildi / acil */}
+          {(m.quiet || m.scheduled) && (
+            <Moon
+              className="mr-0.5 size-3 fill-current"
+              strokeWidth={0}
+              aria-label={m.scheduled ? "Mesai başında iletildi" : "Bildirimi mesai başında gider"}
+            />
+          )}
+          {m.urgent && <Zap className="mr-0.5 size-3 fill-current" strokeWidth={0} aria-label="Acil" />}
           {formatTime(m.createdAt)}
           {mine &&
             (read ? (
@@ -381,6 +631,30 @@ function Bubble({
             ))}
         </span>
       </div>
+      {decision && (
+        <p className={cn("mt-1 flex max-w-full items-center gap-1.5 px-1 text-[11px]", mine ? "flex-row-reverse" : "")}>
+          {decision.projectId && projectName ? (
+            <Link href={`/projeler/${decision.projectId}`} className="truncate font-medium text-[var(--seal)] hover:underline dark:text-[var(--seal-ink)]">
+              Karar · {projectName}
+            </Link>
+          ) : (
+            <span className="font-medium text-[var(--seal)] dark:text-[var(--seal-ink)]">Karar</span>
+          )}
+          {canUnmark(decision) && (
+            <button
+              type="button"
+              onClick={() => onUnmark(decision)}
+              aria-label="Mührü kaldır"
+              title="Mührü kaldır"
+              className="grid size-5 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground lg:opacity-0 lg:group-hover/msg:opacity-100"
+            >
+              <X className="size-3" />
+            </button>
+          )}
+        </p>
+      )}
+      </div>
+      {!mine && markButton}
     </motion.div>
   );
 }

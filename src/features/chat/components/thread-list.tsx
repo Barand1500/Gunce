@@ -10,6 +10,10 @@ import { cn } from "@/lib/utils";
 import type { ChatData } from "@/server/repo";
 import type { PresenceStatus } from "@/server/types";
 import { FocusBadge } from "@/features/focus/components";
+import { MoonBadge } from "@/features/quiet/components";
+import { hoursOfUser } from "@/features/quiet/model";
+import { offShort, shift } from "@/features/quiet/hours";
+import { useNow } from "@/hooks/use-now";
 import { messagePreview, type ThreadInfo } from "../model";
 import { GROUP_COLORS, useChat } from "../store";
 import { NewGroupSheet } from "./new-group";
@@ -40,6 +44,13 @@ export function GroupMark({ className, emoji, color }: { className?: string; emo
       {emoji ? <span className="leading-none drop-shadow-sm">{emoji}</span> : <Users className="size-[45%]" />}
     </span>
   );
+}
+
+/** Mesai dışındaki kişinin avatarında küçük bir hilal */
+function OffBadge({ id, hours, now }: { id: string; hours: ChatData["hours"]; now: string }) {
+  const sh = shift(hoursOfUser(hours, id), new Date(now));
+  if (sh.on) return null;
+  return <MoonBadge title={offShort(sh)} />;
 }
 
 const FILTERS = [
@@ -81,6 +92,7 @@ export function ThreadList({
   const menuRef = useRef<HTMLDivElement>(null);
   const press = useRef<{ t?: number; fired: boolean }>({ fired: false });
   const viewerId = data.viewer.id;
+  const now = useNow(data.now, 60_000);
 
   // Menü dışına dokununca / Esc ile kapanır
   useEffect(() => {
@@ -237,6 +249,7 @@ export function ThreadList({
                     )}
                     {i.presence && <PresenceDot status={i.presence.status} className="size-3.5" />}
                     {i.other && <FocusBadge userId={i.other.id} className="-top-0.5 bottom-auto" />}
+                    {i.other && <OffBadge id={i.other.id} hours={data.hours} now={now} />}
                   </span>
                   <span className="relative min-w-0 flex-1">
                     <span className="flex items-center gap-2">

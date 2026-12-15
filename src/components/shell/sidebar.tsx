@@ -65,15 +65,15 @@ export function Sidebar({ mode, onMode }: { mode: MenuMode; onMode: (m: MenuMode
 
   const pathname = usePathname();
   const current = activeNav(pathname);
-  const { viewer, presence, users, unreadChat, impersonator } = useShell();
+  const { viewer, presence, users, unreadChat, impersonator, modules } = useShell();
   const openComposer = useWorkspace((s) => s.setComposer);
-  const items = navFor(viewer.role, { viewOnly: !!impersonator });
+  const items = navFor(viewer.role, { viewOnly: !!impersonator, modules });
   const online = presence.filter((p) => p.status !== "OFFLINE" && p.userId !== viewer.id);
   const nameOf = (id: string) => users.find((u) => u.id === id)?.name ?? "";
   const focusOthers = useFocus((s) => s.others);
   const focused = useFocus((s) => !!s.mine);
   const focusNames = online.filter((p) => focusOthers[p.userId]).map((p) => nameOf(p.userId));
-  const canWatch = viewer.role !== "EMPLOYEE";
+  const canWatch = viewer.role !== "EMPLOYEE" && modules.canli;
   // Toplantı: odadaysan odandaki kişi sayısı, değilsen süren odalardaki toplam kişi
   const meetCount = useMeetStore((s) =>
     s.room ? s.room.participants.length : s.rooms.reduce((n, r) => n + r.people.length, 0),

@@ -52,14 +52,16 @@ export function ProjectsView({ data }: { data: ProjectsData }) {
           <span className="font-mono text-foreground">{projects.filter((p) => p.status === "ACTIVE").length}</span>{" "}
           proje sürüyor
         </p>
-        <span className="flex-1" />
-        <div className="shadow-soft flex gap-1 rounded-full border border-border bg-card p-1">
+        <span className="hidden flex-1 sm:block" />
+        {/* Sekmeler ve "Yeni proje" hep aynı satırda: mobilde düğme yuvarlak bir + olur */}
+        <div className="flex w-full items-center gap-2 sm:w-auto">
+        <div className="shadow-soft flex min-w-0 flex-1 gap-1 rounded-full border border-border bg-card p-1 sm:flex-none">
           {TABS.map((t) => (
             <button
               key={t.id}
               onClick={() => setTab(t.id)}
               className={cn(
-                "relative h-8 rounded-full px-4 text-sm font-medium transition-colors",
+                "relative h-8 flex-1 rounded-full px-3 text-sm font-medium whitespace-nowrap transition-colors sm:flex-none sm:px-4",
                 tab === t.id ? "text-background" : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -75,11 +77,24 @@ export function ProjectsView({ data }: { data: ProjectsData }) {
           ))}
         </div>
         {data.canCreate && (
-          <Button size="sm" onClick={() => setCreating(true)} className="rounded-full">
-            <Plus className="size-4" />
-            Yeni proje
-          </Button>
+          <>
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.9, rotate: 90 }}
+              onClick={() => setCreating(true)}
+              aria-label="Yeni proje"
+              title="Yeni proje"
+              className="grid size-10 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground shadow-[0_8px_20px_-8px_var(--primary)] sm:hidden"
+            >
+              <Plus className="size-5" />
+            </motion.button>
+            <Button size="sm" onClick={() => setCreating(true)} className="hidden rounded-full sm:inline-flex">
+              <Plus className="size-4" />
+              Yeni proje
+            </Button>
+          </>
         )}
+        </div>
       </div>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">

@@ -1,6 +1,7 @@
 import { parseTodo } from "@/features/desk/parse";
 import { useDesk } from "@/features/desk/store";
 import type { Mood } from "@/features/tour/mascot";
+import { type ModuleId, type ModuleState, pathOn } from "@/lib/modules";
 import type { Notification, Presence, Role, ScheduleBlock, Task } from "@/server/types";
 
 /**
@@ -32,6 +33,8 @@ export type GuniContext = {
   focusOthers: string[];
   /** Bakış modu: patron başkasının gözünden bakıyor; Masam'a yazılmaz */
   viewOnly?: boolean;
+  /** Şirkette açık modüller: kapalı bir bölümü önermez, oraya götürmez */
+  modules?: ModuleState;
 };
 
 /** Panelde hazır öneriler */
@@ -71,17 +74,48 @@ const JOKES = [
   "Çalışmayan kodu kimse görmeden düzelttim.\nKutlayamıyorum da, çünkü kimse bozulduğunu bilmiyordu. 🥲",
 ];
 
-/** Aynı espri, hepsi bitmeden tekrar gelmesin */
+/** Aynı espri, hepsi bitmeden tekrar gelmesin. skip: o an uymayan espriler (ör. mola odası kapalıysa) */
 let jokeBag: number[] = [];
-function nextJoke() {
-  if (!jokeBag.length) {
-    jokeBag = JOKES.map((_, i) => i);
-    for (let i = jokeBag.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [jokeBag[i], jokeBag[j]] = [jokeBag[j], jokeBag[i]];
+function nextJoke(skip?: (joke: string) => boolean) {
+  for (let tries = 0; tries <= JOKES.length; tries++) {
+    if (!jokeBag.length) {
+      jokeBag = JOKES.map((_, i) => i);
+      for (let i = jokeBag.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [jokeBag[i], jokeBag[j]] = [jokeBag[j], jokeBag[i]];
+      }
     }
+    const joke = JOKES[jokeBag.pop()!];
+    if (!skip?.(joke)) return joke;
   }
-  return JOKES[jokeBag.pop()!];
+  return JOKES[0];
+}
+
+/** Modül kapalı mı (bağlamda modül bilgisi yoksa her şey açık sayılır) */
+const off = (ctx: GuniContext, id: ModuleId) => !!ctx.modules && !ctx.modules[id];
+
+/** Kapalı modülün yerine söylenecek kısa cümle; patrona açabileceği yeri gösterir */
+function closed(ctx: GuniContext, what: string): GuniReply {
+  const owner = ctx.viewer.role === "OWNER";
+  return {
+    mood: "think",
+    text: `${what} bu şirkette kapalı.${owner ? " İstersen Ayarlar › Modüller'den açabilirsin." : " Açılmasını istersen patrona söyleyebilirsin."}`,
+    actions: owner ? [{ label: "Modüllere git", href: "/ayarlar?sekme=moduller" }] : undefined,
+  };
+}
+
+/**
+ * Güni'nin cevabı. Kapalı modüllere giden düğmeler süzülür:
+ * kapalı bir sayfaya götürmez, kapalı odak modunu başlatmaz.
+ */
+export async function answer(raw: string, ctx: GuniContext): Promise<GuniReply> {
+  const r = await reply(raw, ctx);
+  const m = ctx.modules;
+  if (!m || !r.actions) return r;
+  const actions = r.actions.filter(
+    (a) => !(("href" in a && !pathOn(m, a.href)) || ("run" in a && a.run === "focus" && !m.odak)),
+  );
+  return { ...r, actions: actions.length ? actions : undefined };
 }
 
 const DAY = 86_400_000;
@@ -129,7 +163,7 @@ function startOfDay(t: number) {
 
 const isMine = (t: Task, id: string) => (t.assigneeIds ?? [t.assigneeId]).includes(id);
 
-export async function answer(raw: string, ctx: GuniContext): Promise<GuniReply> {
+async function reply(raw: string, ctx: GuniContext): Promise<GuniReply> {
   const q = norm(raw);
   const lead = ctx.viewer.role !== "EMPLOYEE";
   const name = (id: string) => first(ctx.users.find((u) => u.id === id)?.name ?? "Biri");
@@ -152,6 +186,7 @@ export async function answer(raw: string, ctx: GuniContext): Promise<GuniReply> 
     : null;
   const noteM = /^\s*(?:bunu\s+)?(?:not\s+al|not\s+et|notla|not\s+düş)\s*[:,-]?\s*([\s\S]+)$/iu.exec(raw);
   if (noteM && noteM[1].trim()) {
+    if (off(ctx, "masam")) return closed(ctx, "Masam");
     if (deskBlocked) return deskBlocked;
     useDesk.getState().addNote(noteM[1].trim());
     return {
@@ -164,6 +199,7 @@ export async function answer(raw: string, ctx: GuniContext): Promise<GuniReply> 
     /^\s*(?:yapılacak|yapilacak|yapılacaklara\s+ekle|hatırlat|hatirlat|bana\s+hatırlat)\s*[:,-]?\s*([\s\S]+)$/iu.exec(raw) ??
     /^\s*bana\s+([\s\S]+?)\s+(?:diye\s+)?(?:hatırlat|hatirlat)\s*[.!]?\s*$/iu.exec(raw);
   if (todoM && todoM[1].trim()) {
+    if (off(ctx, "masam")) return closed(ctx, "Masam");
     if (deskBlocked) return deskBlocked;
     const p = parseTodo(todoM[1].trim(), ctx.now);
     useDesk.getState().addTodo({ title: p.title, due: p.due, time: p.time });
@@ -175,6 +211,7 @@ export async function answer(raw: string, ctx: GuniContext): Promise<GuniReply> 
     };
   }
   if (has(q, "masam", "notlarım", "notlarim", "yapılacaklarım", "yapilacaklarim", "not al", "hızlı not")) {
+    if (off(ctx, "masam")) return closed(ctx, "Masam");
     return {
       mood: "point",
       text: "Masam senin köşen: yapılacakların ve notların, yalnızca sen görürsün. Her yerden Alt+N ile hızlı not alabilirsin. Bana da “not al: …” ya da “hatırlat: yarın 10:00 faturayı kes” yazabilirsin. 🗒️",
@@ -196,7 +233,7 @@ export async function answer(raw: string, ctx: GuniContext): Promise<GuniReply> 
 
   // — Espri —
   if (has(q, "espri", "şaka", "fıkra", "güldür", "komik")) {
-    return { mood: "wink", text: nextJoke(), actions: [{ label: "Bir tane daha 😄", ask: "Bir espri daha yap" }] };
+    return { mood: "wink", text: nextJoke((j) => off(ctx, "mola") && j.includes("mola odası")), actions: [{ label: "Bir tane daha 😄", ask: "Bir espri daha yap" }] };
   }
 
   // — Bak şuna: ekran kaydı —
@@ -228,6 +265,7 @@ export async function answer(raw: string, ctx: GuniContext): Promise<GuniReply> 
 
   // — Odak —
   if (has(q, "odak", "konsantre", "rahatsız etme")) {
+    if (off(ctx, "odak")) return closed(ctx, "Odak modu");
     const others = ctx.focusOthers.map(name);
     return {
       mood: "think",
@@ -306,7 +344,8 @@ export async function answer(raw: string, ctx: GuniContext): Promise<GuniReply> 
     return {
       mood: "cheer",
       text: `Son 7 günde ${done.length} iş ${lead ? "kapandı" : "kapattın"}. ${lead && top ? `En çok kapatan ${name(top[0])} (${top[1]}). 🏆 ` : ""}Açıkta ${open.length} iş var.`,
-      actions: lead ? [{ label: "Özeti izle ✨", href: "/panel" }] : [{ label: "Görevlerim", href: "/gorevler" }],
+      actions:
+        lead && !off(ctx, "ozet") ? [{ label: "Özeti izle ✨", href: "/panel" }] : [{ label: "Görevlerim", href: "/gorevler" }],
     };
   }
 
@@ -320,7 +359,8 @@ export async function answer(raw: string, ctx: GuniContext): Promise<GuniReply> 
       text: on.length
         ? `Şu an ${on.length} kişi çevrimiçi: ${list(on)}.`
         : "Şu an kimse çevrimiçi değil. Sessiz bir an. 🌙",
-      actions: lead ? [{ label: "Canlı takip", href: "/canli" }] : [{ label: "Sohbete git", href: "/sohbet" }],
+      actions:
+        lead && !off(ctx, "canli") ? [{ label: "Canlı takip", href: "/canli" }] : [{ label: "Sohbete git", href: "/sohbet" }],
     };
   }
 

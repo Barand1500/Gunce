@@ -8,7 +8,8 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { dateToIso, isoToDate } from "@/components/ui/form-bits";
 import { cn } from "@/lib/utils";
 import type { Milestone } from "@/server/types";
-import { MILESTONE_TEMPLATES, type MilestoneProgress } from "../progress";
+import type { MilestoneProgress } from "../progress";
+import { SaveAsTemplate, TemplateChips } from "./template-chips";
 
 const DAY = 86_400_000;
 
@@ -96,32 +97,35 @@ export function MilestoneEditor({
         ))}
       </Reorder.Group>
 
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          add();
-        }}
-        className="mt-2 flex items-center gap-2"
-      >
-        <span className="grid size-8 shrink-0 place-items-center rounded-full border-2 border-dashed border-border text-muted-foreground">
-          <Plus className="size-3.5" />
-        </span>
-        <input
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          placeholder="Aşama ekle ve Enter'a bas…"
-          aria-label="Yeni aşama"
-          className="h-10 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground/70"
-        />
-        {draft.trim() && (
-          <Button type="submit" size="sm" variant="ghost" className="text-primary">
-            Ekle
-          </Button>
-        )}
+      <div className="mt-2 flex items-center gap-2">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            add();
+          }}
+          className="flex min-w-0 flex-1 items-center gap-2"
+        >
+          <span className="grid size-8 shrink-0 place-items-center rounded-full border-2 border-dashed border-border text-muted-foreground">
+            <Plus className="size-3.5" />
+          </span>
+          <input
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            placeholder="Aşama ekle ve Enter'a bas…"
+            aria-label="Yeni aşama"
+            className="h-10 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground/70"
+          />
+          {draft.trim() && (
+            <Button type="submit" size="sm" variant="ghost" className="text-primary">
+              Ekle
+            </Button>
+          )}
+        </form>
+        <SaveAsTemplate steps={milestones.map((m) => m.title)} />
         <Button type="button" size="sm" onClick={onDone} className="rounded-full">
           Bitti
         </Button>
-      </form>
+      </div>
     </div>
   );
 }
@@ -264,29 +268,22 @@ export function MilestoneTemplates({
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
       <div className="min-w-0 flex-1">
         <p className="font-medium">Bu projenin aşamaları yok</p>
-        <p className="text-sm text-muted-foreground">Bir şablondan başla; adları ve tarihleri sonra değiştirirsin.</p>
+        <p className="text-sm text-muted-foreground">Kayıtlı bir şablondan başla ya da kendin ekle; adları ve tarihleri sonra değiştirirsin.</p>
       </div>
-      <div className="flex flex-wrap gap-1.5">
-        {MILESTONE_TEMPLATES.map((t) => (
+      <TemplateChips
+        accent="project"
+        onPick={(t) => onPick(t.steps, t.label)}
+        emptyHint="Aşamaları ekledikten sonra “Şablon olarak kaydet” dersen, sonraki projelerde tek dokunuşla gelir."
+        after={
           <button
-            key={t.id}
             type="button"
-            onClick={() => onPick(t.steps, t.label)}
-            title={t.steps.join(" → ")}
-            className="flex h-9 items-center gap-1.5 rounded-full border border-border bg-card px-3.5 text-sm font-medium transition-colors hover:border-(--pc) hover:text-(--pc)"
+            onClick={onCustom}
+            className="flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
-            <span aria-hidden>{t.emoji}</span>
-            {t.label}
+            <Plus className="size-4" /> Kendim eklerim
           </button>
-        ))}
-        <button
-          type="button"
-          onClick={onCustom}
-          className="flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-        >
-          <Plus className="size-4" /> Kendim eklerim
-        </button>
-      </div>
+        }
+      />
     </div>
   );
 }

@@ -66,12 +66,23 @@ function ReminderPanel() {
         <Row label="Günler">
           <WeekLetters value={v.days} onChange={(days) => d.set({ days })} />
         </Row>
-        <ToggleRow label="Uygulama içinde" hint="Günce açıkken küçük bir pencere çıkar">
-          <Switch checked={v.inApp} onChange={(inApp) => d.set({ inApp })} label="Uygulama içi bildirim" />
-        </ToggleRow>
-        <ToggleRow label="E-postayla da" hint="E-posta bölümündeki sunucu kullanılır">
-          <Switch checked={v.byMail} onChange={(byMail) => d.set({ byMail })} label="E-posta ile gönder" />
-        </ToggleRow>
+        {/* İki kanal aynı satırda */}
+        <div className="grid border-b border-border/70 last:border-b-0 @lg:grid-cols-2 @lg:divide-x @lg:divide-border/70">
+          <div className="flex items-center justify-between gap-4 py-3.5 @lg:pr-6">
+            <div className="min-w-0">
+              <p className="text-sm font-medium">Uygulama içinde</p>
+              <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">Günce açıkken küçük bir pencere çıkar</p>
+            </div>
+            <Switch checked={v.inApp} onChange={(inApp) => d.set({ inApp })} label="Uygulama içi bildirim" />
+          </div>
+          <div className="flex items-center justify-between gap-4 border-t border-border/70 py-3.5 @lg:border-t-0 @lg:pl-6">
+            <div className="min-w-0">
+              <p className="text-sm font-medium">E-postayla da</p>
+              <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">E-posta bölümündeki sunucu kullanılır</p>
+            </div>
+            <Switch checked={v.byMail} onChange={(byMail) => d.set({ byMail })} label="E-posta ile gönder" />
+          </div>
+        </div>
       </motion.div>
     </Panel>
   );

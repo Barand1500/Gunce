@@ -4,7 +4,6 @@ import { motion } from "motion/react";
 import { useEffect } from "react";
 import { AvatarPicker } from "@/components/avatars/avatar-picker";
 import { ReportComposer } from "@/features/reports/components/report-composer";
-import type { ShellData } from "@/server/repo";
 import { useAudit } from "@/stores/audit";
 import { MENU_WIDTH, useLayout } from "@/stores/layout";
 import { useProfile } from "@/stores/profile";
@@ -20,14 +19,16 @@ import { MemberAvatars } from "@/features/team/components/member-avatars";
 import { CommandPalette } from "./command-palette";
 import { IdleLock } from "./idle-lock";
 import { MobileNav } from "./mobile-nav";
+import { ModuleNotice } from "./module-notice";
 import { ReminderModal } from "./reminder-modal";
-import { ShellProvider } from "./shell-context";
+import { ShellProvider, type ShellValue } from "./shell-context";
 import { Sidebar } from "./sidebar";
 import { Toaster } from "./toaster";
+import { QuietQueueRunner } from "@/features/quiet/runner";
 import { MobileHeader, MobilePageIntro, Topbar } from "./topbar";
 import { VIEW_AS_BAR, ViewAsBanner } from "./view-as";
 
-export function AppShell({ shell, children }: { shell: ShellData; children: React.ReactNode }) {
+export function AppShell({ shell, children }: { shell: ShellValue; children: React.ReactNode }) {
   const menu = useLayout((st) => st.menu);
   const setMenu = useLayout((st) => st.setMenu);
 
@@ -83,12 +84,16 @@ export function AppShell({ shell, children }: { shell: ShellData; children: Reac
           <CommandPalette />
           <ReminderModal />
           <AvatarPicker name={shell.viewer.name} />
-          <MeetProvider />
+          {/* Kapalı modüllerin arka plan işleri (toplantı çağrısı, Alt+N not, odak) hiç başlamaz */}
+          {shell.modules.toplanti && <MeetProvider />}
           <DayCloseProvider />
-          <DeskProvider />
-          <FocusProvider />
+          {shell.modules.masam && <DeskProvider />}
+          {shell.modules.odak && <FocusProvider />}
           <TourProvider />
           <IdleLock />
+          <ModuleNotice />
+          {/* Sessiz saatler: zamanı gelen bekleyen mesajlar hangi sayfada olunursa olunsun iletilir */}
+          <QuietQueueRunner />
           <Toaster />
         </div>
       </MemberAvatars>

@@ -202,10 +202,9 @@ export function TeamView({ data }: { data: TeamData }) {
           );
         })}
       </div>
-      <p className="text-center text-xs text-muted-foreground">
-        {!data.teamStats && "İz haritaları yalnızca kendi kartında görünür. "}Her kare bir gün: girilen rapor ve
-        tamamlanan görevler. Hafta sonu boş kalırsa seri bozulmaz.
-      </p>
+      {!data.teamStats && (
+        <p className="text-center text-xs text-muted-foreground">İz haritaları yalnızca kendi kartında görünür.</p>
+      )}
 
       <AnimatePresence>
         {invited && (

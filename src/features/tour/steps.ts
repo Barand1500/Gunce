@@ -1,3 +1,4 @@
+import type { ModuleId, ModuleState } from "@/lib/modules";
 import type { Role } from "@/server/types";
 import type { Mood } from "./mascot";
 
@@ -18,6 +19,8 @@ export type TourStep = {
   mobile?: string[];
   only?: "desktop" | "mobile";
   roles?: Role[];
+  /** Bu modüllerden en az biri açıksa gösterilir (Ayarlar › Modüller) */
+  modules?: ModuleId[];
   /** Ortadaki balonda Ctrl + K tuşlarını göster */
   keys?: string[];
   confetti?: boolean;
@@ -61,6 +64,7 @@ export const STEPS: TourStep[] = [
     mood: "point",
     desktop: ["nav-cizelge"],
     mobile: ["mnav-more"],
+    modules: ["cizelge"],
   },
   {
     id: "sohbet",
@@ -86,6 +90,7 @@ export const STEPS: TourStep[] = [
     desktop: ["nav-onay", "nav-canli"],
     mobile: ["mnav-more"],
     roles: ["OWNER", "MANAGER"],
+    modules: ["onay", "canli"],
   },
   {
     id: "search",
@@ -129,6 +134,11 @@ export const STEPS: TourStep[] = [
   },
 ];
 
-export function stepsFor(role: Role, mobile: boolean) {
-  return STEPS.filter((s) => (!s.roles || s.roles.includes(role)) && (!s.only || (s.only === "mobile") === mobile));
+export function stepsFor(role: Role, mobile: boolean, modules?: ModuleState | null) {
+  return STEPS.filter(
+    (s) =>
+      (!s.roles || s.roles.includes(role)) &&
+      (!s.only || (s.only === "mobile") === mobile) &&
+      (!s.modules || !modules || s.modules.some((m) => modules[m])),
+  );
 }

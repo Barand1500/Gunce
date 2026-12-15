@@ -13,7 +13,7 @@ import { clockHours, firstName, formatDate, formatDuration, formatTime } from "@
 import { cn } from "@/lib/utils";
 import type { ScheduleData } from "@/server/repo";
 import type { ScheduleBlock } from "@/server/types";
-import { useSettings } from "@/stores/settings";
+import { hoursFor, useSettings } from "@/stores/settings";
 import { useMergedTasks, useWorkspace } from "@/stores/workspace";
 import { KINDS } from "../kinds";
 import { useMergedSchedule, useSchedulePlan } from "../store";
@@ -123,7 +123,10 @@ function Agenda({
 export function ScheduleView({ data }: { data: ScheduleData }) {
   const now = useNow(data.now);
   const { viewer } = useShell();
-  const work = useSettings((s) => s.work);
+  const baseWork = useSettings((s) => s.work);
+  // Bugünün mesaisi: güne özel saat varsa o (ör. Cumartesi 09:00–15:00)
+  const todayHours = hoursFor(baseWork, weekdayOf(now));
+  const work = todayHours ? { ...baseWork, ...todayHours } : baseWork;
   const span = workSpan(work);
   const toast = useWorkspace((s) => s.toast);
   const plan = useSchedulePlan();

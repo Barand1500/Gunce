@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { HandHeart, Heart, SendHorizontal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useShell } from "@/components/shell/shell-context";
+import { useModule, useShell } from "@/components/shell/shell-context";
 import { Avatar } from "@/components/ui/avatar";
 import { Floating } from "@/components/ui/floating";
 import { relativeTime } from "@/lib/format";
@@ -119,11 +119,16 @@ function Flights({ flights, onDone }: { flights: Flight[]; onDone: (key: number)
   );
 }
 
+/** Teşekkür modülü kapalıysa (Ayarlar › Modüller) düğme hiç görünmez */
+export function ThanksButton(props: React.ComponentProps<typeof ThanksButtonBase>) {
+  return useModule("tesekkur") ? <ThanksButtonBase {...props} /> : null;
+}
+
 /**
  * "Eline sağlık" — tek dokunuşla teşekkür.
  * Hazır notlardan birine dokunmak doğrudan gönderir; istersen kendi cümleni yazarsın.
  */
-export function ThanksButton({
+function ThanksButtonBase({
   to,
   taskId,
   taskTitle,
@@ -274,8 +279,12 @@ export function ThanksButton({
   );
 }
 
-/** Biten görevde: emeği geçenlere teşekkür daveti */
-export function ThanksNudge({ to, taskId, taskTitle }: { to: Person[]; taskId: string; taskTitle: string }) {
+/** Biten görevde: emeği geçenlere teşekkür daveti (modül kapalıysa yok) */
+export function ThanksNudge(props: React.ComponentProps<typeof ThanksNudgeBase>) {
+  return useModule("tesekkur") ? <ThanksNudgeBase {...props} /> : null;
+}
+
+function ThanksNudgeBase({ to, taskId, taskTitle }: { to: Person[]; taskId: string; taskTitle: string }) {
   const { viewer } = useShell();
   const all = useThanks();
   const people = to.filter((p) => p.id !== viewer.id);

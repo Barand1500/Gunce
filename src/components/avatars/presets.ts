@@ -1,5 +1,5 @@
 /**
- * Günce hazır avatarları — 15 insan + 5 resmî kıyafetli + 5 hayvan karakter.
+ * Günce hazır avatarları — 15 insan + 5 yazılımcı + 5 resmî kıyafetli + 5 hayvan karakter.
  * Renkler token dosyasından gelir (--av-*, --chart-*, --sunset-*); burada yalnızca
  * hangi parçanın hangi token'ı kullandığı tanımlanır.
  */
@@ -18,9 +18,27 @@ export type HairStyle =
   | "bald"
   | "hijab"
   | "beanie"
-  | "cap";
+  | "cap"
+  | "quiff"
+  | "undercut"
+  | "manbun"
+  | "messy";
 
-export type Extra = "glasses-round" | "glasses-square" | "beard" | "mustache" | "headphones" | "freckles" | "blush" | "earring";
+export type Extra =
+  | "glasses-round"
+  | "glasses-square"
+  | "beard"
+  | "mustache"
+  | "headphones"
+  | "freckles"
+  | "blush"
+  | "earring"
+  | "stubble"
+  | "earbuds"
+  | "headphones-neck";
+
+/** Gündelik kıyafet: kapüşonlu, balıkçı yaka, oduncu gömleği, kod tişörtü */
+export type Outfit = "hoodie" | "turtleneck" | "flannel" | "code-tee";
 
 type BaseSpec = {
   id: string;
@@ -52,6 +70,7 @@ export type HumanSpec = BaseSpec & {
   hat?: string;
   /** Resmî kıyafet: ceket (shirt rengi) + gömlek ve boyun aksesuarı */
   formal?: { neck: "tie" | "bow" | "open" | "pearl"; color?: string };
+  outfit?: Outfit;
 };
 
 export type AvatarSpec = HumanSpec | AnimalSpec;
@@ -74,6 +93,15 @@ export const HUMAN_AVATARS: HumanSpec[] = [
   { id: "kayisi", name: "Kayısı", bg: 2, skin: 4, hair: 2, hairStyle: "bald", eyes: "sleepy", mouth: "smile", extras: ["beard", "glasses-round"], shirt: "var(--chart-5)" },
 ];
 
+/** Yazılımcılar: sunucu, ön yüz, tasarım, mobil, altyapı */
+export const DEV_AVATARS: HumanSpec[] = [
+  { id: "sunucu", name: "Sunucu", bg: 3, skin: 1, hair: 2, hairStyle: "messy", eyes: "dot", mouth: "small", extras: ["stubble", "headphones-neck"], shirt: "var(--av-suit-2)", outfit: "hoodie" },
+  { id: "piksel", name: "Piksel", bg: 4, skin: 1, hair: 4, hairStyle: "beanie", eyes: "dot", mouth: "grin", extras: ["glasses-round"], shirt: "var(--chart-4)", hat: "var(--sunset-4)", outfit: "code-tee" },
+  { id: "kontur", name: "Kontur", bg: 6, skin: 2, hair: 1, hairStyle: "quiff", eyes: "dot", mouth: "smile", extras: ["stubble"], shirt: "var(--av-hair-1)", outfit: "turtleneck" },
+  { id: "commit", name: "Commit", bg: 2, skin: 1, hair: 3, hairStyle: "undercut", eyes: "happy", mouth: "grin", extras: ["earbuds", "freckles"], shirt: "var(--chart-3)", outfit: "code-tee" },
+  { id: "kok", name: "Kök", bg: 5, skin: 2, hair: 2, hairStyle: "manbun", eyes: "dot", mouth: "smile", extras: ["beard", "glasses-square"], shirt: "var(--chart-1)", outfit: "flannel" },
+];
+
 export const FORMAL_AVATARS: HumanSpec[] = [
   { id: "lacivert", name: "Lacivert", bg: 3, skin: 2, hair: 5, hairStyle: "side", eyes: "dot", mouth: "smile", extras: ["glasses-square"], shirt: "var(--av-suit-1)", formal: { neck: "tie", color: "var(--chart-1)" } },
   { id: "papyon", name: "Papyon", bg: 6, skin: 3, hair: 1, hairStyle: "short", eyes: "happy", mouth: "grin", extras: ["mustache"], shirt: "var(--av-suit-2)", formal: { neck: "bow", color: "var(--av-suit-4)" } },
@@ -90,6 +118,6 @@ export const ANIMAL_AVATARS: AnimalSpec[] = [
   { id: "panda", name: "Panda", kind: "animal", animal: "panda", bg: 5, accent: "var(--chart-4)" },
 ];
 
-export const AVATARS: AvatarSpec[] = [...HUMAN_AVATARS, ...FORMAL_AVATARS, ...ANIMAL_AVATARS];
+export const AVATARS: AvatarSpec[] = [...HUMAN_AVATARS, ...DEV_AVATARS, ...FORMAL_AVATARS, ...ANIMAL_AVATARS];
 
 export const avatarById = (id?: string) => AVATARS.find((a) => a.id === id);

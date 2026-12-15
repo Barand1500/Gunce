@@ -16,8 +16,41 @@ export type Reminder = { on: boolean; time: string; days: number[]; inApp: boole
 export type AutoReports = { daily: boolean; weekly: boolean };
 /** chatDays: sohbet eklerinin ömrü (gün); 0 = süresiz */
 export type Storage = { quotaGb: number; fileMb: number; videoMb: number; chatDays: number };
-/** Mesai: "HH:MM" saatleri, öğle arası dakika cinsinden, günler Pzt=0 … Paz=6 */
-export type WorkHours = { start: string; end: string; lunchStart: string; lunchMin: number; days: number[] };
+/** Bir günün özel saatleri ("HH:MM") */
+export type DayHours = { start: string; end: string };
+/**
+ * Mesai: "HH:MM" saatleri, öğle arası dakika cinsinden, günler Pzt=0 … Paz=6.
+ * exceptions: standarttan farklı çalışılan günler (ör. Cumartesi 09:00–15:00); yalnızca çalışılan günler için anlamlı.
+ */
+export type WorkHours = {
+  start: string;
+  end: string;
+  lunchStart: string;
+  lunchMin: number;
+  days: number[];
+  exceptions?: Partial<Record<number, DayHours>>;
+};
+
+/** O günün mesaisi (çalışılmıyorsa null): özel saat varsa o, yoksa standart */
+export function hoursFor(work: WorkHours, day: number): DayHours | null {
+  if (!work.days.includes(day)) return null;
+  return work.exceptions?.[day] ?? { start: work.start, end: work.end };
+}
+
+/** Şube simgeleri (emoji): küçük, sıcak bir dokunuş */
+export const BRANCH_ICONS = ["🎈", "🌊", "🏢", "🏭", "🏪", "🏔️", "☕", "💻", "🎨", "📦", "🚚", "🌳"] as const;
+/**
+ * Şube. Kişiler şubeye kullanıcı kaydındaki şube kimliğiyle (branchId) bağlıdır.
+ * hours: şubeye özel mesai (yoksa şirketin saatleri). managerId: şube müdürü.
+ */
+export type Branch = {
+  id: string;
+  name: string;
+  line: string;
+  icon: string;
+  managerId: string | null;
+  hours: DayHours | null;
+};
 /** Şirket bilgileri. logo: küçültülmüş data URL (TODO(Aşama 3): dosya sunucuya yüklenecek) */
 export type Company = {
   name: string;
@@ -27,8 +60,6 @@ export type Company = {
   phone: string;
   web: string;
   email: string;
-  taxOffice: string;
-  taxNo: string;
 };
 
 /** Güvenlik: boşta kalınca kilit (dakika; 0 = hiç). TODO(Aşama 7): sunucu da aynı süreyi uygulayacak. */
@@ -43,6 +74,7 @@ type State = {
   antalya: boolean;
   company: Company;
   security: Security;
+  branches: Branch[];
   setSmtp: (v: Smtp) => void;
   setReminder: (v: Reminder) => void;
   setReports: (v: AutoReports) => void;
@@ -51,6 +83,7 @@ type State = {
   setAntalya: (v: boolean) => void;
   setCompany: (v: Company) => void;
   setSecurity: (v: Security) => void;
+  setBranches: (v: Branch[], details?: string[]) => void;
 };
 
 export const DEFAULT_SECURITY: Security = { idleMin: 60 };
@@ -60,16 +93,18 @@ export const idleLabel = (m: number) => (!m ? "Hiç" : m < 60 ? `${m} dk` : `${m
 
 export const DEFAULT_STORAGE: Storage = { quotaGb: 20, fileMb: 25, videoMb: 100, chatDays: 30 };
 /** Sohbet eki ömrü seçenekleri (gün); 0 = süresiz */
-export const CHAT_DAYS = [7, 15, 30, 60, 90, 0];
+export const CHAT_DAYS = [3, 7, 15, 30, 60, 90, 0];
 /** Tek dosya sınırı (MB): video için video sınırı, diğerleri (görsel dahil) için dosya sınırı */
 export const limitMb = (st: Storage, kind: "IMAGE" | "VIDEO" | "FILE") => (kind === "VIDEO" ? st.videoMb : st.fileMb);
-export const chatDaysLabel =(d: number) => (d ? `${d} gün` : "süresiz");
+export const chatDaysLabel = (d: number) => (d ? `${d} gün` : "süresiz");
 export const DEFAULT_WORK: WorkHours = {
   start: "09:00",
   end: "18:00",
   lunchStart: "12:30",
   lunchMin: 60,
-  days: [0, 1, 2, 3, 4],
+  // Hafta içi 09:00–18:00, Cumartesi 09:00–15:00, Pazar tatil
+  days: [0, 1, 2, 3, 4, 5],
+  exceptions: { 5: { start: "09:00", end: "15:00" } },
 };
 
 export const DEFAULT_COMPANY: Company = {
@@ -80,9 +115,12 @@ export const DEFAULT_COMPANY: Company = {
   phone: "",
   web: "guzelteknoloji.com",
   email: "info@guzelteknoloji.com",
-  taxOffice: "",
-  taxNo: "",
 };
+
+export const DEFAULT_BRANCHES: Branch[] = [
+  { id: "nev", name: "Nevşehir", line: "Yazılım ekibi", icon: "🎈", managerId: "u-mgr", hours: null },
+  { id: "ant", name: "Antalya", line: "Merkez · patronun masası", icon: "🌊", managerId: null, hours: null },
+];
 
 const COMPANY_LABELS: Record<keyof Company, string> = {
   name: "Şirket adı",
@@ -92,8 +130,6 @@ const COMPANY_LABELS: Record<keyof Company, string> = {
   phone: "Telefon",
   web: "Web sitesi",
   email: "E-posta",
-  taxOffice: "Vergi dairesi",
-  taxNo: "Vergi no",
 };
 
 export const useSettings = create<State>()(
@@ -119,6 +155,7 @@ export const useSettings = create<State>()(
         antalya: false,
         company: DEFAULT_COMPANY,
         security: DEFAULT_SECURITY,
+        branches: DEFAULT_BRANCHES,
         setSmtp: (smtp) => {
           track("smtp", "E-posta (SMTP)", get().smtp, smtp);
           set({ smtp });
@@ -168,6 +205,10 @@ export const useSettings = create<State>()(
             );
           set({ company });
         },
+        setBranches: (branches, details) => {
+          if (details?.length) audit("settings.update", { type: "settings", id: "branches", name: "Şubeler" }, details);
+          set({ branches });
+        },
         setSecurity: (security) => {
           const prev = get().security;
           if (prev.idleMin !== security.idleMin)
@@ -190,6 +231,7 @@ export const useSettings = create<State>()(
           company: { ...DEFAULT_COMPANY, ...p.company },
           storage: { ...DEFAULT_STORAGE, ...p.storage },
           security: { ...DEFAULT_SECURITY, ...p.security },
+          branches: p.branches?.length ? p.branches : DEFAULT_BRANCHES,
         };
       },
     },

@@ -29,6 +29,7 @@ export function ClientProject({ id, base }: { id: string; base: BoardData }) {
         canManage: viewer.role !== "EMPLOYEE",
         tasks: base.tasks,
         reports: [],
+        decisions: [],
       }}
     />
   );

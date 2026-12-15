@@ -15,6 +15,7 @@ import { useMounted } from "@/components/brand/intro";
 import { cn } from "@/lib/utils";
 import { useWorkspace } from "@/stores/workspace";
 import { ease } from "@/theme/motion";
+import { pathOn } from "@/lib/modules";
 import { NAV } from "./nav";
 import { useShell } from "./shell-context";
 
@@ -34,7 +35,7 @@ export function CommandPalette() {
   const mounted = useMounted();
   const router = useRouter();
   const { setTheme, resolvedTheme } = useTheme();
-  const { projects, users } = useShell();
+  const { projects, users, viewer, impersonator, modules } = useShell();
   const open = useWorkspace((s) => s.paletteOpen);
   const setOpen = useWorkspace((s) => s.setPalette);
   const setComposer = useWorkspace((s) => s.setComposer);
@@ -72,14 +73,18 @@ export function CommandPalette() {
         icon: PenLine,
         run: () => setComposer(true),
       },
-      {
-        id: "quick-note",
-        group: "Eylemler",
-        label: "Hızlı not",
-        hint: "Masam'a küçük bir not · Alt+N",
-        icon: NotebookPen,
-        run: openQuickNote,
-      },
+      ...(modules.masam && !impersonator
+        ? [
+            {
+              id: "quick-note",
+              group: "Eylemler",
+              label: "Hızlı not",
+              hint: "Masam'a küçük bir not · Alt+N",
+              icon: NotebookPen,
+              run: openQuickNote,
+            },
+          ]
+        : []),
       {
         id: "tour",
         group: "Eylemler",
@@ -95,7 +100,9 @@ export function CommandPalette() {
         icon: Moon,
         run: () => setTheme(resolvedTheme === "dark" ? "light" : "dark"),
       },
-      ...(focused
+      ...(!modules.odak
+        ? []
+        : focused
         ? [
             {
               id: "focus-stop",
@@ -114,7 +121,11 @@ export function CommandPalette() {
             icon: Headphones,
             run: () => focus.start(o.minutes),
           }))),
-      ...NAV.map((n) => ({ id: n.href, group: "Sayfalar", label: n.label, icon: n.icon, run: go(n.href) })),
+      // Sayfalar: rolün açabildiği ve şirkette açık olanlar (Hesabım gibi gizliler de aranabilir)
+      ...NAV.filter(
+        (n) =>
+          (!n.roles || n.roles.includes(viewer.role)) && !(impersonator && n.personal) && pathOn(modules, n.href),
+      ).map((n) => ({ id: n.href, group: "Sayfalar", label: n.label, icon: n.icon, run: go(n.href) })),
       ...projects.map((p) => ({
         id: p.id,
         group: "Projeler",
@@ -131,7 +142,7 @@ export function CommandPalette() {
         run: go(`/akis?kisi=${u.id}`),
       })),
     ];
-  }, [projects, users, router, resolvedTheme, setTheme, setComposer, focused, focus]);
+  }, [projects, users, router, resolvedTheme, setTheme, setComposer, focused, focus, modules, viewer.role, impersonator]);
 
   const filtered = useMemo(() => {
     const n = norm(q.trim());

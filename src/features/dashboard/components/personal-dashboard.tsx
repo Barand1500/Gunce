@@ -1,5 +1,6 @@
 "use client";
 
+import { useModule } from "@/components/shell/shell-context";
 import { motion } from "motion/react";
 import {
   ArrowRight,
@@ -73,7 +74,7 @@ export function PersonalDashboard({ data }: { data: DashboardData }) {
               {me.streak} gündür aralıksız
             </span>
           )}
-          <DeskChip now={now} />
+          <DeskGate now={now} />
         </div>
       </motion.header>
 
@@ -256,8 +257,14 @@ function DeskChip({ now }: { now: string }) {
   );
 }
 
+/** Masam kapalıysa (Ayarlar › Modüller) çip görünmez */
+function DeskGate({ now }: { now: string }) {
+  return useModule("masam") ? <DeskChip now={now} /> : null;
+}
+
 /** Bugünün çizelgesi: şu an ve sıradaki bloklar */
 function MyDay({ data, now }: { data: DashboardData; now: string }) {
+  const scheduleOn = useModule("cizelge");
   const blocks = useMergedSchedule(data.me!.schedule, data.now)
     .filter((b) => b.userId === data.viewer.id)
     .sort((a, b) => a.start.localeCompare(b.start));
@@ -270,9 +277,11 @@ function MyDay({ data, now }: { data: DashboardData; now: string }) {
         title="Bugünüm"
         icon={CalendarClock}
         action={
-          <Link href="/cizelge" className="text-xs font-medium text-primary hover:underline">
-            Çizelge
-          </Link>
+          scheduleOn && (
+            <Link href="/cizelge" className="text-xs font-medium text-primary hover:underline">
+              Çizelge
+            </Link>
+          )
         }
       />
       {later.length === 0 ? (
@@ -281,8 +290,8 @@ function MyDay({ data, now }: { data: DashboardData; now: string }) {
             size="sm"
             mood="relax"
             title="Bugün için başka plan yok"
-            text="Çizelgene odak ya da toplantı bloğu ekleyebilirsin."
-            action={{ label: "Çizelgeye git", href: "/cizelge" }}
+            text={scheduleOn ? "Çizelgene odak ya da toplantı bloğu ekleyebilirsin." : "Görevlerine göz atabilirsin."}
+            action={scheduleOn ? { label: "Çizelgeye git", href: "/cizelge" } : { label: "Görevlerim", href: "/gorevler" }}
           />
         </div>
       ) : (

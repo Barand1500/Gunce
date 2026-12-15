@@ -25,6 +25,8 @@ export function ChatView({ data }: { data: ChatData }) {
   const params = useSearchParams();
   const desktop = useIsDesktop();
   const k = params.get("k");
+  // Karar defterinden gelindiyse: bu mesaja kayılır
+  const focusId = params.get("m") ?? undefined;
   const active = infos.find((i) => i.thread.id === k);
   // Masaüstünde seçim yoksa ilk (sabitlenmiş) konuşma gösterilir
   const desktopShown = active ?? infos[0];
@@ -41,7 +43,7 @@ export function ChatView({ data }: { data: ChatData }) {
           <ThreadList infos={infos} data={data} activeId={desktop ? desktopShown?.thread.id : active?.thread.id} onSelect={select} />
         </aside>
         <section className="hidden min-h-0 min-w-0 flex-1 lg:block">
-          {desktop && desktopShown && <ThreadPane key={desktopShown.thread.id} info={desktopShown} data={data} />}
+          {desktop && desktopShown && <ThreadPane key={desktopShown.thread.id} info={desktopShown} data={data} focusId={desktopShown === active ? focusId : undefined} />}
         </section>
       </div>
 
@@ -56,7 +58,7 @@ export function ChatView({ data }: { data: ChatData }) {
             transition={{ type: "spring", stiffness: 380, damping: 40 }}
             className="fixed inset-x-0 top-[calc(max(env(safe-area-inset-top),0.75rem)+3.3rem)] bottom-0 z-20 overflow-hidden border-t border-border bg-card pb-[calc(max(env(safe-area-inset-bottom),0.75rem)+4.75rem)] lg:hidden"
           >
-            <ThreadPane info={active} data={data} onBack={back} />
+            <ThreadPane info={active} data={data} onBack={back} focusId={focusId} />
           </motion.div>
         )}
       </AnimatePresence>

@@ -159,7 +159,7 @@ export type DailyReport = {
   reactions: number;
 };
 
-export type NotificationType = "COMMENT" | "APPROVED" | "CHANGES" | "TASK" | "REMINDER" | "THANKS" | "SECURITY";
+export type NotificationType = "COMMENT" | "APPROVED" | "CHANGES" | "TASK" | "REMINDER" | "THANKS" | "SECURITY" | "REQUEST";
 export type Notification = {
   id: string;
   type: NotificationType;
@@ -227,6 +227,12 @@ export type ChatMessage = {
   attachment?: Attachment;
   /** Okuyan kişi kimlikleri */
   readBy: string[];
+  /** Sessiz saatler: alıcı mesai dışındaydı, bildirimi mesai başına bekletildi */
+  quiet?: boolean;
+  /** Acil: mesai dışında olsa da hemen bildirildi */
+  urgent?: boolean;
+  /** Sabah iletilmek üzere sıraya alınmış, zamanı gelince iletildi */
+  scheduled?: boolean;
 };
 
 /* ─── Çizelge (günün zaman blokları) ─────────────────────── */
@@ -250,5 +256,5 @@ export type FileItem = Attachment & {
 };
 
 /* ─── Mola odası ─────────────────────────────────────────── */
-export type GameKey = "balon" | "refleks" | "xox" | "siralama";
+export type GameKey = "balon" | "refleks" | "xox" | "dortbagla" | "kutu";
 export type GameScore = { userId: string; game: GameKey; value: number; at: string };

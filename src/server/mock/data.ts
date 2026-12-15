@@ -5,6 +5,8 @@
  */
 import { buildExtras } from "./extra";
 import type { Branch, DailyReport, Notification, Project, Task, User } from "../types";
+import type { Decision } from "@/features/decisions/types";
+import type { WorkHours } from "@/features/quiet/hours";
 
 function seeded(seed: number) {
   return () => {
@@ -34,6 +36,54 @@ export const users: User[] = [
   { id: "u-can", name: "Can Öztürk", email: "can@guzelteknoloji.com", role: "EMPLOYEE", title: "Full-stack Geliştirici", branchId: "nev", avatar: "badem" },
   { id: "u-selin", name: "Selin Aydın", email: "selin@guzelteknoloji.com", role: "EMPLOYEE", title: "Test & Kalite", branchId: "nev", avatar: "pamuk" },
 ];
+
+/**
+ * Mesai saatleri (Sessiz saatler). Günler: 0 Pazar … 6 Cumartesi.
+ * Elif'in mesaisi bilerek 09:00–10:00: örnekte mesaisi hemen her an bitmiş olsun, özellik görünsün.
+ */
+const WEEKDAYS = [1, 2, 3, 4, 5];
+export const workHours: Record<string, WorkHours> = {
+  "u-owner": { start: "09:00", end: "18:30", days: WEEKDAYS },
+  "u-mgr": { start: "08:30", end: "18:00", days: WEEKDAYS },
+  "u-ahmet": { start: "09:00", end: "18:00", days: WEEKDAYS },
+  "u-elif": { start: "09:00", end: "10:00", days: WEEKDAYS },
+  "u-burak": { start: "10:00", end: "19:00", days: WEEKDAYS },
+  "u-zeynep": { start: "09:00", end: "17:30", days: WEEKDAYS },
+  "u-can": { start: "09:00", end: "18:00", days: WEEKDAYS },
+  "u-selin": { start: "08:30", end: "17:30", days: WEEKDAYS },
+};
+
+/**
+ * Karar defteri örnekleri: sohbetten mühürlenmiş ve proje sayfasında doğrudan yazılmış birer karar.
+ * messageId sohbet örnek verisindeki kimlik biçimindedir: `${threadId}-${dakikaÖnce}-${yazar}`.
+ */
+export function mockDecisions(now: Date): Decision[] {
+  const t = now.getTime();
+  const ago = (min: number) => new Date(t - min * 60_000).toISOString();
+  return [
+    {
+      id: "dec-odeme-alt2",
+      projectId: "kasa-pro",
+      text: "Ödeme akışında 2. alternatifle (sade olan) devam ediyoruz.",
+      threadId: "dm-u-zeynep",
+      messageId: "dm-u-zeynep-140-u-owner",
+      threadMemberIds: ["u-owner", "u-zeynep"],
+      authorId: "u-owner",
+      markedBy: "u-owner",
+      decidedAt: ago(140),
+      markedAt: ago(139),
+    },
+    {
+      id: "dec-pilot",
+      projectId: "kasa-pro",
+      text: "Yayından önce iki hafta Antalya'daki 3 mağazada pilot kullanım yapılacak.",
+      authorId: "u-owner",
+      markedBy: "u-mgr",
+      decidedAt: ago(3 * 24 * 60 + 200),
+      markedAt: ago(3 * 24 * 60 + 190),
+    },
+  ];
+}
 
 /** Raporlama yapan ekip (Nevşehir) */
 const team = users.filter((u) => u.branchId === "nev");

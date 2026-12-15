@@ -1,5 +1,6 @@
 import type { ServerEvent } from "@/features/meet/protocol";
 import { meetHub } from "@/server/meet-hub";
+import { moduleClosedResponse } from "@/server/modules";
 
 /**
  * Toplantı olay akışı (Server-Sent Events).
@@ -9,6 +10,8 @@ import { meetHub } from "@/server/meet-hub";
  * yalnızca iç ağda / demo için uygundur; `me` oturumdaki kullanıcıdan okunacak.
  */
 export async function GET(request: Request) {
+  const closed = await moduleClosedResponse("toplanti");
+  if (closed) return closed;
   const url = new URL(request.url);
   const me = url.searchParams.get("me")?.slice(0, 80);
   const sid = url.searchParams.get("sid")?.slice(0, 80);

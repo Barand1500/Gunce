@@ -12,6 +12,7 @@ import {
   HandHeart,
   Headphones,
   ListChecks,
+  MailQuestion,
   RotateCcw,
   ShieldAlert,
   X,
@@ -39,6 +40,7 @@ const ICON = {
   REMINDER: BellRing,
   THANKS: HandHeart,
   SECURITY: ShieldAlert,
+  REQUEST: MailQuestion,
 };
 const TONE = {
   COMMENT: "bg-info/12 text-info",
@@ -48,13 +50,15 @@ const TONE = {
   REMINDER: "bg-accent/30 text-accent-foreground dark:text-accent",
   THANKS: "bg-primary/12 text-primary",
   SECURITY: "bg-destructive/12 text-destructive",
+  REQUEST: "bg-info/12 text-info",
 };
 
 /** Sunucu bildirimleri + bakan kişiye gelen teşekkür notları */
 function useAllNotifications() {
-  const { notifications } = useShell();
+  const { notifications, modules } = useShell();
   const thanks = useThanksNotifications();
-  return useNotifications([...thanks, ...notifications]);
+  // Teşekkür modülü kapalıysa notları da düşmez
+  return useNotifications(modules.tesekkur ? [...thanks, ...notifications] : notifications);
 }
 
 type Filter = "all" | "unread";

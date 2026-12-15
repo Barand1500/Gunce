@@ -26,6 +26,7 @@ import { downloadVcard } from "../vcard";
 import { CountUp } from "./count-up";
 import { FacePicker, InfoPanel } from "./identity-section";
 import { PrefsPanel } from "./prefs-section";
+import { SceneSection } from "./scene-section";
 import { SecuritySection } from "./security-section";
 
 /*
@@ -150,14 +151,17 @@ export function AccountView({ user, now, trail, sessions, lastLogin, pwChangedAt
         }
       />
 
-      <div className="grid items-start gap-5 lg:grid-cols-12 lg:gap-6">
+      {/* İki kart aynı boyda: dipleri hizalı durur */}
+      <div className="grid items-stretch gap-5 lg:grid-cols-12 lg:gap-6">
         <div className="lg:col-span-7">
-          <InfoPanel user={user} city={city} value={value} onChange={set} />
+          <InfoPanel user={user} city={city} value={value} onChange={set} trail={trail} className="h-full" />
         </div>
         <div className="lg:col-span-5">
-          <PrefsPanel userId={user.id} />
+          <PrefsPanel userId={user.id} className="h-full" />
         </div>
       </div>
+
+      <SceneSection />
 
       <SecuritySection
         userId={user.id}

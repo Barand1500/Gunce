@@ -1,9 +1,36 @@
 "use client";
 
 import { motion } from "motion/react";
-import { useMemo } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 
 const COLORS = ["var(--sunset-1)", "var(--sunset-3)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)", "var(--primary)"];
+
+/* Kişisel tercih (Hesabım › Tercihler): kutlamalar kapalıysa konfeti hiç patlamaz. Yalnızca bu tarayıcıda. */
+const CELEBRATE_KEY = "gunce-celebrate";
+const listeners = new Set<() => void>();
+const subscribe = (fn: () => void) => {
+  listeners.add(fn);
+  const onStorage = (e: StorageEvent) => e.key === CELEBRATE_KEY && fn();
+  window.addEventListener("storage", onStorage);
+  return () => {
+    listeners.delete(fn);
+    window.removeEventListener("storage", onStorage);
+  };
+};
+
+/** Konfeti ve kutlamalar açık mı (varsayılan açık) */
+export function useCelebrations() {
+  return useSyncExternalStore(
+    subscribe,
+    () => localStorage.getItem(CELEBRATE_KEY) !== "0",
+    () => true,
+  );
+}
+
+export function setCelebrations(on: boolean) {
+  localStorage.setItem(CELEBRATE_KEY, on ? "1" : "0");
+  listeners.forEach((fn) => fn());
+}
 
 /** Durumsuz sözde-rastgele sayı (0–1) */
 const hash = (n: number) => {
@@ -34,6 +61,8 @@ export function Confetti({ seed, count = 28 }: { seed: number; count?: number })
       };
     });
   }, [seed, count]);
+  const on = useCelebrations();
+  if (!on) return null;
 
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center overflow-visible">
