@@ -26,6 +26,17 @@ export function Toaster() {
               <CheckCircle2 className="size-[18px] text-success" />
             )}
             {t.text}
+            {(t.count ?? 1) > 1 && (
+              <motion.span
+                key={t.count}
+                initial={{ scale: 1.5, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ type: "spring", stiffness: 520, damping: 22 }}
+                className="-my-1 rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground tabular-nums"
+              >
+                ×{t.count}
+              </motion.span>
+            )}
             {t.action && (
               <button
                 onClick={() => {

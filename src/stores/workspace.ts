@@ -14,7 +14,17 @@ import { audit, auditLookup, auditRegister, personName, useAudit } from "./audit
  * bileşenler aynı fonksiyonları çağırmaya devam edecek.
  */
 
-type Toast = { id: number; text: string; tone?: "success" | "info"; action?: { label: string; run: () => void } };
+type Toast = {
+  id: number;
+  text: string;
+  tone?: "success" | "info";
+  action?: { label: string; run: () => void };
+  /** Aynı bildirim üst üste gelince yığılmaz, sayısı artar (×3) */
+  count?: number;
+};
+
+/** Ekranda aynı anda en fazla bu kadar bildirim durur; fazlası en eskiden düşer */
+const MAX_TOASTS = 3;
 
 type ReportPatch = { status?: ReportStatus; comments?: Comment[]; reacted?: boolean };
 
@@ -60,6 +70,7 @@ type State = {
 };
 
 let toastId = 0;
+const toastTimers = new Map<number, ReturnType<typeof setTimeout>>();
 
 /* ── İşlem geçmişi yardımcıları: önceki hali store + ad kayıt defterinden çıkarır ── */
 type S = Pick<
@@ -239,11 +250,34 @@ export const useWorkspace = create<State>()(
       },
       setAvatarPicker: (avatarPickerOpen) => set({ avatarPickerOpen }),
       toast: (text, tone = "success", action) => {
+        const arm = (id: number) => {
+          clearTimeout(toastTimers.get(id));
+          toastTimers.set(id, setTimeout(() => get().dismiss(id), action ? 5200 : 3200));
+        };
+        // Eylemsiz ve aynı metinli bildirim zaten ekrandaysa: yenisi açılmaz, sayısı artar
+        const same = !action && get().toasts.find((t) => !t.action && t.text === text && t.tone === tone);
+        if (same) {
+          set((s) => ({ toasts: s.toasts.map((t) => (t.id === same.id ? { ...t, count: (t.count ?? 1) + 1 } : t)) }));
+          arm(same.id);
+          return;
+        }
         const id = ++toastId;
-        set((s) => ({ toasts: [...s.toasts, { id, text, tone, action }] }));
-        setTimeout(() => get().dismiss(id), action ? 5200 : 3200);
+        set((s) => {
+          const next = [...s.toasts, { id, text, tone, action }];
+          const drop = next.slice(0, Math.max(0, next.length - MAX_TOASTS));
+          drop.forEach((t) => {
+            clearTimeout(toastTimers.get(t.id));
+            toastTimers.delete(t.id);
+          });
+          return { toasts: next.slice(-MAX_TOASTS) };
+        });
+        arm(id);
       },
-      dismiss: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
+      dismiss: (id) => {
+        clearTimeout(toastTimers.get(id));
+        toastTimers.delete(id);
+        set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
+      },
     }),
     {
       name: "gunce-workspace",

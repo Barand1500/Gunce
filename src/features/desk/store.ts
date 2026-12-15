@@ -40,7 +40,10 @@ export type Note = {
   tint: NoteTint;
   createdAt: string;
   updatedAt: string;
-  /** Panodaki yer: x panonun genişliğine oran (0–1), y piksel. Yoksa boş bir yere kendiliğinden dizilir. */
+  /**
+   * Panodaki yer (piksel, panonun sol üstünden). Gerçek bir masadaki gibi not bırakıldığı yerde
+   * kalır; pencere daralınca yalnızca sağ kenardan taşan not içeri itilir. Yoksa boş bir yere dizilir.
+   */
   x?: number;
   y?: number;
   /** Üst üste binince hangisi üstte */
@@ -69,6 +72,8 @@ type State = Data & {
   /** Panoda taşı (yazı değişmediği için "güncellendi" sayılmaz) ve en üste al */
   moveNote: (id: string, x: number, y: number) => void;
   raiseNote: (id: string) => void;
+  /** Yeri olmayan notlara kendiliğinden dizildikleri yeri kalıcı yazar (sonra genişlik değişse de kaymazlar) */
+  placeNotes: (pos: Record<string, { x: number; y: number }>) => void;
   removeNote: (id: string) => Note | undefined;
   restoreNote: (n: Note) => void;
   /** Nottaki n. "[ ]" satırını işaretler / kaldırır */
@@ -140,6 +145,10 @@ export const useDesk = create<State>()(
           const z = topZ(s.notes) + 1;
           return { notes: s.notes.map((n) => (n.id === id ? { ...n, x, y, z } : n)) };
         }),
+      placeNotes: (pos) =>
+        set((s) => ({
+          notes: s.notes.map((n) => (n.x == null && pos[n.id] ? { ...n, x: Math.round(pos[n.id].x), y: Math.round(pos[n.id].y) } : n)),
+        })),
       raiseNote: (id) =>
         set((s) => {
           const me = s.notes.find((n) => n.id === id);
@@ -189,11 +198,16 @@ export const useDesk = create<State>()(
         },
         removeItem: (k) => localStorage.removeItem(k),
       })),
-      version: 2,
+      version: 3,
       // v1 → v2: yer imleri eklendi; notların yeri ilk açılışta kendiliğinden dizilir
-      migrate: (persisted) => {
+      // v2 → v3: x oran (0–1) yerine piksel; eski oran ~1000 px genişlikteki panoya göre çevrilir
+      migrate: (persisted, from) => {
         const p = (persisted ?? {}) as Partial<Data>;
-        return { ...EMPTY, ...p, links: p.links ?? [], linksSeeded: p.linksSeeded ?? false } as State;
+        const notes =
+          from < 3
+            ? (p.notes ?? []).map((n) => (n.x == null ? n : { ...n, x: Math.round(18 + n.x * (1000 - 212 - 36)) }))
+            : (p.notes ?? []);
+        return { ...EMPTY, ...p, notes, links: p.links ?? [], linksSeeded: p.linksSeeded ?? false } as State;
       },
       partialize: (s): Data => ({
         todos: s.todos,

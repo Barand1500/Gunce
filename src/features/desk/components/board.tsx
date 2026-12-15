@@ -43,12 +43,13 @@ type Rect = { x: number; y: number };
 
 /** Yeri olmayan notları, yerleşmiş notlara çarpmayan ilk boşluğa dizer */
 export function layoutNotes(notes: Note[], width: number) {
-  const span = Math.max(1, width - W - PAD * 2);
+  // Sağ kenardan taşmasın: pencere daralınca yalnızca kenardaki notlar içeri itilir, gerisi yerinde kalır
+  const maxX = Math.max(PAD, width - W - PAD);
   const pos = new Map<string, Rect>();
   const taken: Rect[] = [];
   for (const n of notes) {
     if (n.x == null || n.y == null) continue;
-    const p = { x: PAD + n.x * span, y: n.y };
+    const p = { x: Math.min(Math.max(PAD, n.x), maxX), y: n.y };
     pos.set(n.id, p);
     taken.push(p);
   }
@@ -67,7 +68,7 @@ export function layoutNotes(notes: Note[], width: number) {
     pos.set(n.id, p);
     taken.push(p);
   }
-  return { pos, span };
+  return { pos };
 }
 
 export function Board() {
@@ -104,7 +105,17 @@ export function Board() {
     };
   }, []);
 
-  const { pos, span } = layoutNotes(notes, width || 900);
+  const { pos } = layoutNotes(notes, width || 900);
+  const placeNotes = useDesk((s) => s.placeNotes);
+
+  // Kendiliğinden dizilen notların yeri ilk ölçümde kalıcı olur: pencere sonra daralıp genişlese de kaymazlar
+  useEffect(() => {
+    if (!width || !desktop) return;
+    const loose = notes.filter((n) => n.x == null || n.y == null);
+    if (!loose.length) return;
+    const at = layoutNotes(notes, width).pos;
+    placeNotes(Object.fromEntries(loose.flatMap((n) => (at.has(n.id) ? [[n.id, at.get(n.id)!]] : []))));
+  }, [notes, width, desktop, placeNotes]);
   const bottom = Math.max(0, ...[...pos.values()].map((p) => p.y + H_EST + 40));
   const height = Math.max(MIN_H, bottom);
   const allTags = [...new Set(notes.flatMap((n) => tagsOf(n.text)))].sort((a, b) => a.localeCompare(b, "tr"));
@@ -118,7 +129,7 @@ export function Board() {
       const probe = { id: "__probe", text: "", pinned: false, tint: 0, createdAt: "", updatedAt: "" } as Note;
       p = layoutNotes([...notes, probe], width || 900).pos.get("__probe")!;
     }
-    const n = addNote("", nextTint(), { x: Math.min(1, Math.max(0, (p.x - PAD) / span)), y: Math.max(PAD, p.y) });
+    const n = addNote("", nextTint(), { x: Math.round(Math.max(PAD, p.x)), y: Math.max(PAD, p.y) });
     setEditing(n.id);
   };
 
@@ -188,10 +199,9 @@ export function Board() {
                 key={n.id}
                 note={n}
                 at={pos.get(n.id)!}
-                span={span}
                 width={width}
                 desktop={desktop}
-                boardRef={board}
+                boardHeight={height}
                 trashRef={trash}
                 editing={editing === n.id}
                 dim={!!tag && !tagsOf(n.text).includes(tag)}
@@ -243,10 +253,9 @@ export function Board() {
 function Sticky({
   note,
   at,
-  span,
   width,
   desktop,
-  boardRef,
+  boardHeight,
   trashRef,
   editing,
   dim,
@@ -258,10 +267,9 @@ function Sticky({
 }: {
   note: Note;
   at: Rect;
-  span: number;
   width: number;
   desktop: boolean;
-  boardRef: React.RefObject<HTMLDivElement | null>;
+  boardHeight: number;
   trashRef: React.RefObject<HTMLDivElement | null>;
   editing: boolean;
   dim: boolean;
@@ -341,7 +349,7 @@ function Sticky({
   const place = (px: number, py: number) => {
     const cx = Math.min(width - W - 4, Math.max(4, px));
     const cy = Math.max(4, py);
-    moveNote(note.id, Math.min(1, Math.max(0, (cx - PAD) / span)), cy);
+    moveNote(note.id, Math.round(cx), Math.round(cy));
   };
 
   /** Not çöpün üstünde mi: çöpün ortası notun içinde kalıyorsa ya da imleç çöpteyse */
@@ -402,7 +410,9 @@ function Sticky({
       drag={canDrag}
       dragMomentum={false}
       dragElastic={0.05}
-      dragConstraints={boardRef}
+      // Sınır sayıyla verilir: panonun kendisi (ref) verilirse motion pencere boyu değişince
+      // notları orantılı kaydırır, bırakıldıkları yerde durmazlar
+      dragConstraints={{ left: 4, right: Math.max(4, width - W - 4), top: 4, bottom: Math.max(4, boardHeight - 120) }}
       whileDrag={{ scale: 1.06, cursor: "grabbing" }}
       onPointerDown={() => (moved.current = false)}
       onDragStart={() => {
