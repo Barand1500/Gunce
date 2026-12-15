@@ -27,14 +27,22 @@ export type Recap = {
   busiest: { label: string; value: number; bars: { label: string; value: number }[] };
   mvp: { user: User; thanks: number; quote: string };
   project: { name: string; color: string; from: number; to: number };
-  cities: {
-    nev: { people: number; tasks: number; hours: number };
-    ant: { people: number; deals: number; requests: number };
-  };
+  /** Şube başına: kişi, biten görev, yazılan rapor (her şirkette aynı ölçüler) */
+  branches: { id: string; people: number; tasks: number; reports: number }[];
   streak: { user: User; days: number };
   emoji: { char: string; count: number; runnerUp: { char: string; count: number }[] };
   teamSize: number;
 };
+
+/** Görev ve raporları şubelere kişi sayısına göre dağıtır (gerçek sorgular gelene kadar) */
+function byBranch(users: User[], tasks: number, reports: number) {
+  const people = new Map<string, number>();
+  for (const u of users) if (u.branchId) people.set(u.branchId, (people.get(u.branchId) ?? 0) + 1);
+  const total = Math.max(1, [...people.values()].reduce((a, b) => a + b, 0));
+  return [...people.entries()]
+    .map(([id, n]) => ({ id, people: n, tasks: Math.round((tasks * n) / total), reports: Math.round((reports * n) / total) }))
+    .sort((a, b) => b.tasks - a.tasks);
+}
 
 /** Durumsuz sözde-rastgele (0–1) */
 const hash = (n: number) => {
@@ -49,8 +57,7 @@ export function buildRecap(data: DashboardData, period: RecapPeriod): Recap {
   const seed = period === "week" ? 3 : period === "month" ? 7 : 11;
   const r = (k: number) => hash(seed * 97 + k);
   const scale = period === "week" ? 1 : 4;
-  const team = data.users.filter((u) => u.branchId === "nev" && u.role !== "OWNER");
-  const ant = data.users.filter((u) => u.branchId === "ant");
+  const team = data.users.filter((u) => u.role !== "OWNER");
   const p = PERIODS.find((x) => x.id === period)!;
 
   const weeklyDone = data.weekly.reduce((a, d) => a + d.tasksDone, 0);
@@ -116,14 +123,7 @@ export function buildRecap(data: DashboardData, period: RecapPeriod): Recap {
           to: proj.progress,
         }
       : { name: "Günce", color: "var(--chart-1)", from: 40, to: 62 },
-    cities: {
-      nev: { people: team.length, tasks: tasksDone, hours: Math.round(team.length * 38 * scale * (0.9 + r(60) * 0.1)) },
-      ant: {
-        people: Math.max(ant.length, 1),
-        deals: (period === "week" ? 3 : 11) + Math.round(r(61) * 5),
-        requests: (period === "week" ? 4 : 14) + Math.round(r(62) * 6),
-      },
-    },
+    branches: byBranch(data.users, tasksDone, reports),
     streak: { user: streakUser, days: period === "week" ? 5 : 14 + Math.round(r(70) * 9) },
     emoji: {
       char: emojis[e0],

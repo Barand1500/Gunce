@@ -329,13 +329,14 @@ function Dossier({ recap, users, onClose }: { recap: Recap; users: User[]; onClo
     const r = rigRef.current?.getBoundingClientRect();
     if (!r) return;
     const rel = (x - r.left) / pw;
+    // Sayfanın herhangi bir yerine dokunmak yeter: sağ sayfa ileri, sol sayfa geri
     if (compact) {
-      if (rel < 0.3) go(curRef.current - 1);
-      else if (rel > 0.7) go(curRef.current + 1);
+      if (rel < 0.35) go(curRef.current - 1);
+      else if (rel <= 1.05) go(curRef.current + 1);
       return;
     }
-    if (rel > 0.55 && rel < 1.15) go(curRef.current + 1);
-    else if (rel < -0.55 && rel > -1.15) go(curRef.current - 1);
+    if (rel >= 0 && rel < 1.1) go(curRef.current + 1);
+    else if (rel < 0 && rel > -1.1) go(curRef.current - 1);
   };
 
   const onUp = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -360,6 +361,21 @@ function Dossier({ recap, users, onClose }: { recap: Recap; users: User[]; onClo
       }
       turn(d.i, done ? 0 : -180);
     }
+  };
+
+  /* ─── Fare tekerleği / dokunmatik yüzey: bir "tık" bir sayfa ─── */
+  const wheel = useRef({ acc: 0, until: 0 });
+  const onWheel = (e: React.WheelEvent) => {
+    if (!openedRef.current || menu) return;
+    const w = wheel.current;
+    const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+    if (e.timeStamp < w.until) return;
+    w.acc += d;
+    if (Math.abs(w.acc) < 40) return;
+    go(curRef.current + (w.acc > 0 ? 1 : -1));
+    w.acc = 0;
+    // Bir hareket bir sayfa çevirsin; dokunmatik yüzeyin süren kaymasını yut
+    w.until = e.timeStamp + 420;
   };
 
   /* ─── Fotoğraf + gönder ─── */
@@ -430,11 +446,16 @@ function Dossier({ recap, users, onClose }: { recap: Recap; users: User[]; onClo
     }
   };
 
+  const [penHint, setPenHint] = useState(0);
   const togglePen = (on = !pen) => {
-    if (on && (!openedRef.current || curRef.current >= N)) return;
+    if (on && !openedRef.current) return toast("Önce dosyayı aç", "info");
+    if (on && curRef.current >= N) return toast("Dosyanın sonundasın; not almak için bir sayfaya dön", "info");
     setPen(on);
     setMenu(null);
-    if (on) flat();
+    if (on) {
+      flat();
+      setPenHint((h) => h + 1);
+    }
   };
 
   /* ─── Klavye, kaydırma kilidi, odak ─── */
@@ -546,10 +567,18 @@ function Dossier({ recap, users, onClose }: { recap: Recap; users: User[]; onClo
         onPointerMove={onMove}
         onPointerUp={onUp}
         onPointerCancel={onUp}
+        onWheel={onWheel}
       >
+        {/* Kitabın iki yanında büyük oklar (geniş ekran) */}
+        {opened && !compact && (
+          <>
+            <SideArrow side="left" offset={pw + 56} disabled={cur <= 0} onClick={() => go(cur - 1)} />
+            <SideArrow side="right" offset={pw + 56} disabled={cur >= N} onClick={() => go(cur + 1)} />
+          </>
+        )}
         <motion.div
           ref={rigRef}
-          className={cn("relative", !opened && "cursor-pointer")}
+          className={cn("relative", (!opened || !pen) && "cursor-pointer")}
           style={{ width: pw, height: ph, fontSize: fs, transform: rigTransform, transformStyle: "preserve-3d" }}
           onClick={opened ? undefined : openFolder}
         >
@@ -682,6 +711,22 @@ function Dossier({ recap, users, onClose }: { recap: Recap; users: User[]; onClo
             {/* eslint-disable-next-line @next/next/no-img-element -- yerel blob önizlemesi */}
             <img src={photo.url} alt="" className="block w-full rounded-[3px]" />
           </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Kalem açılınca kısa bir ipucu */}
+      <AnimatePresence>
+        {pen && penHint > 0 && (
+          <motion.p
+            key={penHint}
+            className="pointer-events-none absolute left-1/2 z-30 -translate-x-1/2 rounded-full bg-foreground px-3.5 py-1.5 text-xs font-medium whitespace-nowrap text-background shadow-soft"
+            style={{ bottom: bottom + 6 }}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: [0, 1, 1, 0], y: [6, 0, 0, -4] }}
+            transition={{ duration: 3.2, times: [0, 0.08, 0.85, 1] }}
+          >
+            {compact ? "Sayfaya parmağınla yaz" : "Sayfaya basılı tutup yaz · sayfa çevirmek için oklar"}
+          </motion.p>
         )}
       </AnimatePresence>
 
@@ -1229,6 +1274,29 @@ function ToolButton({
   );
 }
 
+/** Kitabın yanında duran büyük çevirme oku */
+function SideArrow({ side, offset, disabled, onClick }: { side: "left" | "right"; offset: number; disabled: boolean; onClick: () => void }) {
+  const Icon = side === "left" ? ChevronLeft : ChevronRight;
+  return (
+    <motion.button
+      type="button"
+      data-no-drag
+      aria-label={side === "left" ? "Önceki sayfa" : "Sonraki sayfa"}
+      onClick={onClick}
+      disabled={disabled}
+      initial={{ opacity: 0, x: side === "left" ? 8 : -8 }}
+      animate={{ opacity: disabled ? 0.25 : 1, x: 0 }}
+      transition={{ delay: 0.5, duration: 0.3 }}
+      whileHover={disabled ? undefined : { x: side === "left" ? -3 : 3 }}
+      whileTap={disabled ? undefined : { scale: 0.9 }}
+      className="absolute top-1/2 z-10 grid size-12 -translate-y-1/2 place-items-center rounded-full border border-border/70 bg-popover/85 text-foreground shadow-[0_12px_30px_-14px_rgb(0_0_0/0.5)] backdrop-blur-md transition-colors hover:bg-popover disabled:pointer-events-none"
+      style={{ [side]: `calc(50% - ${offset}px - 24px)` }}
+    >
+      <Icon className="size-6" />
+    </motion.button>
+  );
+}
+
 function Toolbar({
   compact,
   opened,
@@ -1303,6 +1371,18 @@ function Toolbar({
           </>
         ) : pen ? (
           <>
+            {!compact && (
+              <>
+                <ToolButton compact={compact} label="Önceki sayfa" disabled={cur <= 0} onClick={onPrev}>
+                  <ChevronLeft className="size-5" />
+                </ToolButton>
+                <span className="min-w-12 text-center font-display text-sm font-semibold text-foreground tabular-nums">{pageNo}</span>
+                <ToolButton compact={compact} label="Sonraki sayfa" disabled={cur >= N - 1} onClick={onNext}>
+                  <ChevronRight className="size-5" />
+                </ToolButton>
+                {sep}
+              </>
+            )}
             <ToolButton compact={compact} label="Kalem" active={tool === "pen"} onClick={() => setTool("pen")}>
               <PenLine className="size-4" />
             </ToolButton>

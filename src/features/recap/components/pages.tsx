@@ -5,6 +5,7 @@ import { Avatar, AvatarStack } from "@/components/ui/avatar";
 import { firstName } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { User } from "@/server/types";
+import { useSettings } from "@/stores/settings";
 import type { Recap } from "../data";
 
 /**
@@ -233,29 +234,39 @@ function Project({ recap }: PageProps) {
   );
 }
 
+const SHOWN_BRANCHES = 4;
+
+/** Şirketin kendi şubeleri (Ayarlar'dan): her birinde aynı ölçüler, kaç şube olursa olsun */
 function Branches({ recap }: PageProps) {
-  const { nev, ant } = recap.cities;
+  const known = useSettings((s) => s.branches);
+  const rows = recap.branches.map((b) => {
+    const k = known.find((x) => x.id === b.id);
+    return { ...b, name: k?.name ?? "Şube", icon: k?.icon ?? "🏢" };
+  });
+  const shown = rows.slice(0, SHOWN_BRANCHES);
+  const more = rows.length - shown.length;
+  const sub = rows.length > 1 ? `${rows.length} şube, tek dosya.` : "Tek şube, tek dosya.";
   return (
     <>
-      <Title sub="İki şube, tek dosya.">Şubelerden</Title>
-      <div className={cn("mt-auto grid grid-cols-2 divide-x", "divide-[var(--paper-line)]")}>
-        <div className="pr-[1em]">
-          <p className={cn("font-display text-[1.2em] font-semibold", ink)}>Nevşehir</p>
-          <p className={cn("text-[0.8em]", soft)}>{nev.people} kişi</p>
-          <div className="mt-[0.9em]">
-            <Leader label="Görev" value={nev.tasks} />
-            <Leader label="Saat" value={fmt(nev.hours)} />
-          </div>
-        </div>
-        <div className="pl-[1em]">
-          <p className={cn("font-display text-[1.2em] font-semibold", ink)}>Antalya</p>
-          <p className={cn("text-[0.8em]", soft)}>{ant.people} kişi</p>
-          <div className="mt-[0.9em]">
-            <Leader label="Görüşme" value={ant.deals} />
-            <Leader label="Talep" value={ant.requests} />
-          </div>
-        </div>
-      </div>
+      <Title sub={sub}>Şubelerden</Title>
+      <ul className="mt-auto">
+        {shown.map((b) => (
+          <li key={b.id} className={cn("flex items-center gap-[0.8em] border-t py-[0.7em] first:border-t-0", rule)}>
+            <span aria-hidden className="grid size-[2.2em] shrink-0 place-items-center rounded-full bg-[color-mix(in_srgb,var(--paper-ink)_7%,transparent)] text-[1.1em]">
+              {b.icon}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className={cn("block truncate font-display text-[1.1em] font-semibold", ink)}>{b.name}</span>
+              <span className={cn("block text-[0.8em]", soft)}>{b.people} kişi</span>
+            </span>
+            <span className="text-right">
+              <span className={cn("block font-display text-[1.05em] font-semibold tabular-nums", ink)}>{fmt(b.tasks)} görev</span>
+              <span className={cn("block text-[0.8em] tabular-nums", soft)}>{fmt(b.reports)} rapor</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      {more > 0 && <p className={cn("mt-[0.4em] text-[0.8em]", soft)}>ve {more} şube daha</p>}
     </>
   );
 }
