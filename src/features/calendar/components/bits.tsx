@@ -12,14 +12,17 @@ export function LayerChips({
   isOn,
   toggle,
   counts,
+  hide = [],
 }: {
   isOn: (id: LayerId) => boolean;
   toggle: (id: LayerId) => void;
   counts?: Partial<Record<LayerId, number>>;
+  /** Gösterilmeyecek katmanlar (ör. Masam modülü kapalıysa "desk") */
+  hide?: LayerId[];
 }) {
   return (
     <div className="-mx-1 flex scrollbar-none gap-1.5 overflow-x-auto px-1 py-0.5" role="group" aria-label="Katmanlar">
-      {LAYERS.map((l) => {
+      {LAYERS.filter((l) => !hide.includes(l.id)).map((l) => {
         const on = isOn(l.id);
         return (
           <button
@@ -40,7 +43,7 @@ export function LayerChips({
               style={{ background: l.color }}
             />
             {l.label}
-            {l.id === "personal" && <Lock className="size-3 opacity-60" />}
+            {(l.id === "personal" || l.id === "desk") && <Lock className="size-3 opacity-60" />}
             {counts?.[l.id] ? <span className="text-xs text-muted-foreground tabular-nums">{counts[l.id]}</span> : null}
           </button>
         );

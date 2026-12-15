@@ -117,6 +117,29 @@ export function buildItems(data: CalendarData, events: CalEvent[], from: string,
   return items;
 }
 
+/**
+ * Masam'daki tarihli, bitmemiş işler takvimde "Masam" katmanında görünür. Masam tarayıcıda, kişiye
+ * özel tutulduğu için bu kayıtlar sunucuya hiç gitmez; yalnızca sahibinin ekranında birleşir.
+ */
+export function deskItems(
+  todos: { id: string; title: string; due?: string; time?: string; doneAt?: string }[],
+): CalItem[] {
+  return todos
+    .filter((t) => t.due && !t.doneAt)
+    .map((t) => ({
+      id: `desk:${t.id}`,
+      layer: "desk" as const,
+      title: t.title,
+      day: t.due!,
+      endDay: t.due!,
+      time: t.time,
+      color: "var(--primary)",
+      href: "/masam",
+      icon: "☐",
+      auto: true,
+    }));
+}
+
 /** Bir güne düşen kayıtlar (çok günlüler dahil), saatsizler önce */
 export function itemsOn(items: CalItem[], day: string): CalItem[] {
   return items
@@ -127,7 +150,15 @@ export function itemsOn(items: CalItem[], day: string): CalItem[] {
     );
 }
 
-const ORDER: Record<LayerId, number> = { holidays: 0, payday: 1, company: 2, meetings: 3, tasks: 4, personal: 5 };
+const ORDER: Record<LayerId, number> = {
+  holidays: 0,
+  payday: 1,
+  company: 2,
+  meetings: 3,
+  tasks: 4,
+  desk: 5,
+  personal: 6,
+};
 function order(i: CalItem) {
   return (i.time ? 10 : 0) + ORDER[i.layer];
 }

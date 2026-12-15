@@ -9,10 +9,12 @@ import { Sheet } from "@/components/ui/sheet";
 import { useIsDesktop } from "@/hooks/use-media";
 import { useNow } from "@/hooks/use-now";
 import type { CalendarData } from "@/server/repo";
+import { useModule } from "@/components/shell/shell-context";
+import { useDesk } from "@/features/desk/store";
 import { useWorkspace } from "@/stores/workspace";
 import { saveEvent } from "../actions";
 import { addDays, addDaysYmd, dativeOf, isYmd, longDay, MONTHS, parseYmd, startOfWeek, ymd } from "../dates";
-import { buildItems, itemsOn, matches } from "../layers";
+import { buildItems, deskItems, itemsOn, matches } from "../layers";
 import { nextPayday } from "../payday";
 import { useCalView, useLayers, type CalView } from "../prefs";
 import { NOTE_COLORS, type CalEvent, type CalItem, type LayerId } from "../types";
@@ -61,8 +63,20 @@ export function CalendarView({ data, initialDay }: { data: CalendarData; initial
   const [view, setView] = useCalView();
   const { isOn, toggle } = useLayers();
 
+  // Masam bağlantısı: tarihli işlerin "Masam" katmanında (bakış modunda kişinin masası gösterilmez)
+  const deskOn = useModule("masam") && !data.viewOnly;
+  const todos = useDesk((s) => s.todos);
+  const deskReady = useDesk((s) => s.ready);
+  const hideLayers: LayerId[] = deskOn ? [] : ["desk"];
+
   const ty = new Date(data.now).getFullYear();
-  const all = useMemo(() => buildItems(data, events, `${ty - 1}-01-01`, `${ty + 2}-12-31`), [data, events, ty]);
+  const all = useMemo(
+    () => [
+      ...buildItems(data, events, `${ty - 1}-01-01`, `${ty + 2}-12-31`),
+      ...(deskOn && deskReady ? deskItems(todos) : []),
+    ],
+    [data, events, ty, deskOn, deskReady, todos],
+  );
   const visible = all.filter((i) => isOn(i.layer) && matches(i, q.trim()));
 
   const monthKey = `${cursor.y}-${String(cursor.m + 1).padStart(2, "0")}`;
@@ -233,7 +247,7 @@ export function CalendarView({ data, initialDay }: { data: CalendarData; initial
     return (
       <div className="space-y-4">
         {header}
-        <LayerChips isOn={isOn} toggle={toggle} />
+        <LayerChips isOn={isOn} toggle={toggle} hide={hideLayers} />
         <TodayPanel
           compact
           today={today}
@@ -369,7 +383,7 @@ export function CalendarView({ data, initialDay }: { data: CalendarData; initial
   return (
     <div className="space-y-4 lg:space-y-5">
       {header}
-      <LayerChips isOn={isOn} toggle={toggle} counts={counts} />
+      <LayerChips isOn={isOn} toggle={toggle} hide={hideLayers} counts={counts} />
       <div className="grid items-start gap-6 lg:grid-cols-[18.5rem_minmax(0,1fr)] xl:grid-cols-[20rem_minmax(0,1fr)]">
         <div className="lg:sticky lg:top-4">
           <TodayPanel

@@ -587,7 +587,8 @@ function Halo({ children, orbit = [] }: { children: React.ReactNode; orbit?: Rea
             <span
               key={i}
               className="absolute -translate-x-1/2 -translate-y-1/2"
-              style={{ left: `${50 + R * Math.cos(a)}%`, top: `${50 + R * Math.sin(a)}%` }}
+              // Yuvarlanır: Firefox uzun ondalıkları kısaltıp sunucunun yazdığıyla uyuşmazlık sayıyordu
+              style={{ left: `${(50 + R * Math.cos(a)).toFixed(3)}%`, top: `${(50 + R * Math.sin(a)).toFixed(3)}%` }}
             >
               {/* Yörüngedekiler dik dursun: halkanın tersine döner */}
               <motion.span

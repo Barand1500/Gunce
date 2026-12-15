@@ -7,7 +7,7 @@ import type { LayerId } from "./types";
 
 export type CalView = "ay" | "hafta" | "gun" | "ajanda";
 const VIEWS: CalView[] = ["ay", "hafta", "gun", "ajanda"];
-const LAYER_IDS: LayerId[] = ["personal", "company", "meetings", "tasks", "payday", "holidays"];
+const LAYER_IDS: LayerId[] = ["personal", "desk", "company", "meetings", "tasks", "payday", "holidays"];
 
 const KEY_LAYERS = "gunce-takvim-katman";
 const KEY_VIEW = "gunce-takvim-gorunum";

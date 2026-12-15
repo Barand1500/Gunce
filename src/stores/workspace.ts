@@ -310,7 +310,9 @@ export function useMergedReports(server: DailyReport[]) {
   const added = useWorkspace((s) => s.addedReports);
   const patches = useWorkspace((s) => s.reportPatches);
   useEffect(() => auditRegister(server), [server]);
-  return [...added, ...server].map((r) => {
+  // En yeni üstte: tarayıcıda eklenen raporlar (ör. dünkü) sunucudakilerin önüne değil, tarihine göre yerleşir
+  const all = [...added, ...server].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  return all.map((r) => {
     const p = patches[r.id];
     if (!p) return { ...r, reacted: false };
     return {

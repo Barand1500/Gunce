@@ -48,10 +48,11 @@ export type CalEvent = {
 };
 
 /** Takvim katmanları (üstteki çipler) */
-export type LayerId = "personal" | "company" | "meetings" | "tasks" | "payday" | "holidays";
+export type LayerId = "personal" | "desk" | "company" | "meetings" | "tasks" | "payday" | "holidays";
 
 export const LAYERS: { id: LayerId; label: string; color: string; hint: string }[] = [
   { id: "personal", label: "Notlarım", color: "var(--sticky-1)", hint: "Yalnızca sen görürsün" },
+  { id: "desk", label: "Masam", color: "var(--primary)", hint: "Masam'daki tarihli işlerin · yalnızca sen görürsün" },
   { id: "company", label: "Şirket", color: "var(--chart-1)", hint: "Patronun ve müdürün ekledikleri" },
   { id: "meetings", label: "Toplantılar", color: "var(--info)", hint: "Davet edildiğin toplantılar" },
   { id: "tasks", label: "Görevler", color: "var(--chart-4)", hint: "Teslim günleri ve proje aşamaları" },

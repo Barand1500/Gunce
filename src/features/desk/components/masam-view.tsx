@@ -13,6 +13,7 @@ import { TaskForm, type TaskDraft } from "@/features/tasks/components/task-form"
 import { Mascot } from "@/features/tour/mascot";
 import { useNow } from "@/hooks/use-now";
 import { firstName } from "@/lib/format";
+import type { CalendarData } from "@/server/repo";
 import { useWorkspace } from "@/stores/workspace";
 import { keyOf } from "../parse";
 import { openQuickNote, useDesk, type Todo } from "../store";
@@ -44,13 +45,13 @@ function dative(name: string) {
  * ortada yapışkan notların serbestçe durduğu pano, altta yer imleri kartlığı.
  * Bakış modunda (patron başkasının gözünden bakarken) masa gösterilmez.
  */
-export function MasamView() {
+export function MasamView({ calendar = null }: { calendar?: CalendarData | null }) {
   const { viewer, impersonator } = useShell();
   if (impersonator) return <LockedDesk name={firstName(viewer.name)} />;
-  return <Desk />;
+  return <Desk calendar={calendar} />;
 }
 
-function Desk() {
+function Desk({ calendar }: { calendar: CalendarData | null }) {
   const { viewer, projects, users, now: serverNow } = useShell();
   const router = useRouter();
   const nowIso = useNow(serverNow, 30_000);
@@ -81,7 +82,10 @@ function Desk() {
     // Masadaki iş görev oldu: masadan "bitti" diye kalkar
     if (!converting.doneAt) toggleTodo(converting.id);
     setConverting(null);
-    toast("Göreve çevrildi · artık ekip de görüyor", "success", { label: "Görevler", run: () => router.push("/gorevler") });
+    toast("Göreve çevrildi · artık ekip de görüyor", "success", {
+      label: "Görevler",
+      run: () => router.push("/gorevler"),
+    });
   };
 
   return (
@@ -119,7 +123,9 @@ function Desk() {
           >
             <NotebookPen className="size-4 text-primary" />
             Hızlı not
-            <kbd className="hidden rounded border border-border bg-muted px-1.5 text-[10px] text-muted-foreground sm:inline">Alt+N</kbd>
+            <kbd className="hidden rounded border border-border bg-muted px-1.5 text-[10px] text-muted-foreground sm:inline">
+              Alt+N
+            </kbd>
           </button>
         </div>
       </motion.header>
@@ -142,7 +148,7 @@ function Desk() {
               transition={{ delay: 0.05 }}
               className="min-w-0 lg:[grid-area:week]"
             >
-              <WeekStrip today={today} nowIso={nowIso} />
+              <WeekStrip today={today} nowIso={nowIso} calendar={calendar} />
             </motion.div>
 
             <motion.div
@@ -206,17 +212,19 @@ function LockedDesk({ name }: { name: string }) {
         animate={{ opacity: 1, y: 0 }}
         className="relative flex max-w-sm flex-col items-center rounded-[28px] border border-desk-edge bg-desk px-8 pt-10 pb-8 text-center"
       >
-        <span className="absolute -top-4 grid size-9 place-items-center rounded-full bg-foreground text-background shadow-soft">
+        <span className="shadow-soft absolute -top-4 grid size-9 place-items-center rounded-full bg-foreground text-background">
           <Lock className="size-4" />
         </span>
         <Mascot mood="wink" size={72} />
-        <h1 className="mt-4 font-display text-2xl font-semibold tracking-tight">
-          Masam, {dative(name)} özel 🔒
-        </h1>
+        <h1 className="mt-4 font-display text-2xl font-semibold tracking-tight">Masam, {dative(name)} özel 🔒</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Bakış modunda kişisel notlar, yapılacaklar ve yer imleri gösterilmez. Kendi masana dönmek için bakış modundan çık.
+          Bakış modunda kişisel notlar, yapılacaklar ve yer imleri gösterilmez. Kendi masana dönmek için bakış modundan
+          çık.
         </p>
-        <Link href="/panel" className="mt-5 flex h-10 items-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground">
+        <Link
+          href="/panel"
+          className="mt-5 flex h-10 items-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground"
+        >
           Genel bakışa dön
         </Link>
       </motion.div>

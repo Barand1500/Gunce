@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { MasamView } from "@/features/desk/components/masam-view";
-import { requireModule } from "@/server/modules";
+import { getCalendar } from "@/server/repo";
+import { getModules, requireModule } from "@/server/modules";
 
 export const metadata: Metadata = { title: "Masam" };
 
@@ -20,5 +21,7 @@ export default function DeskPage() {
 /** Modül kapalıysa sayfa açılmaz (Ayarlar › Modüller) */
 async function Gate() {
   await requireModule("masam");
-  return <MasamView />;
+  // Takvim açıksa haftanın takvim kayıtları da masadaki "Bu hafta" yapraklarına düşer
+  const calendar = (await getModules()).takvim ? await getCalendar() : null;
+  return <MasamView calendar={calendar} />;
 }

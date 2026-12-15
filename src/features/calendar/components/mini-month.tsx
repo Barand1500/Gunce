@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { addDays, MONTHS, startOfWeek, WEEKDAYS_SHORT, ymd } from "../dates";
 import type { CalItem, LayerId } from "../types";
 
-const DOT_ORDER: LayerId[] = ["personal", "meetings", "company", "tasks"];
+const DOT_ORDER: LayerId[] = ["personal", "desk", "meetings", "company", "tasks"];
 
 /**
  * Mobil: küçük ay. Günlerin altında renkli noktalar (notlarım, toplantı, şirket, görev),
