@@ -16,10 +16,10 @@
 | `Session` ✅, `Account` ✅, `Verification` ✅ | Oturum, şifre özeti (scrypt), e-posta kodları (özetlenmiş) | Better Auth tarafından yönetilir. `Session.impersonatedBy`: bakış modunu açan patron |
 | `KnownDevice` ✅ | Bu kişinin daha önce giriş yaptığı cihazlar | userId, deviceHash (cihaz çerezinin SHA-256'sı), label ("Chrome · Windows"), firstSeenAt, lastSeenAt — tanımadığı cihazdan girişte bildirim |
 | `Invite` ✅ | Davet | codeHash (SHA-256, kodun kendisi saklanmaz), email, name, role, title, branchId, invitedById, expiresAt, usedAt — tek kullanımlık, 7 gün |
-| `Project` | Proje | name, client, description, color, status, progress, startDate, dueDate, branchId |
+| `Project` | Proje | name, client, description, color, status, startDate, dueDate, branchId — **ilerleme sütunu yok**, görevlerden hesaplanır (docs/03 › Projeler) |
 | `ProjectMember` | Proje ↔ kullanıcı | projectId, userId |
-| `Milestone` | Proje aşaması | projectId, title, dueDate, doneAt |
-| `Task` | Görev | title, description, status, priority, dueDate, projectId, assigneeId, createdById |
+| `Milestone` | Proje aşaması | projectId, title, dueDate, order (sıra), doneAt? (yalnızca elle tamamlandıysa), reopenedAt? ("yeniden aç" anı) |
+| `Task` | Görev | title, description, status, priority, dueDate, doneAt?, projectId, milestoneId? (aynı projenin aşaması; aşama silinirse NULL), assigneeId, createdById |
 | `DailyReport` | Günlük rapor | userId, date, content, status (`SUBMITTED`/`APPROVED`/`CHANGES_REQUESTED`) |
 | `ReportLink` | Rapor ↔ proje/görev | reportId, projectId?, taskId? |
 | `Attachment` | Dosya | ownerId, kind (`IMAGE`/`VIDEO`/`FILE`), path, size, mime, reportId?/taskId?/commentId? |

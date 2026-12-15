@@ -26,9 +26,16 @@ export function RollingNumber({
       {digits.map((d, i) => (
         <span
           key={i}
-          className="relative inline-block overflow-hidden"
+          className="relative inline-block"
           style={{
             height: `${H}em`,
+            // Yalnızca dikeyde kırp: sıkı harf aralığında (tracking-tighter) rakamın yanları
+            // hücre genişliğini aşar. Yan boşluk + eksi kenar boşluğu, maskenin de glifi
+            // kesmemesini sağlar (maske kutunun dışını gizler).
+            overflowX: "visible",
+            overflowY: "clip",
+            paddingInline: "0.1em",
+            marginInline: "-0.1em",
             // Kenarlarda yumuşak geçiş: dönerken rakamlar kaybolarak girer/çıkar
             maskImage: "linear-gradient(transparent, black 18%, black 82%, transparent)",
           }}

@@ -65,9 +65,9 @@ export function Sidebar({ mode, onMode }: { mode: MenuMode; onMode: (m: MenuMode
 
   const pathname = usePathname();
   const current = activeNav(pathname);
-  const { viewer, presence, users, unreadChat } = useShell();
+  const { viewer, presence, users, unreadChat, impersonator } = useShell();
   const openComposer = useWorkspace((s) => s.setComposer);
-  const items = navFor(viewer.role);
+  const items = navFor(viewer.role, { viewOnly: !!impersonator });
   const online = presence.filter((p) => p.status !== "OFFLINE" && p.userId !== viewer.id);
   const nameOf = (id: string) => users.find((u) => u.id === id)?.name ?? "";
   const focusOthers = useFocus((s) => s.others);

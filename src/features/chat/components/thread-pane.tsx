@@ -26,6 +26,18 @@ import { GroupMark, PresenceDot } from "./thread-list";
 
 const sunset = { background: "linear-gradient(135deg, var(--sunset-2), var(--sunset-1))" };
 
+/** Mesajları güne göre gruplar (sıra korunur; i: listedeki genel sıra) */
+function dayGroups(messages: ChatMessage[]) {
+  const out: { key: string; items: { m: ChatMessage; i: number }[] }[] = [];
+  messages.forEach((m, i) => {
+    const k = dayKey(m.createdAt);
+    const last = out.at(-1);
+    if (last && last.key === k) last.items.push({ m, i });
+    else out.push({ key: k, items: [{ m, i }] });
+  });
+  return out;
+}
+
 export function ThreadPane({ info, data, onBack }: { info: ThreadInfo; data: ChatData; onBack?: () => void }) {
   const { thread, messages, other, presence } = info;
   const viewerId = data.viewer.id;
@@ -225,7 +237,11 @@ export function ThreadPane({ info, data, onBack }: { info: ThreadInfo; data: Cha
         style={{ backgroundImage: "radial-gradient(color-mix(in srgb, var(--foreground) 7%, transparent) 1px, transparent 1.2px)", backgroundSize: "22px 22px" }}
       >
         <div className="flex flex-col gap-0.5">
-          {messages.map((m, i) => {
+          {/* Her gün kendi kutusunda: yapışkan tarih etiketi yalnızca o günün mesajları boyunca durur,
+              böylece etiketler üst üste binmez */}
+          {dayGroups(messages).map((g) => (
+            <div key={g.key} className="flex flex-col gap-0.5">
+          {g.items.map(({ m, i }) => {
             const prev = messages[i - 1];
             const newDay = !prev || dayKey(prev.createdAt) !== dayKey(m.createdAt);
             const firstOfRun =
@@ -254,6 +270,8 @@ export function ThreadPane({ info, data, onBack }: { info: ThreadInfo; data: Cha
               </Fragment>
             );
           })}
+            </div>
+          ))}
 
           <AnimatePresence>
             {typer && (

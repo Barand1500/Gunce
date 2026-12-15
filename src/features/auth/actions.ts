@@ -230,7 +230,7 @@ export async function quickLogin(userId: string): Promise<ActionResult> {
 
 /* ── Bakış modu: patron, bir çalışanın ekranını onun gözünden görür ──
  * • Yalnızca patron açabilir; başka bir patronun gözünden bakılamaz.
- * • Oturum 1 saat sürer, sonra kendiliğinden kapanır. Bu sırada yazma işlemleri engellenir
+ * • Patron "Çık" diyene kadar sürer (unutulursa 12 saatte kendiliğinden kapanır). Bu sırada yazma işlemleri engellenir
  *   (sunucuda viewOnlyBlock, arayüzde "Bakış modundasın" uyarısı).
  * • Patronun kendi oturumu imzalı bir çerezde bekler; "Çık" deyince geri döner.
  */

@@ -26,6 +26,7 @@ export function ClientMember({ id, base }: { id: string; base: BoardData }) {
         now: base.now,
         user,
         users: base.users,
+        limited: false,
         projects: base.projects.filter((p) => p.memberIds.includes(id)),
         heat: emptyHeat(base.now),
         presence: undefined,

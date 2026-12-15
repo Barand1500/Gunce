@@ -2,6 +2,7 @@
 
 import { motion } from "motion/react";
 import { CheckCircle2, CircleDot, Plus } from "lucide-react";
+import { withProgress } from "../progress";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -26,21 +27,15 @@ export function ProjectsView({ data }: { data: ProjectsData }) {
   const addProject = useWorkspace((s) => s.addProject);
   const toast = useWorkspace((s) => s.toast);
   const users = useMergedUsers(data.users, (u) => u);
-  /** Yalnızca istemcide eklenen görevler (sunucudakiler zaten sayılı) */
-  const allTasks = useMergedTasks([]);
-  const projects = useMergedProjects(data.projects, (p) => ({ ...p, openTasks: 0, doneTasks: 0 })).map((p) => {
-    // İstemcide eklenen görevleri de say
-    const extra = allTasks.filter((t) => t.projectId === p.id);
-    return {
-      ...p,
-      openTasks: p.openTasks + extra.filter((t) => t.status !== "DONE").length,
-      doneTasks: p.doneTasks + extra.filter((t) => t.status === "DONE").length,
-    };
-  });
+  // Yüzde her zaman görevlerden: bu tarayıcıdaki ekleme/taşıma/silmeler de anında yansır
+  const allTasks = useMergedTasks(data.tasks);
+  const projects = useMergedProjects(data.projects, (p) => withProgress(p, [], data.now)).map((p) =>
+    withProgress(p, allTasks, data.now),
+  );
 
   const create = (d: ProjectDraft) => {
     const id = `p-${Date.now().toString(36)}`;
-    addProject({ ...d, id, progress: 0, milestones: [], updatedAt: new Date().toISOString() });
+    addProject({ ...d, id, updatedAt: new Date().toISOString() });
     setCreating(false);
     toast(`“${d.name}” oluşturuldu`);
     router.push(`/projeler/${id}`);
@@ -79,10 +74,12 @@ export function ProjectsView({ data }: { data: ProjectsData }) {
             </button>
           ))}
         </div>
-        <Button size="sm" onClick={() => setCreating(true)} className="rounded-full">
-          <Plus className="size-4" />
-          Yeni proje
-        </Button>
+        {data.canCreate && (
+          <Button size="sm" onClick={() => setCreating(true)} className="rounded-full">
+            <Plus className="size-4" />
+            Yeni proje
+          </Button>
+        )}
       </div>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -97,11 +94,11 @@ export function ProjectsView({ data }: { data: ProjectsData }) {
               <div className="relative mt-4 flex gap-4 text-xs text-muted-foreground">
                 <span className="flex items-center gap-1.5">
                   <CircleDot className="size-3.5" />
-                  <span className="font-mono text-foreground">{p.openTasks}</span> açık görev
+                  <span className="font-mono text-foreground">{p.taskTotal - p.taskDone}</span> açık görev
                 </span>
                 <span className="flex items-center gap-1.5">
                   <CheckCircle2 className="size-3.5" />
-                  <span className="font-mono text-foreground">{p.doneTasks}</span> tamamlandı
+                  <span className="font-mono text-foreground">{p.taskDone}</span> tamamlandı
                 </span>
               </div>
             }

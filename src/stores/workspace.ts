@@ -28,6 +28,8 @@ type State = {
   taskPatches: Record<string, Partial<Task>>;
   deletedTaskIds: string[];
   addedProjects: Project[];
+  /** Sunucudaki projelere yapılan değişiklikler (ör. aşamalar) */
+  projectPatches: Record<string, Partial<Project>>;
   addedMembers: User[];
   memberPatches: Record<string, Partial<User>>;
   removedMemberIds: string[];
@@ -46,6 +48,8 @@ type State = {
   deleteTask: (id: string) => void;
   restoreTask: (id: string) => void;
   addProject: (p: Project) => void;
+  /** Projeyi güncelle (aşamalar dahil). details: işlem geçmişine yazılacak kısa satırlar */
+  updateProject: (id: string, patch: Partial<Project>, details?: string[]) => void;
   addMember: (u: User) => void;
   updateMember: (id: string, patch: Partial<User>) => void;
   removeMember: (id: string) => void;
@@ -98,6 +102,7 @@ export const useWorkspace = create<State>()(
       taskPatches: {},
       deletedTaskIds: [],
       addedProjects: [],
+      projectPatches: {},
       addedMembers: [],
       memberPatches: {},
       removedMemberIds: [],
@@ -135,7 +140,16 @@ export const useWorkspace = create<State>()(
         })),
       moveTask: (id, status) => {
         const prev = prevTask(get(), id);
-        set((s) => ({ taskStatus: { ...s.taskStatus, [id]: status } }));
+        // Bitiş anı: aşamanın "ne zaman tamamlandı" bilgisi görevlerin bitiş tarihinden gelir
+        const doneAt = status === "DONE" ? new Date().toISOString() : undefined;
+        set((s) => ({
+          taskStatus: { ...s.taskStatus, [id]: status },
+          ...(status === "DONE" || prev.status === "DONE"
+            ? s.addedTasks.some((t) => t.id === id)
+              ? { addedTasks: s.addedTasks.map((t) => (t.id === id ? { ...t, doneAt } : t)) }
+              : { taskPatches: { ...s.taskPatches, [id]: { ...s.taskPatches[id], doneAt } } }
+            : {}),
+        }));
         const diff = taskDiff(prev, { status }, (p) => projectName(get(), p));
         if (diff) audit(diff.action, taskEntity(id, prev), diff.details);
       },
@@ -176,6 +190,14 @@ export const useWorkspace = create<State>()(
         audit("project.create", { type: "project", id: p.id, name: p.name }, [
           `Ekip: ${p.memberIds.map((u) => personName(u).split(" ")[0]).join(", ") || "—"}`,
         ]);
+      },
+      updateProject: (id, patch, details) => {
+        set((s) =>
+          s.addedProjects.some((p) => p.id === id)
+            ? { addedProjects: s.addedProjects.map((p) => (p.id === id ? { ...p, ...patch } : p)) }
+            : { projectPatches: { ...s.projectPatches, [id]: { ...s.projectPatches[id], ...patch } } },
+        );
+        if (details?.length) audit("project.update", { type: "project", id, name: projectName(get(), id) }, details);
       },
       addMember: (u) => {
         set((s) => ({ addedMembers: [...s.addedMembers, u] }));
@@ -234,6 +256,7 @@ export const useWorkspace = create<State>()(
         taskPatches: Object.fromEntries(Object.entries(s.taskPatches).map(([k, v]) => [k, stripUrls(v)])),
         deletedTaskIds: s.deletedTaskIds,
         addedProjects: s.addedProjects,
+        projectPatches: s.projectPatches,
         addedMembers: s.addedMembers,
         memberPatches: s.memberPatches,
         removedMemberIds: s.removedMemberIds,
@@ -280,11 +303,21 @@ export function useMergedTasks(server: Task[]) {
     .map((t) => ({ ...t, ...patches[t.id], status: status[t.id] ?? patches[t.id]?.status ?? t.status }));
 }
 
-/** Sunucudaki projeler + istemcide oluşturulanlar. */
+/** Sunucudaki projeler + istemcide oluşturulanlar (aşama vb. değişiklikler uygulanmış). */
 export function useMergedProjects<P extends Project>(server: P[], extend: (p: Project) => P) {
   const added = useWorkspace((s) => s.addedProjects);
+  const patches = useWorkspace((s) => s.projectPatches);
   useEffect(() => auditRegister(server), [server]);
-  return [...server, ...added.filter((a) => !server.some((p) => p.id === a.id)).map(extend)];
+  return [...server, ...added.filter((a) => !server.some((p) => p.id === a.id)).map(extend)].map((p) =>
+    patches[p.id] ? { ...p, ...patches[p.id] } : p,
+  );
+}
+
+/** Tek proje: sunucudaki hâli + bu tarayıcıdaki değişiklikler. */
+export function useMergedProject<P extends Project>(server: P): P {
+  const patch = useWorkspace((s) => s.projectPatches[server.id]);
+  const added = useWorkspace((s) => s.addedProjects.find((p) => p.id === server.id));
+  return { ...server, ...added, ...patch };
 }
 
 /** Sunucudaki kişiler + eklenenler; düzenlemeler uygulanmış, çıkarılanlar hariç. */

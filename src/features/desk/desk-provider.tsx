@@ -18,14 +18,16 @@ import { bindDesk, useDesk, useDeskUi } from "./store";
  *  • her yerden hızlı not: Alt+N (Ctrl+Shift+N tarayıcıda gizli pencere açtığı için yedek)
  */
 export function DeskProvider() {
-  const { viewer } = useShell();
+  const { viewer, impersonator } = useShell();
+  // Bakış modunda (patron başkasının gözünden bakarken) o kişinin masası hiç yüklenmez
+  const viewing = !!impersonator;
   const router = useRouter();
   const toast = useWorkspace((s) => s.toast);
   const setPad = useDeskUi((s) => s.setPad);
 
   useEffect(() => {
-    bindDesk(viewer.id);
-  }, [viewer.id]);
+    if (!viewing) bindDesk(viewer.id);
+  }, [viewer.id, viewing]);
 
   // Saati gelen işler: yarım dakikada bir bakılır
   useEffect(() => {
@@ -56,14 +58,15 @@ export function DeskProvider() {
       if (!n) return;
       if ((e.altKey && !e.ctrlKey && !e.metaKey) || ((e.ctrlKey || e.metaKey) && e.shiftKey)) {
         e.preventDefault();
+        if (viewing) return toast("Bakış modunda Masam kapalı: notlar kişiye özel.", "info");
         setPad(!useDeskUi.getState().padOpen);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [setPad]);
+  }, [setPad, viewing, toast]);
 
-  return <QuickPad />;
+  return viewing ? null : <QuickPad />;
 }
 
 /** Her yerden açılan küçük not kâğıdı: Enter kaydeder, Esc kapatır */

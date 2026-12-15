@@ -25,7 +25,16 @@ import { PriorityBars } from "./task-card";
 
 export type TaskDraft = Pick<
   Task,
-  "title" | "projectId" | "assigneeId" | "assigneeIds" | "priority" | "status" | "dueDate" | "description" | "recurrence"
+  | "title"
+  | "projectId"
+  | "milestoneId"
+  | "assigneeId"
+  | "assigneeIds"
+  | "priority"
+  | "status"
+  | "dueDate"
+  | "description"
+  | "recurrence"
 >;
 
 type Freq = "none" | Recurrence["freq"];
@@ -46,7 +55,8 @@ export function TaskForm({
   initial: Partial<TaskDraft>;
   /** Bugün (sunucu saati) — tekrarın ilk gününü hesaplamak için */
   now?: string;
-  projects: Pick<Project, "id" | "name" | "status">[];
+  /** milestones verilirse proje seçilince "Aşama" alanı çıkar */
+  projects: (Pick<Project, "id" | "name" | "status"> & { milestones?: Project["milestones"] })[];
   people: Pick<User, "id" | "name" | "title">[];
   submitLabel: string;
   onSubmit: (d: TaskDraft) => void;
@@ -55,7 +65,14 @@ export function TaskForm({
   const open = projects.filter((p) => p.status !== "DONE");
   const [title, setTitle] = useState(initial.title ?? "");
   const [description, setDescription] = useState(initial.description ?? "");
-  const [projectId, setProjectId] = useState(initial.projectId ?? open[0]?.id ?? "");
+  const [projectId, setProjectIdRaw] = useState(initial.projectId ?? open[0]?.id ?? "");
+  const [milestoneId, setMilestoneId] = useState(initial.milestoneId ?? "");
+  const milestones = projects.find((p) => p.id === projectId)?.milestones ?? [];
+  // Proje değişince aşama o projeye ait olmayacağı için sıfırlanır
+  const setProjectId = (id: string) => {
+    setProjectIdRaw(id);
+    if (id !== projectId) setMilestoneId("");
+  };
   // Ortak görev: birden çok kişi; ilk seçilen sorumlu
   const [assignees, setAssignees] = useState<string[]>(
     initial.assigneeIds?.length ? initial.assigneeIds : initial.assigneeId ? [initial.assigneeId] : [],
@@ -85,7 +102,7 @@ export function TaskForm({
           monthDay: freq === "monthly" ? (monthDay === "last" ? "last" : Number(monthDay)) : undefined,
           until: until || undefined,
         };
-  const firstDay = rule && today ? (due || firstOccurrence(rule, today, work)) : "";
+  const firstDay = rule && today ? due || firstOccurrence(rule, today, work) : "";
 
   const errors = { title: !title.trim(), assignee: assignees.length === 0, project: !projectId };
   const invalid = Object.values(errors).some(Boolean);
@@ -100,6 +117,7 @@ export function TaskForm({
           title: title.trim(),
           description: description.trim() || undefined,
           projectId,
+          milestoneId: milestones.some((m) => m.id === milestoneId) ? milestoneId : undefined,
           assigneeId: assignees[0],
           assigneeIds: assignees,
           priority,
@@ -155,6 +173,21 @@ export function TaskForm({
         </div>
       </div>
 
+      {milestones.length > 0 && (
+        <div>
+          <Label>Aşama</Label>
+          <Select
+            label="Aşama"
+            value={milestoneId}
+            onChange={setMilestoneId}
+            options={[
+              { value: "", label: "Aşamasız" },
+              ...milestones.map((m, i) => ({ value: m.id, label: `${i + 1}. ${m.title}` })),
+            ]}
+          />
+        </div>
+      )}
+
       {/* Tekrarla */}
       <div className="rounded-2xl border border-border bg-muted/30 p-3.5">
         <Label className="flex items-center gap-1.5">
@@ -186,7 +219,9 @@ export function TaskForm({
                   }}
                   className={cn(
                     "h-9 min-w-11 rounded-full border px-3 text-xs font-medium transition-colors",
-                    on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:text-foreground",
+                    on
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border bg-card text-muted-foreground hover:text-foreground",
                   )}
                 >
                   {d}
@@ -212,10 +247,17 @@ export function TaskForm({
           <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto] sm:items-center">
             <p className="text-xs text-muted-foreground" suppressHydrationWarning>
               <span className="font-medium text-foreground">{recurrenceLabel(rule)}</span>
-              {firstDay && ` · ilk: ${formatDate(dateToIso(firstDay)!, { day: "numeric", month: "short", weekday: "short" })}`}
+              {firstDay &&
+                ` · ilk: ${formatDate(dateToIso(firstDay)!, { day: "numeric", month: "short", weekday: "short" })}`}
               {" · sıradaki örnek kendiliğinden açılır"}
             </p>
-            <DateInput value={until} onChange={setUntil} min={firstDay || undefined} placeholder="Bitiş: hiç" className="sm:w-48" />
+            <DateInput
+              value={until}
+              onChange={setUntil}
+              min={firstDay || undefined}
+              placeholder="Bitiş: hiç"
+              className="sm:w-48"
+            />
           </div>
         )}
       </div>

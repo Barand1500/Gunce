@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { SCREENS } from "@/components/shell/nav";
+import { useShell } from "@/components/shell/shell-context";
 import { relativeTime } from "@/lib/format";
 import type { ChatData } from "@/server/repo";
 import type { ChatMessage, ChatThread, Presence, User } from "@/server/types";
@@ -26,12 +27,15 @@ export function useThreads(data: ChatData) {
   const readAt = useChat((s) => s.readAt);
   const pins = useChat((s) => s.pins);
   const groups = useChat((s) => s.groups);
+  // Bakış modu: patron başkasının gözünden bakarken o kişinin özel (DM) sohbetleri gösterilmez
+  const viewOnly = !!useShell().impersonator;
 
   return useMemo(() => {
     const all = [...data.messages, ...sent].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
     const userOf = (id: string) => data.users.find((u) => u.id === id);
 
-    const infos: ThreadInfo[] = [...data.threads, ...groups].map((thread) => {
+    const threads = [...data.threads, ...groups].filter((t) => !(viewOnly && t.kind === "DM"));
+    const infos: ThreadInfo[] = threads.map((thread) => {
       const otherId = thread.kind === "DM" ? thread.memberIds.find((id) => id !== data.viewer.id) : undefined;
       const other = otherId ? userOf(otherId) : undefined;
       const messages = all.filter((m) => m.threadId === thread.id);
@@ -56,7 +60,7 @@ export function useThreads(data: ChatData) {
       return (b.last?.createdAt ?? "").localeCompare(a.last?.createdAt ?? "");
     });
     return infos;
-  }, [data, sent, readAt, pins, groups]);
+  }, [data, sent, readAt, pins, groups, viewOnly]);
 }
 
 /** "çevrimiçi · Görevler ekranında" / "son görülme 2 saat önce" */

@@ -22,7 +22,13 @@ export type User = {
 
 export type ProjectStatus = "PLANNING" | "ACTIVE" | "ON_HOLD" | "DONE";
 
-export type Milestone = { id: string; title: string; dueDate: string; doneAt?: string };
+/**
+ * Proje aşaması. Sıra = dizideki sıra (veritabanında Milestone.order).
+ * Görevleri bitince kendiliğinden tamamlanır (bkz. src/features/projects/progress.ts);
+ * doneAt yalnızca ELLE tamamlandıysa yazılır. reopened: "yeniden aç" anı — o andan sonra bir görevi
+ * bitene kadar otomatik tamamlanma durur.
+ */
+export type Milestone = { id: string; title: string; dueDate: string; doneAt?: string; reopened?: string };
 
 export type Project = {
   id: string;
@@ -34,12 +40,21 @@ export type Project = {
   /** Seçilmiş özel renk: "var(--proj-7)" gibi palet token'ı ya da "#3a7bd5" gibi hex */
   customColor?: string;
   status: ProjectStatus;
-  progress: number;
   startDate: string;
   dueDate: string;
   memberIds: string[];
+  /** Projenin bağlı olduğu şube (müdür kapsamı için). Yoksa üyelerinden çıkarılır. */
+  branchId?: string;
   milestones: Milestone[];
   updatedAt: string;
+};
+
+/** Sunucunun hesaplayıp eklediği ilerleme (saklanmaz; görevlerden — bkz. features/projects/progress.ts) */
+export type ProjectWithProgress = Project & {
+  /** 0–100; görevi yoksa null ("Henüz görev yok") */
+  progress: number | null;
+  taskTotal: number;
+  taskDone: number;
 };
 
 export type TaskStatus = "TODO" | "IN_PROGRESS" | "REVIEW" | "DONE";
@@ -49,6 +64,8 @@ export type Task = {
   id: string;
   title: string;
   projectId: string;
+  /** Bağlı olduğu proje aşaması (isteğe bağlı) */
+  milestoneId?: string;
   /** Sorumlu kişi (birincil atanan) */
   assigneeId: string;
   /** Ortak görev: tüm atananlar (ilk eleman sorumlu). Yoksa yalnızca assigneeId. */
@@ -130,6 +147,8 @@ export type Comment = { id: string; authorId: string; body: string; createdAt: s
 
 export type DailyReport = {
   id: string;
+  /** Ortak akışta başkasının raporu: onay durumu çalışana gösterilmez (sunucu gizler) */
+  statusHidden?: boolean;
   userId: string;
   createdAt: string;
   content: string;

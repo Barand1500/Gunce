@@ -138,7 +138,7 @@ function Column({
 export function BoardView({ data }: { data: BoardData }) {
   const overrides = useWorkspace((s) => s.taskStatus);
   const addTask = useWorkspace((s) => s.addTask);
-  const merged = useMergedTasks(data.tasks);
+  const allMerged = useMergedTasks(data.tasks);
   const moveTask = useWorkspace((s) => s.moveTask);
   const toast = useWorkspace((s) => s.toast);
   const dndId = useId();
@@ -155,8 +155,14 @@ export function BoardView({ data }: { data: BoardData }) {
   const restoreTask = useWorkspace((s) => s.restoreTask);
   const users = useMergedUsers(data.users, (u) => u);
   const projects = useMergedProjects(data.projects, (p) => p);
-  const people = users.filter((u) => u.role !== "OWNER");
   const { viewer } = useShell();
+  // Görev atama: patron herkese, müdür kendi şubesine, çalışan yalnızca kendine (docs/02)
+  const people =
+    viewer.role === "EMPLOYEE"
+      ? users.filter((u) => u.id === viewer.id)
+      : users.filter((u) => u.role !== "OWNER" && (viewer.role === "OWNER" || u.branchId === viewer.branchId));
+  // Sunucu zaten kapsamı süzer; bu tarayıcıda başkasının eklediği görevler de çalışana görünmesin
+  const merged = viewer.role === "EMPLOYEE" ? allMerged.filter((t) => isAssigned(t, viewer.id)) : allMerged;
   const workDays = useSettings((st) => st.work.days);
   // Vadesi gelen tekrarlayan işlerin yeni örneklerini aç
   useRecurrence(merged, data.now);
@@ -328,6 +334,9 @@ export function BoardView({ data }: { data: BoardData }) {
             onSubmit={(d) => {
               updateTask(opened.id, {
                 ...d,
+                // Aşamadan çıkarma kalıcı olsun ("" = aşamasız; undefined yamada kaybolurdu)
+                milestoneId: d.milestoneId ?? (opened.milestoneId ? "" : undefined),
+                doneAt: d.status === "DONE" ? (opened.doneAt ?? new Date().toISOString()) : undefined,
                 progress: d.status === "DONE" ? 100 : opened.progress,
                 seriesId: opened.seriesId ?? (d.recurrence ? opened.id : undefined),
               });

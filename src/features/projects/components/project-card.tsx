@@ -8,7 +8,8 @@ import { Badge, projectVars } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { relativeTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import type { Project, ProjectStatus, User } from "@/server/types";
+import type { ProjectStatus, ProjectWithProgress, User } from "@/server/types";
+import { doneSentence } from "../progress";
 
 export const STATUS: Record<ProjectStatus, { label: string; tone: "primary" | "success" | "warning" | "neutral" }> = {
   PLANNING: { label: "Planlama", tone: "neutral" },
@@ -28,7 +29,7 @@ export function ProjectCard({
   index = 0,
   extra,
 }: {
-  project: Project;
+  project: ProjectWithProgress;
   users: User[];
   now: string;
   index?: number;
@@ -67,18 +68,28 @@ export function ProjectCard({
           </span>
         </div>
 
-        <div className="relative mt-5 flex items-end justify-between">
-          <span className={cn("font-display text-3xl font-semibold tracking-tight tabular-nums", "text-(--pc)")}>
-            %{p.progress}
-          </span>
+        <div className="relative mt-5 flex items-end justify-between gap-3">
+          {p.progress === null ? (
+            <span className="font-display text-lg font-medium tracking-tight text-muted-foreground">
+              Henüz görev yok
+            </span>
+          ) : (
+            <span className={cn("font-display text-3xl font-semibold tracking-tight tabular-nums", "text-(--pc)")}>
+              %{p.progress}
+            </span>
+          )}
           <Badge tone={STATUS[p.status].tone}>{STATUS[p.status].label}</Badge>
         </div>
         <Progress
-          value={p.progress}
+          value={p.progress ?? 0}
           className="relative mt-2.5"
           barClassName={"bg-(--pc)"}
           delay={0.2 + index * 0.05}
         />
+        {/* Yüzde neye göre: her kartta aynı cümle */}
+        {p.taskTotal > 0 && (
+          <p className="relative mt-2 text-xs text-muted-foreground">{doneSentence(p.taskDone, p.taskTotal)}</p>
+        )}
 
         <div className="relative mt-5 flex items-center justify-between gap-3">
           <AvatarStack names={members} size="xs" />

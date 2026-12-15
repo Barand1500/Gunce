@@ -3,6 +3,7 @@
  * Harici API kullanmaz; yalnızca mevcut veriye bakarak kısa, eyleme dönük cümleler üretir.
  * Saf fonksiyondur: veritabanına geçildiğinde de aynen kullanılır.
  */
+import { projectProgress } from "@/features/projects/progress";
 import type { DailyReport, Insight, Project, Task, User } from "./types";
 
 const DAY = 86_400_000;
@@ -19,9 +20,12 @@ export function computeInsights(input: {
   team: User[];
   projects: Project[];
   tasks: Task[];
+  /** Projelerin tüm görevleri (aşama durumları görevlerden hesaplanır); yoksa tasks */
+  projectTasks?: Task[];
   reports: DailyReport[];
 }): Insight[] {
   const { now, team, projects, tasks, reports } = input;
+  const projectTasks = input.projectTasks ?? tasks;
   const t = now.getTime();
   const sod = new Date(now).setHours(0, 0, 0, 0);
   const out: Insight[] = [];
@@ -90,7 +94,11 @@ export function computeInsights(input: {
   // 5) Yaklaşan aşamalar (7 gün içinde)
   const upcoming = projects
     .filter((p) => p.status === "ACTIVE")
-    .flatMap((p) => p.milestones.filter((m) => !m.doneAt).map((m) => ({ p, m, left: (Date.parse(m.dueDate) - t) / DAY })))
+    .flatMap((p) =>
+      projectProgress(p, projectTasks, now.toISOString())
+        .milestones.filter((x) => !x.completed)
+        .map(({ milestone: m }) => ({ p, m, left: (Date.parse(m.dueDate) - t) / DAY })),
+    )
     .filter((x) => x.left >= 0 && x.left <= 7)
     .sort((a, b) => a.left - b.left)[0];
   if (upcoming) {

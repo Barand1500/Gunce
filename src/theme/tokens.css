@@ -299,3 +299,38 @@
   --seal: #a83f28; /* mühür mumu */
   --seal-ink: #f6d7ae;
 }
+
+/*
+ * Masam — masa yüzeyi, yapışkan notlar, bant, raptiye ve "Bitti" mührü.
+ * Notlar yalnızca sıcak paletten: tereyağı, şeftali, adaçayı, kraft.
+ */
+:root {
+  --desk: #ebe1d1; /* masa yüzeyi: zeminden bir ton koyu kum */
+  --desk-edge: #e0d3be;
+  --desk-dot: rgb(120 88 56 / 0.16); /* panodaki nokta ızgarası */
+  --sticky-1: #f7e2a4; /* tereyağı */
+  --sticky-2: #f5cfba; /* şeftali */
+  --sticky-3: #d9e6cb; /* adaçayı */
+  --sticky-4: #eadbc2; /* kraft */
+  --sticky-ink: #2b2320;
+  --sticky-fold: rgb(90 60 30 / 0.14); /* köşe kıvrımı gölgesi */
+  --tape: rgb(217 185 140 / 0.62); /* kâğıt bant */
+  --tape-edge: rgb(150 110 60 / 0.2);
+  --pin: #c2573a; /* raptiye */
+  --stamp: #c2573a; /* "Bitti" mührü */
+}
+.dark {
+  --desk: #191512;
+  --desk-edge: #29221d;
+  --desk-dot: rgb(255 236 214 / 0.07);
+  --sticky-1: #574824;
+  --sticky-2: #5a3628;
+  --sticky-3: #34432f;
+  --sticky-4: #3e342a;
+  --sticky-ink: #f3ece2;
+  --sticky-fold: rgb(0 0 0 / 0.3);
+  --tape: rgb(201 164 114 / 0.34);
+  --tape-edge: rgb(0 0 0 / 0.25);
+  --pin: #e0714f;
+  --stamp: #e0714f;
+}

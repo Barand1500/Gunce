@@ -226,14 +226,14 @@ function FocusTile({ onDone }: { onDone: () => void }) {
 
 /** Menünün içeriği — masaüstünde kapsülün içinde, mobilde alt panelde. */
 function MenuBody({ onNavigate }: { onNavigate: () => void }) {
-  const { viewer } = useShell();
+  const { viewer, impersonator } = useShell();
   const pathname = usePathname();
   const current = activeNav(pathname);
   const setPalette = useWorkspace((s) => s.setPalette);
   const setPicker = useWorkspace((s) => s.setAvatarPicker);
   const menu = useLayout((s) => s.menu);
   const setMenu = useLayout((s) => s.setMenu);
-  const pages = navFor(viewer.role);
+  const pages = navFor(viewer.role, { viewOnly: !!impersonator });
   const MenuIcon = MENU_INFO[menu].icon;
 
   return (

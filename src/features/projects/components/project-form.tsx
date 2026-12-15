@@ -4,12 +4,24 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ColorPicker } from "@/components/ui/color-picker";
 import { dateToIso, DateInput, Label, PeoplePicker, Segmented, TextArea, TextInput } from "@/components/ui/form-bits";
+import { formatDate } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import type { Project, ProjectStatus, User } from "@/server/types";
+import { MILESTONE_TEMPLATES, milestonesFromTemplate } from "../progress";
 import { STATUS } from "./project-card";
 
 export type ProjectDraft = Pick<
   Project,
-  "name" | "client" | "description" | "color" | "customColor" | "status" | "startDate" | "dueDate" | "memberIds"
+  | "name"
+  | "client"
+  | "description"
+  | "color"
+  | "customColor"
+  | "status"
+  | "startDate"
+  | "dueDate"
+  | "memberIds"
+  | "milestones"
 >;
 
 /** Renk seçicinin değeri → projenin color/customColor alanları (chart-1…5 token'ı doğrudan eşlenir) */
@@ -40,6 +52,13 @@ export function ProjectForm({
   const [due, setDue] = useState("");
   const [members, setMembers] = useState<string[]>([]);
   const [tried, setTried] = useState(false);
+  /** İsteğe bağlı: aşamalar bir şablondan başlar, proje sayfasında düzenlenir */
+  const [template, setTemplate] = useState<string>("");
+  const steps = MILESTONE_TEMPLATES.find((t) => t.id === template)?.steps ?? [];
+  const startIso = dateToIso(start);
+  const dueIso = dateToIso(due);
+  // Önizleme: tarihler başlangıç–bitiş arasına yayılır (bitiş seçilmeden tarih gösterilmez)
+  const preview = startIso && dueIso && due >= start ? milestonesFromTemplate(steps, startIso, dueIso, 0) : null;
 
   const errors = {
     name: !name.trim(),
@@ -64,6 +83,7 @@ export function ProjectForm({
           startDate: dateToIso(start)!,
           dueDate: dateToIso(due)!,
           memberIds: members,
+          milestones: steps.length ? milestonesFromTemplate(steps, dateToIso(start)!, dateToIso(due)!) : [],
         });
       }}
       className="space-y-4 px-5 pb-6"
@@ -149,6 +169,53 @@ export function ProjectForm({
           {bad("members") ? "En az bir kişi seç" : `Ekip${members.length ? ` · ${members.length} kişi` : ""}`}
         </Label>
         <PeoplePicker people={people} value={members} onChange={setMembers} multiple />
+      </div>
+
+      <div>
+        <Label>Aşamalar (isteğe bağlı)</Label>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Aşama şablonu">
+          {[{ id: "", label: "Sonra eklerim", emoji: "" }, ...MILESTONE_TEMPLATES].map((t) => (
+            <button
+              key={t.id || "none"}
+              type="button"
+              aria-pressed={template === t.id}
+              onClick={() => setTemplate(t.id)}
+              className={cn(
+                "flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium transition-colors",
+                template === t.id
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border bg-card text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {t.emoji && <span aria-hidden>{t.emoji}</span>}
+              {t.label}
+            </button>
+          ))}
+        </div>
+        {steps.length > 0 && (
+          <ol className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+            {steps.map((st, i) => (
+              <li key={st} className="flex items-center gap-1.5">
+                <span className="grid size-5 place-items-center rounded-full border border-border font-mono text-[10px] text-muted-foreground">
+                  {i + 1}
+                </span>
+                <span className="font-medium">{st}</span>
+                {preview && (
+                  <span className="text-muted-foreground" suppressHydrationWarning>
+                    {formatDate(preview[i].dueDate, { day: "numeric", month: "short" })}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ol>
+        )}
+        {steps.length > 0 && (
+          <p className="mt-2 text-xs text-muted-foreground">
+            {preview
+              ? "Tarihler proje süresine eşit yayıldı; proje sayfasında değiştirebilirsin."
+              : "Bitiş tarihini seçince aşama tarihleri yerleşir."}
+          </p>
+        )}
       </div>
 
       <div className="flex justify-end gap-2 pt-1">

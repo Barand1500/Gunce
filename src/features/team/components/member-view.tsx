@@ -71,7 +71,7 @@ function Fact({ label, value, sub }: { label: string; value: string; sub?: strin
 
 /** Kişi profili — Günce izi (yıllık takvim) ve verimli saatler. */
 export function MemberView({ data }: { data: MemberData }) {
-  const { heat, presence } = data;
+  const { heat, presence, limited } = data;
   const { viewer } = useShell();
   const router = useRouter();
   const [editing, setEditing] = useState(false);
@@ -100,7 +100,8 @@ export function MemberView({ data }: { data: MemberData }) {
     toast(`${user.name} ekipten çıkarıldı`, "info", { label: "Geri al", run: () => restoreMember(user.id) });
     router.push("/ekip");
   };
-  const facts = heatFacts(heat.days);
+  // Kapsam dışı profilde iz verisi gelmez (boş): hesaplanmaz
+  const facts = heat.days.length ? heatFacts(heat.days) : { bestMonth: "—", bestTotal: 0, busiestDay: "—", avg: "0" };
 
   return (
     <div className="space-y-5 lg:space-y-6">
@@ -154,7 +155,17 @@ export function MemberView({ data }: { data: MemberData }) {
                   </span>
                 ) : (
                   <span>
-                    Şu an {AT[presence.screen]} <span className="text-muted-foreground">· {presence.detail}</span>
+                    {presence.detail ? (
+                      <>
+                        Şu an {AT[presence.screen]} <span className="text-muted-foreground">· {presence.detail}</span>
+                      </>
+                    ) : presence.screen === "mola" ? (
+                      "Mola odasında ☕"
+                    ) : presence.status === "IDLE" ? (
+                      "Uzakta"
+                    ) : (
+                      "Çevrimiçi"
+                    )}
                   </span>
                 )}
               </p>
@@ -165,9 +176,11 @@ export function MemberView({ data }: { data: MemberData }) {
               <>
                 <button
                   onClick={() => setEditing(true)}
-                  className="flex h-10 items-center gap-2 rounded-xl border border-border bg-card/80 px-3.5 text-sm font-medium backdrop-blur transition-colors hover:bg-muted"
+                  aria-label="Düzenle"
+                  title="Düzenle"
+                  className="grid size-10 place-items-center rounded-full border border-border bg-card/80 text-muted-foreground backdrop-blur transition-colors hover:border-primary/40 hover:text-foreground"
                 >
-                  <Pencil className="size-4" /> Düzenle
+                  <Pencil className="size-4" />
                 </button>
                 {confirmRemove ? (
                   <span className="flex h-10 items-center gap-1 rounded-xl border border-destructive/30 bg-destructive/10 pr-1 pl-3 text-sm">
@@ -190,7 +203,7 @@ export function MemberView({ data }: { data: MemberData }) {
                     onClick={() => setConfirmRemove(true)}
                     aria-label="Ekipten çıkar"
                     title="Ekipten çıkar"
-                    className="grid size-10 place-items-center rounded-xl border border-border bg-card/80 text-muted-foreground backdrop-blur transition-colors hover:border-destructive/40 hover:text-destructive"
+                    className="grid size-10 place-items-center rounded-full border border-border bg-card/80 text-muted-foreground backdrop-blur transition-colors hover:border-destructive/40 hover:text-destructive"
                   >
                     <UserMinus className="size-4" />
                   </button>
@@ -198,7 +211,7 @@ export function MemberView({ data }: { data: MemberData }) {
               </>
             )}
             <ViewAsButton user={user} />
-            {viewer.id !== user.id && <ThanksButton to={user} />}
+            {viewer.id !== user.id && <ThanksButton to={user} variant="icon" />}
             <Link
               href={`/sohbet?k=dm-${user.id}`}
               className="flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-medium text-brand-foreground shadow-[0_8px_20px_-8px_var(--primary)]"
@@ -208,90 +221,67 @@ export function MemberView({ data }: { data: MemberData }) {
             </Link>
           </div>
         </div>
-        <div className="relative mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Stat icon={Flame} label="Günlük seri" value={`${heat.streak} gün`} accent />
-          <Stat icon={Trophy} label="En uzun seri" value={`${heat.longest} gün`} />
-          <Stat icon={Footprints} label="Son 6 ayda iz" value={heat.total} />
-          <Stat icon={CalendarCheck} label="Aktif gün" value={heat.active} />
-        </div>
+        {!limited && (
+          <div className="relative mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Stat icon={Flame} label="Günlük seri" value={`${heat.streak} gün`} accent />
+            <Stat icon={Trophy} label="En uzun seri" value={`${heat.longest} gün`} />
+            <Stat icon={Footprints} label="Son 6 ayda iz" value={heat.total} />
+            <Stat icon={CalendarCheck} label="Aktif gün" value={heat.active} />
+          </div>
+        )}
       </Card>
 
-      <div className="grid gap-5 lg:grid-cols-12">
-        <Card className="lg:col-span-8">
-          <CardHeader
-            title="Günce izi"
-            icon={Footprints}
-            action={<span className="text-xs text-muted-foreground">Son 6 ay</span>}
-          />
-          <div className="px-5 pb-5">
-            <YearHeat days={heat.days} mobileMonths={3} />
-            <div className="mt-5 grid grid-cols-3 gap-2 text-center">
-              <Fact
-                label="En iyi ay"
-                value={heat.total ? facts.bestMonth : "—"}
-                sub={heat.total ? `${facts.bestTotal} iz` : undefined}
-              />
-              <Fact label="En yoğun gün" value={heat.total ? facts.busiestDay : "—"} />
-              <Fact label="Aktif gün ortalaması" value={`${facts.avg} iz`} />
+      {!limited && (
+        <div className="grid gap-5 lg:grid-cols-12">
+          <Card className="lg:col-span-8">
+            <CardHeader
+              title="Günce izi"
+              icon={Footprints}
+              action={<span className="text-xs text-muted-foreground">Son 6 ay</span>}
+            />
+            <div className="px-5 pb-5">
+              <YearHeat days={heat.days} mobileMonths={3} />
+              <div className="mt-5 grid grid-cols-3 gap-2 text-center">
+                <Fact
+                  label="En iyi ay"
+                  value={heat.total ? facts.bestMonth : "—"}
+                  sub={heat.total ? `${facts.bestTotal} iz` : undefined}
+                />
+                <Fact label="En yoğun gün" value={heat.total ? facts.busiestDay : "—"} />
+                <Fact label="Aktif gün ortalaması" value={`${facts.avg} iz`} />
+              </div>
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-muted-foreground">
+                  Her kare bir gün: girilen rapor ve tamamlanan görevler. Ay adının yanında o ayın toplamı.
+                </p>
+                <Legend />
+              </div>
             </div>
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs text-muted-foreground">
-                Her kare bir gün: girilen rapor ve tamamlanan görevler. Ay adının yanında o ayın toplamı.
+          </Card>
+          <Card className="lg:col-span-4">
+            <CardHeader title="Verimli saatler" icon={Clock} />
+            <div className="px-5 pb-5">
+              <p className="mb-4 text-sm">
+                {heat.total ? (
+                  <>
+                    En çok iş <span className="font-semibold text-primary">{peakOf(heat.hours)}</span> kapanıyor.
+                  </>
+                ) : (
+                  <span className="text-muted-foreground">Henüz yeterli iz yok; ilk raporlar geldikçe dolacak.</span>
+                )}
               </p>
-              <Legend />
+              <HourHeat hours={heat.hours} />
+              <p className="mt-3 text-xs text-muted-foreground">Rapor ve görev kapanış saatlerinden hesaplanır.</p>
             </div>
-          </div>
-        </Card>
-        <Card className="lg:col-span-4">
-          <CardHeader title="Verimli saatler" icon={Clock} />
-          <div className="px-5 pb-5">
-            <p className="mb-4 text-sm">
-              {heat.total ? (
-                <>
-                  En çok iş <span className="font-semibold text-primary">{peakOf(heat.hours)}</span> kapanıyor.
-                </>
-              ) : (
-                <span className="text-muted-foreground">Henüz yeterli iz yok; ilk raporlar geldikçe dolacak.</span>
-              )}
-            </p>
-            <HourHeat hours={heat.hours} />
-            <p className="mt-3 text-xs text-muted-foreground">Rapor ve görev kapanış saatlerinden hesaplanır.</p>
-          </div>
-        </Card>
-      </div>
+          </Card>
+        </div>
+      )}
 
       <div className="grid gap-5 lg:grid-cols-12">
-        <Card className="lg:col-span-7">
-          <CardHeader title="Son raporlar" icon={CalendarCheck} />
-          <ul className="divide-y divide-border px-5 pb-3">
-            {data.reports.map((r) => (
-              <li key={r.id} className="py-3.5">
-                <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <span suppressHydrationWarning>{relativeTime(r.createdAt, data.now)}</span>
-                  {r.status === "APPROVED" && <Badge tone="success">Onaylandı</Badge>}
-                  {r.status === "SUBMITTED" && <Badge tone="primary">Bekliyor</Badge>}
-                  {r.status === "CHANGES_REQUESTED" && <Badge tone="danger">Düzeltme</Badge>}
-                </div>
-                <p className="mt-1 line-clamp-2 text-sm">{r.content}</p>
-              </li>
-            ))}
-            {!data.reports.length && <li className="py-6 text-sm text-muted-foreground">Henüz rapor yok.</li>}
-          </ul>
-        </Card>
-        <Card className="lg:col-span-5">
-          <CardHeader title="Projeler ve görevler" icon={SCREENS.projeler.icon} />
-          <div className="space-y-4 px-5 pb-5">
-            <div className="flex gap-3">
-              <div className="flex-1 rounded-xl bg-muted/60 p-3">
-                <p className="font-display text-xl font-semibold">{open}</p>
-                <p className="text-xs text-muted-foreground">Açık görev</p>
-              </div>
-              <div className="flex-1 rounded-xl bg-success/10 p-3">
-                <p className="font-display text-xl font-semibold text-success">{done}</p>
-                <p className="text-xs text-muted-foreground">Tamamlanan</p>
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-2">
+        {limited ? (
+          <Card className="lg:col-span-12">
+            <CardHeader title="Ortak projeler" icon={SCREENS.projeler.icon} />
+            <div className="flex flex-wrap gap-2 px-5 pb-5">
               {projects.map((p) => (
                 <Link
                   key={p.id}
@@ -301,9 +291,60 @@ export function MemberView({ data }: { data: MemberData }) {
                   <ColorDot color={p.color} custom={p.customColor} /> {p.name}
                 </Link>
               ))}
+              {!projects.length && (
+                <p className="text-sm text-muted-foreground">
+                  Birlikte çalıştığınız bir proje yok. Bir mesaj atmaya ne dersin?
+                </p>
+              )}
             </div>
-          </div>
-        </Card>
+          </Card>
+        ) : (
+          <>
+            <Card className="lg:col-span-7">
+              <CardHeader title="Son raporlar" icon={CalendarCheck} />
+              <ul className="divide-y divide-border px-5 pb-3">
+                {data.reports.map((r) => (
+                  <li key={r.id} className="py-3.5">
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <span suppressHydrationWarning>{relativeTime(r.createdAt, data.now)}</span>
+                      {r.status === "APPROVED" && <Badge tone="success">Onaylandı</Badge>}
+                      {r.status === "SUBMITTED" && <Badge tone="primary">Bekliyor</Badge>}
+                      {r.status === "CHANGES_REQUESTED" && <Badge tone="danger">Düzeltme</Badge>}
+                    </div>
+                    <p className="mt-1 line-clamp-2 text-sm">{r.content}</p>
+                  </li>
+                ))}
+                {!data.reports.length && <li className="py-6 text-sm text-muted-foreground">Henüz rapor yok.</li>}
+              </ul>
+            </Card>
+            <Card className="lg:col-span-5">
+              <CardHeader title="Projeler ve görevler" icon={SCREENS.projeler.icon} />
+              <div className="space-y-4 px-5 pb-5">
+                <div className="flex gap-3">
+                  <div className="flex-1 rounded-xl bg-muted/60 p-3">
+                    <p className="font-display text-xl font-semibold">{open}</p>
+                    <p className="text-xs text-muted-foreground">Açık görev</p>
+                  </div>
+                  <div className="flex-1 rounded-xl bg-success/10 p-3">
+                    <p className="font-display text-xl font-semibold text-success">{done}</p>
+                    <p className="text-xs text-muted-foreground">Tamamlanan</p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {projects.map((p) => (
+                    <Link
+                      key={p.id}
+                      href={`/projeler/${p.id}`}
+                      className="flex h-8 items-center gap-2 rounded-full border border-border px-3 text-xs font-medium transition-colors hover:bg-muted"
+                    >
+                      <ColorDot color={p.color} custom={p.customColor} /> {p.name}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            </Card>
+          </>
+        )}
 
         {/* Teşekkür notları */}
         <Card className="lg:col-span-12">
@@ -315,17 +356,19 @@ export function MemberView({ data }: { data: MemberData }) {
           <ThanksList user={user} />
         </Card>
 
-        {/* İşlem geçmişinden: bu kişinin yaptıkları ve kişi kaydındaki değişiklikler */}
-        <Card className="lg:col-span-12">
-          <CardHeader title="Son değişiklikler" icon={History} />
-          <AuditMini
-            ids={[user.id]}
-            actorId={user.id}
-            now={data.now}
-            className="px-5 pb-5"
-            empty="Bu kişiyle ilgili kayıtlı değişiklik yok."
-          />
-        </Card>
+        {/* İşlem geçmişinden: bu kişinin yaptıkları ve kişi kaydındaki değişiklikler (işlem geçmişi patrona özel) */}
+        {viewer.role === "OWNER" && (
+          <Card className="lg:col-span-12">
+            <CardHeader title="Son değişiklikler" icon={History} />
+            <AuditMini
+              ids={[user.id]}
+              actorId={user.id}
+              now={data.now}
+              className="px-5 pb-5"
+              empty="Bu kişiyle ilgili kayıtlı değişiklik yok."
+            />
+          </Card>
+        )}
       </div>
       <Sheet open={editing} onClose={() => setEditing(false)} title="Kişiyi düzenle">
         {editing && (

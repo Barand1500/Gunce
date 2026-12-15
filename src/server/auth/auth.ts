@@ -24,7 +24,7 @@ export const isDemo = !hasDatabase;
 
 /*
  * Better Auth "admin" eklentisi yalnızca BAKIŞ MODU için kullanılır:
- * patron, patron olmayan birinin ekranını kısa süreliğine (1 saat) onun gözünden görebilir.
+ * patron, patron olmayan birinin ekranını "Çık" diyene kadar onun gözünden görebilir.
  * Diğer yönetim uçlarının (kişi silme, rol verme…) hiçbirine yetki verilmez; bunlar Günce'nin
  * kendi eylemleriyle ve kendi yetki tablosuyla (permissions.ts) yapılır.
  */
@@ -35,7 +35,8 @@ const accessRoles = {
   EMPLOYEE: ac.newRole({ user: [], session: [] }),
 };
 /** Bakış modu oturumunun ömrü (saniye) */
-export const VIEW_AS_SECONDS = 60 * 60;
+// Bakış modunda görünür bir süre sınırı yok; yalnızca unutulursa diye 12 saatte kendiliğinden kapanır.
+export const VIEW_AS_SECONDS = 12 * 60 * 60;
 const isProd = process.env.NODE_ENV === "production";
 
 const baseURL = process.env.BETTER_AUTH_URL ?? process.env.APP_URL ?? "http://localhost:3000";

@@ -16,6 +16,17 @@ Her modül kodda `src/features/<modül>` altında yaşar.
 - Ad, müşteri, açıklama, renk/ikon, başlangıç & teslim tarihi.
 - Aşamalar (milestone), ilerleme yüzdesi, durum (planlama / sürüyor / beklemede / bitti).
 - Proje sayfası: zaman akışı — "en son ne yapıldı" her zaman en üstte.
+- **İlerleme saklanmaz, görevlerden hesaplanır** (`src/features/projects/progress.ts`, sunucu ve istemci aynı fonksiyon):
+  - Yüzde = *Tamamlandı* görev / projenin tüm görevleri. *İncelemede* ayrıca gösterilir ama sayılmaz; böylece cümle ile sayı hep aynı şeyi söyler ("34 görevden 23'ü bitti · 4 incelemede").
+  - Görevi olmayan projenin yüzdesi yoktur ("Henüz görev yok", halka boş). Teslim edilmiş (*Tamamlandı* durumlu) proje %100 sayılır.
+  - Halkaya gelince/dokununca açılan panel: cümle, durum şeridi, her aşamanın kendi ilerlemesi (x/y) ve aşamasız görevler.
+- **Aşamalar**: sırası listedeki sıradır. Kim yönetir: patron ve projenin şubesindeki müdür (yetki sunucuda, `canManageProject`); çalışan salt okunur, yalnızca kendi görevini işaretleyebilir. Teslim edilen projede ve bakış modunda kimse düzenlemez.
+  - Proje sayfasında yerinde: ekle, yeniden adlandır, tarih değiştir, sil (geri alınabilir), sürükleyerek ya da ok düğmeleriyle sırala.
+  - Aşaması olmayan projede "şablondan başlat": Yazılım (Analiz → Tasarım → Geliştirme → Test → Yayın), Web sitesi (Keşif → Tasarım → İçerik → Geliştirme → Yayın), Mobil uygulama (MVP → Beta → Mağaza hazırlığı → Yayın). Tarihler proje süresine eşit yayılır. Yeni proje formunda da isteğe bağlı şablon adımı var.
+  - Görev bir aşamaya bağlanır (`Task.milestoneId`, görev formunda "Aşama"). Proje sayfası görevleri aşama aşama gruplar; aşamaya dokununca görevler süzülür.
+  - Aşama, görevlerinin hepsi bitince **kendiliğinden** tamamlanır (tarih: son biten görev). Yönetici elle "tamamlandı say" diyebilir — açık görev kaldıysa "N görev hâlâ açık" notu görünür — ya da "yeniden aç"abilir; yeniden açılan aşama ancak sonradan bir görevi bitince tekrar kendiliğinden kapanır. Görevi olmayan aşama yalnızca elle tamamlanır.
+  - Çizgide durumlar: bitti / sıradaki / ileride / gecikti (tarihi geçmiş ve bitmemiş, uyarı tonunda). Sıradaki aşamanın görev ilerlemesi noktasının çevresinde ve ona giden çizgide görünür.
+  - Tatlı anlar: oturumda tamamlanan aşamaya mühür basılır, çizgi bir sonrakine akar; proje %100'e ilk ulaştığında bir kez konfeti ve Güni ("Teslim edildi yap").
 
 ## 4. Görevler — `tasks`
 - Başlık, açıklama, atanan kişi, proje, öncelik, bitiş tarihi, etiketler.

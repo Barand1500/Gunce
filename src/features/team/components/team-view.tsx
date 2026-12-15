@@ -25,6 +25,7 @@ const STATUS = { ONLINE: "Çevrimiçi", IDLE: "Uzakta", OFFLINE: "Çevrimdışı
 
 /** Bu ayın (son günün ayı) toplam izi */
 function thisMonth(days: { date: string; count: number }[]) {
+  if (!days.length) return 0;
   const last = new Date(days[days.length - 1].date);
   return days
     .filter((d) => {
@@ -51,7 +52,7 @@ export function TeamView({ data }: { data: TeamData }) {
   // Sunucudaki ekip + bu tarayıcıda eklenenler (düzenlemeler uygulanmış, çıkarılanlar hariç)
   const members = [
     ...data.members,
-    ...added.map((u) => ({ user: u, days: emptyDays(data.now, 84), streak: 0, total: 0, isNew: true })),
+    ...added.map((u) => ({ user: u, stats: true, days: emptyDays(data.now, 84), streak: 0, total: 0, isNew: true })),
   ]
     .filter((m) => !removed.includes(m.user.id))
     .map((m) => ({ ...m, user: { ...m.user, ...patches[m.user.id] } }));
@@ -100,10 +101,12 @@ export function TeamView({ data }: { data: TeamData }) {
           <b className="font-semibold text-foreground">{members.length}</b> kişi ·{" "}
           <b className="font-semibold text-success">{online}</b> çevrimiçi
         </Chip>
-        <Chip icon={Footprints}>
-          Bu ay ekipçe <b className="font-semibold text-foreground">{monthAll}</b> iz
-        </Chip>
-        {top && top.streak > 0 && (
+        {data.teamStats && (
+          <Chip icon={Footprints}>
+            Bu ay ekipçe <b className="font-semibold text-foreground">{monthAll}</b> iz
+          </Chip>
+        )}
+        {data.teamStats && top && top.streak > 0 && (
           <Chip icon={Flame} accent>
             En uzun seri: <b className="font-semibold">{top.user.name.split(" ")[0]}</b> · {top.streak} gün
           </Chip>
@@ -170,16 +173,29 @@ export function TeamView({ data }: { data: TeamData }) {
                     )}
                   </div>
 
-                  {/* Kısa özet */}
-                  <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-                    <Mini value={month} label="bu ay" />
-                    <Mini value={recent} label="12 hafta" />
-                    <Mini value={`${m.streak}g`} label="seri" />
-                  </div>
+                  {m.stats ? (
+                    <>
+                      {/* Kısa özet */}
+                      <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+                        <Mini value={month} label="bu ay" />
+                        <Mini value={recent} label="12 hafta" />
+                        <Mini value={`${m.streak}g`} label="seri" />
+                      </div>
 
-                  <div className="mt-4 flex-1">
-                    <YearHeat days={m.days} compact animate={false} />
-                  </div>
+                      <div className="mt-4 flex-1">
+                        <YearHeat days={m.days} compact animate={false} />
+                      </div>
+                    </>
+                  ) : (
+                    // Çalışan başkasının performans izini görmez: rehber kartı
+                    <p className="mt-4 flex flex-1 items-end text-xs text-muted-foreground">
+                      {p?.status === "OFFLINE"
+                        ? "Şu an çevrimdışı"
+                        : p?.status === "IDLE"
+                          ? "Biraz uzakta"
+                          : "Çevrimiçi · mesaj atabilirsin"}
+                    </p>
+                  )}
                 </Card>
               </Link>
             </motion.div>
@@ -187,7 +203,8 @@ export function TeamView({ data }: { data: TeamData }) {
         })}
       </div>
       <p className="text-center text-xs text-muted-foreground">
-        Her kare bir gün: girilen rapor ve tamamlanan görevler. Hafta sonu boş kalırsa seri bozulmaz.
+        {!data.teamStats && "İz haritaları yalnızca kendi kartında görünür. "}Her kare bir gün: girilen rapor ve
+        tamamlanan görevler. Hafta sonu boş kalırsa seri bozulmaz.
       </p>
 
       <AnimatePresence>

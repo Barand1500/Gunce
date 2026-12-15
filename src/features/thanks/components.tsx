@@ -134,7 +134,8 @@ export function ThanksButton({
   to: Person | Person[];
   taskId?: string;
   taskTitle?: string;
-  variant?: "pill" | "soft";
+  /** icon: yalnızca simge, yuvarlak (kişi sayfasının üst düğmeleri) */
+  variant?: "pill" | "soft" | "icon";
   label?: string;
   className?: string;
 }) {
@@ -193,21 +194,25 @@ export function ThanksButton({
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
+        aria-label={variant === "icon" ? "Teşekkür et" : undefined}
+        title={variant === "icon" ? "Teşekkür et" : undefined}
         className={cn(
           "group/thx flex shrink-0 items-center gap-2 font-medium transition-colors",
-          variant === "pill"
-            ? "h-10 rounded-xl border border-border bg-card/80 px-3.5 text-sm backdrop-blur hover:bg-muted"
-            : "h-8 rounded-full bg-primary/10 px-3 text-xs text-primary hover:bg-primary/15",
+          variant === "icon"
+            ? "size-10 justify-center rounded-full border border-border bg-card/80 backdrop-blur hover:border-primary/40 hover:bg-muted"
+            : variant === "pill"
+              ? "h-10 rounded-xl border border-border bg-card/80 px-3.5 text-sm backdrop-blur hover:bg-muted"
+              : "h-8 rounded-full bg-primary/10 px-3 text-xs text-primary hover:bg-primary/15",
           className,
         )}
       >
         <HandHeart
           className={cn(
             "transition-transform duration-300 group-hover/thx:-rotate-12 group-hover/thx:scale-110",
-            variant === "pill" ? "size-4 text-primary" : "size-3.5",
+            variant === "soft" ? "size-3.5" : "size-4 text-primary",
           )}
         />
-        {label ?? (variant === "pill" ? "Teşekkür et" : "Eline sağlık")}
+        {variant !== "icon" && (label ?? (variant === "pill" ? "Teşekkür et" : "Eline sağlık"))}
       </button>
 
       <Floating anchor={anchor} open={open} onClose={() => setOpen(false)} width={300} label="Teşekkür notu">

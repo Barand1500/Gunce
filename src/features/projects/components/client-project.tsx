@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { BoardData } from "@/server/repo";
 import { useWorkspace, useWorkspaceHydrated } from "@/stores/workspace";
+import { useShell } from "@/components/shell/shell-context";
 import { ProjectDetail } from "./project-detail";
 
 /**
@@ -14,11 +15,23 @@ import { ProjectDetail } from "./project-detail";
  */
 export function ClientProject({ id, base }: { id: string; base: BoardData }) {
   const hydrated = useWorkspaceHydrated();
+  const { viewer } = useShell();
   const project = useWorkspace((s) => s.addedProjects.find((p) => p.id === id));
 
   if (!hydrated) return <Skeleton className="h-80 rounded-3xl" />;
   if (!project) return <NotFoundCard href="/projeler" label="Projeler" text="Bu proje bulunamadı ya da silinmiş." />;
-  return <ProjectDetail data={{ now: base.now, users: base.users, project, tasks: base.tasks, reports: [] }} />;
+  return (
+    <ProjectDetail
+      data={{
+        now: base.now,
+        users: base.users,
+        project,
+        canManage: viewer.role !== "EMPLOYEE",
+        tasks: base.tasks,
+        reports: [],
+      }}
+    />
+  );
 }
 
 export function NotFoundCard({ href, label, text }: { href: string; label: string; text: string }) {

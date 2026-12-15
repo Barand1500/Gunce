@@ -37,6 +37,7 @@ function useGuniContext() {
       notifications,
       presence: shell.presence,
       focusOthers: Object.keys(others),
+      viewOnly: !!shell.impersonator,
     }),
     [shell, tasks, schedule, notifications, others],
   );

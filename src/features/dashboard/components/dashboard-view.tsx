@@ -14,7 +14,6 @@ import {
   Users,
 } from "lucide-react";
 import Link from "next/link";
-import { RollingNumber } from "@/components/motion/rolling-number";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge, projectBg } from "@/components/ui/badge";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -29,125 +28,26 @@ import { UpcomingCard } from "./upcoming-card";
 import { DayCloseEntry } from "@/features/day-close/day-close-provider";
 import { WeeklyChart } from "./weekly-chart";
 import { RecapCard } from "@/features/recap/components/recap-card";
-
-const rise = (i: number) => ({
-  initial: { opacity: 0, y: 18 },
-  animate: { opacity: 1, y: 0 },
-  transition: { delay: 0.06 * i, duration: 0.6, ease: ease.out },
-});
-
-function StatTile({
-  icon: Icon,
-  label,
-  value,
-  suffix,
-  note,
-  noteTone = "muted",
-  index,
-  children,
-}: {
-  icon: React.ComponentType<{ className?: string }>;
-  label: string;
-  value: number;
-  suffix?: string;
-  note?: string;
-  noteTone?: "muted" | "warning" | "success";
-  index: number;
-  children?: React.ReactNode;
-}) {
-  return (
-    <motion.div {...rise(index)} className="min-w-[46%] snap-start sm:min-w-0">
-      <Card className="group relative flex h-full flex-col overflow-hidden p-5">
-        <div className="flex items-center justify-between text-muted-foreground">
-          <span className="text-[13px] font-medium">{label}</span>
-          <span className="grid size-8 place-items-center rounded-full bg-muted transition-colors group-hover:bg-primary/12 group-hover:text-primary">
-            <Icon className="size-4" />
-          </span>
-        </div>
-        <div className="mt-4 flex items-baseline gap-1">
-          <RollingNumber
-            value={value}
-            delay={0.2 + index * 0.08}
-            className="font-display text-[2.6rem] font-semibold tracking-tight"
-          />
-          {suffix && <span className="font-display text-xl text-muted-foreground">{suffix}</span>}
-        </div>
-        {note && (
-          <p
-            className={cn(
-              "mt-1 text-xs",
-              noteTone === "warning" && "font-medium text-warning",
-              noteTone === "success" && "font-medium text-success",
-              noteTone === "muted" && "text-muted-foreground",
-            )}
-          >
-            {note}
-          </p>
-        )}
-        {children && <div className="mt-auto pt-4">{children}</div>}
-      </Card>
-    </motion.div>
-  );
-}
-
-/** Açık görevlerin duruma göre dağılımı — tek renk tonu, 2px boşluklu segmentler + açıklama. */
-function TaskSplit({ byStatus, total }: { byStatus: DashboardData["stats"]["byStatus"]; total: number }) {
-  const parts = [
-    { key: "TODO", label: "Yapılacak", value: byStatus.TODO, cls: "bg-primary/25" },
-    { key: "IN_PROGRESS", label: "Yapılıyor", value: byStatus.IN_PROGRESS, cls: "bg-primary/60" },
-    { key: "REVIEW", label: "İncelemede", value: byStatus.REVIEW, cls: "bg-primary" },
-  ];
-  return (
-    <div>
-      <div className="flex h-2 gap-0.5 overflow-hidden rounded-full">
-        {parts.map((p, i) => (
-          <motion.span
-            key={p.key}
-            className={cn("h-full first:rounded-l-full last:rounded-r-full", p.cls)}
-            initial={{ width: 0 }}
-            animate={{ width: `${(p.value / Math.max(total, 1)) * 100}%` }}
-            transition={{ delay: 0.4 + i * 0.1, duration: 0.8, ease: ease.out }}
-            title={`${p.label}: ${p.value}`}
-          />
-        ))}
-      </div>
-      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-muted-foreground">
-        {parts.map((p) => (
-          <span key={p.key} className="flex items-center gap-1">
-            <span className={cn("size-1.5 rounded-full", p.cls)} />
-            {p.label} <span className="font-mono text-foreground">{p.value}</span>
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/** 7 günlük mini çubuklar (bugün vurgulu). */
-function MiniBars({ values }: { values: number[] }) {
-  const max = Math.max(...values, 1);
-  return (
-    <div className="flex h-10 items-end gap-1">
-      {values.map((v, i) => (
-        <motion.span
-          key={i}
-          title={`${v} görev`}
-          className={cn("flex-1 rounded-t-[3px]", i === values.length - 1 ? "bg-primary" : "bg-primary/30")}
-          initial={{ height: 0 }}
-          animate={{ height: `${Math.max((v / max) * 100, 6)}%` }}
-          transition={{ delay: 0.4 + i * 0.05, duration: 0.7, ease: ease.out }}
-        />
-      ))}
-    </div>
-  );
-}
+import { MiniBars, rise, StatTile, TaskSplit } from "./tiles";
+import { doneSentence } from "@/features/projects/progress";
+import { PersonalDashboard } from "./personal-dashboard";
 
 export function DashboardView({ data }: { data: DashboardData }) {
+  // Çalışan: kendi günü ("Bugünüm") — ekip geneli bilgi sunucudan zaten gelmez
+  if (data.mode === "personal") return <PersonalDashboard data={data} />;
+  return <TeamDashboard data={data} />;
+}
+
+/** Patron (tüm ekip) ve şube müdürü (kendi şubesi) paneli */
+function TeamDashboard({ data }: { data: DashboardData }) {
   const { stats, now, viewer } = data;
   const toast = useWorkspace((s) => s.toast);
   const reports = useMergedReports(data.latestReports).slice(0, 4);
   const patches = useWorkspace((s) => s.reportPatches);
-  const pending = Math.max(0, data.pendingReview - Object.values(patches).filter((p) => p.status && p.status !== "SUBMITTED").length);
+  const pending = Math.max(
+    0,
+    data.pendingReview - Object.values(patches).filter((p) => p.status && p.status !== "SUBMITTED").length,
+  );
   const userById = (id: string) => data.users.find((u) => u.id === id)!;
 
   return (
@@ -178,7 +78,9 @@ export function DashboardView({ data }: { data: DashboardData }) {
               className="group relative flex h-10 items-center gap-2 overflow-hidden rounded-full pr-4 pl-1.5 text-sm font-medium text-brand-foreground shadow-[0_8px_20px_-8px_var(--primary)]"
               style={{ background: "linear-gradient(135deg, var(--sunset-2), var(--sunset-1))" }}
             >
-              <span className="grid size-7 place-items-center rounded-full bg-white/20 font-mono text-xs font-bold">{pending}</span>
+              <span className="grid size-7 place-items-center rounded-full bg-white/20 font-mono text-xs font-bold">
+                {pending}
+              </span>
               rapor onay bekliyor
               <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
             </Link>
@@ -258,18 +160,22 @@ export function DashboardView({ data }: { data: DashboardData }) {
           >
             <div className="space-y-1.5">
               {data.projects.slice(0, 4).map((p, i) => (
-                <div key={p.id} className="flex items-center gap-2" title={`${p.name}: %${p.progress}`}>
+                <div
+                  key={p.id}
+                  className="flex items-center gap-2"
+                  title={`${p.name}: ${p.progress === null ? "henüz görev yok" : `%${p.progress} · ${doneSentence(p.taskDone, p.taskTotal)}`}`}
+                >
                   <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
                     <motion.div
                       className={cn("h-full rounded-full", !p.customColor && projectBg[p.color])}
                       style={p.customColor ? { background: p.customColor } : undefined}
                       initial={{ width: 0 }}
-                      animate={{ width: `${p.progress}%` }}
+                      animate={{ width: `${p.progress ?? 0}%` }}
                       transition={{ delay: 0.4 + i * 0.07, duration: 0.9, ease: ease.out }}
                     />
                   </div>
                   <span className="w-8 text-right font-mono text-[10px] text-muted-foreground tabular-nums">
-                    %{p.progress}
+                    {p.progress === null ? "—" : `%${p.progress}`}
                   </span>
                 </div>
               ))}
@@ -315,7 +221,9 @@ export function DashboardView({ data }: { data: DashboardData }) {
                 >
                   <Avatar name={user.name} size="sm" ring={reportedAt ? "done" : "pending"} />
                   <div className="min-w-0 flex-1">
-                    <Link href={`/ekip/${user.id}`} className="block truncate text-sm font-medium hover:text-primary">{user.name}</Link>
+                    <Link href={`/ekip/${user.id}`} className="block truncate text-sm font-medium hover:text-primary">
+                      {user.name}
+                    </Link>
                     <p className="truncate text-xs text-muted-foreground">{user.title}</p>
                   </div>
                   {reportedAt ? (

@@ -2,7 +2,7 @@
 
 import { motion } from "motion/react";
 import { Eye, LogOut } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { stopViewAs, viewAs } from "@/features/auth/actions";
 import { firstName } from "@/lib/format";
@@ -35,22 +35,9 @@ export function useViewOnly() {
   };
 }
 
-function useMinutesLeft(expiresAt?: string) {
-  const [left, setLeft] = useState<number | null>(null);
-  useEffect(() => {
-    if (!expiresAt) return;
-    const tick = () => setLeft(Math.max(0, Math.ceil((Date.parse(expiresAt) - Date.now()) / 60_000)));
-    tick();
-    const t = setInterval(tick, 20_000);
-    return () => clearInterval(t);
-  }, [expiresAt]);
-  return left;
-}
-
 export function ViewAsBanner() {
   const { viewer, impersonator } = useShell();
   const [busy, setBusy] = useState(false);
-  const left = useMinutesLeft(impersonator?.expiresAt);
   if (!impersonator) return null;
 
   const exit = async () => {
@@ -75,7 +62,6 @@ export function ViewAsBanner() {
       <p className="min-w-0 truncate text-[13px]">
         <span className="font-semibold">{firstName(viewer.name)}</span> olarak görüyorsun
         <span className="hidden opacity-70 sm:inline"> · Sadece bakıyorsun</span>
-        {left !== null && <span className="hidden opacity-60 md:inline"> · {left} dk kaldı</span>}
       </p>
       <button
         type="button"
@@ -109,7 +95,7 @@ export function ViewAsButton({ user }: { user: { id: string; name: string; role:
       toast(res.error, "info");
       return;
     }
-    audit("member.view", { type: "member", id: user.id, name: user.name }, [`${user.name} olarak bakış açıldı · 1 saat`]);
+    audit("member.view", { type: "member", id: user.id, name: user.name }, [`${user.name} olarak bakış açıldı`]);
     // Tam yenileme: oturum çerezi artık onun; istemci önbelleği patronun verisini taşımasın
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- bilerek tam yenileme
     window.location.href = "/panel";
@@ -120,11 +106,11 @@ export function ViewAsButton({ user }: { user: { id: string; name: string; role:
       type="button"
       onClick={open}
       disabled={busy}
-      title={`${firstName(user.name)} ne görüyor? Bir saatliğine onun gözünden bak; hiçbir şey değiştiremezsin.`}
-      className="flex h-10 items-center gap-2 rounded-xl border border-border bg-card/80 px-3 text-sm font-medium text-muted-foreground backdrop-blur transition-colors hover:border-primary/40 hover:text-foreground disabled:opacity-60"
+      title={`Onun gözünden bak: ${firstName(user.name)} ne görüyor? Yalnızca bakarsın, hiçbir şey değişmez.`}
+      aria-label="Onun gözünden bak"
+      className="grid size-10 shrink-0 place-items-center rounded-full border border-border bg-card/80 text-muted-foreground backdrop-blur transition-colors hover:border-primary/40 hover:text-foreground disabled:opacity-60"
     >
       <Eye className={busy ? "size-4 animate-pulse" : "size-4"} />
-      <span className="hidden sm:inline">{busy ? "Açılıyor…" : "Onun gözünden bak"}</span>
     </button>
   );
 }

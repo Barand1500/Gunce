@@ -60,6 +60,36 @@ export function canSeeReportOf(actor: Actor, owner: Pick<User, "id" | "branchId"
   return actor.role === "MANAGER" && actor.branchId === owner.branchId;
 }
 
+/**
+ * Görünürlük düzeyi (src/server/scope.ts): patron "all", müdür "branch", çalışan "self".
+ * Ayrıntılı kurallar docs/02-roller-ve-yetkiler.md › Görünürlük.
+ */
+export type ScopeLevel = "all" | "branch" | "self";
+export function scopeLevel(actor: Pick<User, "role">): ScopeLevel {
+  return actor.role === "OWNER" ? "all" : actor.role === "MANAGER" ? "branch" : "self";
+}
+
+/**
+ * Proje yönetimi (aşama ekleme/sıralama/tamamlama, proje düzenleme):
+ * patron her projeyi; müdür kendi şubesinin projesini ya da üyesi olduğu projeyi; çalışan hiçbirini (salt okunur).
+ * projectBranch: projenin şubesi (yoksa scope.ts üyelerden çıkarır).
+ */
+export function canManageProject(
+  actor: Actor,
+  project: { memberIds: string[]; branchId?: string },
+  projectBranch?: string,
+) {
+  if (!can(actor, "project.manage")) return false;
+  if (actor.role === "OWNER") return true;
+  return (projectBranch ?? project.branchId) === actor.branchId || project.memberIds.includes(actor.id);
+}
+
+/** Görev düzenleme: patron/müdür (kapsamındakileri), çalışan yalnızca kendine atananları. */
+export function canEditTask(actor: Actor, task: { assigneeId: string; assigneeIds?: string[] }) {
+  if (actor.role !== "EMPLOYEE") return true;
+  return task.assigneeId === actor.id || !!task.assigneeIds?.includes(actor.id);
+}
+
 export class PermissionError extends Error {
   constructor(message = "Bu işlem için yetkin yok.") {
     super(message);

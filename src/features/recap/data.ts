@@ -27,7 +27,10 @@ export type Recap = {
   busiest: { label: string; value: number; bars: { label: string; value: number }[] };
   mvp: { user: User; thanks: number; quote: string };
   project: { name: string; color: string; from: number; to: number };
-  cities: { nev: { people: number; tasks: number; hours: number }; ant: { people: number; deals: number; requests: number } };
+  cities: {
+    nev: { people: number; tasks: number; hours: number };
+    ant: { people: number; deals: number; requests: number };
+  };
   streak: { user: User; days: number };
   emoji: { char: string; count: number; runnerUp: { char: string; count: number }[] };
   teamSize: number;
@@ -61,14 +64,23 @@ export function buildRecap(data: DashboardData, period: RecapPeriod): Recap {
       ? DAYS.map((label, i) => ({ label, value: 2 + Math.round(r(10 + i) * 9) }))
       : WEEKS.map((label, i) => ({ label, value: 10 + Math.round(r(20 + i) * 22) }));
   const top = bars.reduce((a, b) => (b.value > a.value ? b : a));
-  const longDay: Record<string, string> = { Pzt: "Pazartesi", Sal: "Salı", "Çar": "Çarşamba", Per: "Perşembe", Cum: "Cuma" };
+  const longDay: Record<string, string> = {
+    Pzt: "Pazartesi",
+    Sal: "Salı",
+    Çar: "Çarşamba",
+    Per: "Perşembe",
+    Cum: "Cuma",
+  };
 
   const pick = (k: number) => team[Math.floor(r(k) * team.length) % Math.max(team.length, 1)] ?? data.viewer;
   const mvp = pick(30);
   let streakUser = pick(31);
   if (streakUser.id === mvp.id && team.length > 1) streakUser = team[(team.indexOf(mvp) + 1) % team.length];
 
-  const proj = [...data.projects].sort((a, b) => b.progress - a.progress)[0];
+  // Görevi olmayan projenin yüzdesi yok (null) — Özet'te yalnızca ölçülebilen projeler yarışır
+  const proj = data.projects
+    .filter((x): x is typeof x & { progress: number } => x.progress !== null)
+    .sort((a, b) => b.progress - a.progress)[0];
   const delta = (period === "week" ? 8 : 22) + Math.round(r(40) * 10);
 
   const emojis = ["🚀", "🙏", "😂", "🔥", "☕", "✅"];
@@ -82,13 +94,19 @@ export function buildRecap(data: DashboardData, period: RecapPeriod): Recap {
     tasksPrev: Math.round(tasksDone * (0.7 + r(3) * 0.2)),
     reports,
     onTimePct: 82 + Math.round(r(4) * 15),
-    busiest: { label: period === "week" ? longDay[top.label] : top.label.replace("hf", "hafta"), value: top.value, bars },
+    busiest: {
+      label: period === "week" ? longDay[top.label] : top.label.replace("hf", "hafta"),
+      value: top.value,
+      bars,
+    },
     mvp: {
       user: mvp,
       thanks: (period === "week" ? 6 : 19) + Math.round(r(32) * 8),
-      quote: ["Sen olmasan bu sürüm çıkmazdı 🙌", "Gece yarısı hatayı o buldu.", "Herkese yetişti, kimseyi bekletmedi."][
-        Math.floor(r(33) * 3)
-      ],
+      quote: [
+        "Sen olmasan bu sürüm çıkmazdı 🙌",
+        "Gece yarısı hatayı o buldu.",
+        "Herkese yetişti, kimseyi bekletmedi.",
+      ][Math.floor(r(33) * 3)],
     },
     project: proj
       ? {

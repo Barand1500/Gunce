@@ -8,13 +8,15 @@ import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { FocusPill, FocusPillCompact } from "@/features/focus/components";
 import { GuniButton } from "@/features/guni/assistant";
 import { useLayout } from "@/stores/layout";
-import { activeNav } from "./nav";
+import { activeNav, descOf } from "./nav";
 import { NotificationsButton } from "./notifications";
 import { MobileProfileButton, ProfileCapsule } from "./profile-menu";
+import { useShell } from "./shell-context";
 
 /** Masaüstü üst bar: sayfa konumu · tema · bildirimler · profil kapsülü. */
 export function Topbar() {
   const current = activeNav(usePathname());
+  const role = useShell().viewer.role;
   const menuHidden = useLayout((s) => s.menu === "hidden");
   const showMenu = useLayout((s) => s.toggleHidden);
 
@@ -61,7 +63,7 @@ export function Topbar() {
               className="mt-1 flex items-center gap-2 truncate font-serif text-[1.05rem] text-muted-foreground italic"
             >
               <span className="h-4 w-0.5 shrink-0 rounded-full bg-primary/50" />
-              {current.desc}
+              {descOf(current, role)}
             </motion.p>
           )}
         </AnimatePresence>
@@ -95,6 +97,7 @@ export function MobileHeader() {
 export function MobilePageIntro() {
   const pathname = usePathname();
   const current = activeNav(pathname);
+  const role = useShell().viewer.role;
   // Panelde selamlama var; detay sayfalarında kendi başlıkları var
   if (!current || current.href === "/panel" || pathname !== current.href) return null;
   return (
@@ -103,7 +106,7 @@ export function MobilePageIntro() {
         <current.icon className="size-3.5" />
         {current.label}
       </p>
-      <p className="mt-1 font-serif text-xl leading-snug text-foreground/80 italic">{current.desc}</p>
+      <p className="mt-1 font-serif text-xl leading-snug text-foreground/80 italic">{descOf(current, role)}</p>
     </div>
   );
 }

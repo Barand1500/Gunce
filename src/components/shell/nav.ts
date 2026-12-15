@@ -35,11 +35,15 @@ export type NavItem = {
   roles?: Role[];
   /** Kenar menüde ve başlatıcıda görünmez (profil menüsünden ve aramadan açılır) */
   hidden?: boolean;
+  /** Kişiye özel: patron "onun gözünden bak"arken bile görünmez (ör. Masam) */
+  personal?: boolean;
+  /** Role göre farklı alt başlık (yoksa desc) */
+  descFor?: Partial<Record<Role, string>>;
 };
 
 export const NAV: NavItem[] = [
-  { href: "/panel", desc: "Ekibin bugünü, tek bakışta.", label: "Genel bakış", short: "Panel", icon: LayoutGrid, screen: "panel", group: "work", mobile: true },
-  { href: "/masam", desc: "Senin köşen. Notların ve yapılacakların.", label: "Masam", icon: NotebookPen, screen: "masam", group: "work" },
+  { href: "/panel", desc: "Ekibin bugünü, tek bakışta.", descFor: { MANAGER: "Şubenin bugünü, tek bakışta.", EMPLOYEE: "Senin bugünün, tek bakışta." }, label: "Genel bakış", short: "Panel", icon: LayoutGrid, screen: "panel", group: "work", mobile: true },
+  { href: "/masam", desc: "Senin köşen. Notların ve yapılacakların.", label: "Masam", icon: NotebookPen, screen: "masam", group: "work", personal: true },
   { href: "/akis", desc: "Ekibin günü, tek ekranda.", label: "Akış", icon: Newspaper, screen: "akis", group: "work", mobile: true },
   { href: "/gorevler", desc: "Kartları sürükle, durum kendiliğinden değişsin.", label: "Görevler", icon: ListChecks, screen: "gorevler", group: "work", mobile: true },
   { href: "/projeler", desc: "Her proje, baştan sona bir hikâye.", label: "Projeler", icon: FolderKanban, screen: "projeler", group: "work" },
@@ -63,8 +67,14 @@ export const NAV_GROUPS: { id: NavItem["group"]; label: string }[] = [
   { id: "system", label: "" },
 ];
 
-export function navFor(role: Role) {
-  return NAV.filter((n) => !n.hidden && (!n.roles || n.roles.includes(role)));
+/** Sayfanın alt başlığı, bakanın rolüne göre */
+export function descOf(item: { desc: string; descFor?: Partial<Record<Role, string>> }, role: Role) {
+  return item.descFor?.[role] ?? item.desc;
+}
+
+/** viewOnly: bakış modu — kişiye özel sayfalar (Masam) listelenmez */
+export function navFor(role: Role, opts?: { viewOnly?: boolean }) {
+  return NAV.filter((n) => !n.hidden && (!n.roles || n.roles.includes(role)) && !(opts?.viewOnly && n.personal));
 }
 
 export function activeNav(pathname: string) {

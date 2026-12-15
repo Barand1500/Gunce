@@ -33,6 +33,16 @@
   --color-paper-line: var(--paper-line);
   --color-paper-margin: var(--paper-margin);
   --color-paper-edge: var(--paper-edge);
+  --color-desk: var(--desk);
+  --color-desk-edge: var(--desk-edge);
+  --color-sticky-1: var(--sticky-1);
+  --color-sticky-2: var(--sticky-2);
+  --color-sticky-3: var(--sticky-3);
+  --color-sticky-4: var(--sticky-4);
+  --color-sticky-ink: var(--sticky-ink);
+  --color-tape: var(--tape);
+  --color-pin: var(--pin);
+  --color-stamp: var(--stamp);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);

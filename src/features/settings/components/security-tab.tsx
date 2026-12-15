@@ -69,8 +69,8 @@ export function SecurityTab() {
         <Row label="Bakış modu" hint="Yalnızca patron.">
           <p className="flex items-start gap-2 text-sm">
             <Eye className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-            Ekip&apos;te bir kişinin sayfasından &ldquo;Onun gözünden bak&rdquo; ile 1 saatliğine onun ekranını
-            görebilirsin. Bu sırada hiçbir şey gönderilemez ve değiştirilemez; açılıp kapandığı işlem geçmişine yazılır.
+            Ekip&apos;te bir kişinin sayfasından &ldquo;Onun gözünden bak&rdquo; ile onun ekranını
+            görebilirsin (sen &ldquo;Çık&rdquo; diyene kadar). Bu sırada hiçbir şey gönderilemez ve değiştirilemez; açılıp kapandığı işlem geçmişine yazılır.
           </p>
         </Row>
         <Row label="Giriş denemeleri">

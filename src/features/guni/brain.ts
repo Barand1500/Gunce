@@ -30,6 +30,8 @@ export type GuniContext = {
   notifications: Notification[];
   presence: Presence[];
   focusOthers: string[];
+  /** Bakış modu: patron başkasının gözünden bakıyor; Masam'a yazılmaz */
+  viewOnly?: boolean;
 };
 
 /** Panelde hazır öneriler */
@@ -144,8 +146,13 @@ export async function answer(raw: string, ctx: GuniContext): Promise<GuniReply> 
   const unread = ctx.notifications.filter((n) => !n.read).length;
 
   // — Masam: "not al: …", "yapılacak: …", "hatırlat: …", "bana … hatırlat" —
+  // Bakış modunda Masam kişiye özel: not/hatırlatma eklenmez
+  const deskBlocked = ctx.viewOnly
+    ? { mood: "think" as const, text: "Bakış modundasın: Masam kişiye özel, oraya bir şey bırakamam. 🔒" }
+    : null;
   const noteM = /^\s*(?:bunu\s+)?(?:not\s+al|not\s+et|notla|not\s+düş)\s*[:,-]?\s*([\s\S]+)$/iu.exec(raw);
   if (noteM && noteM[1].trim()) {
+    if (deskBlocked) return deskBlocked;
     useDesk.getState().addNote(noteM[1].trim());
     return {
       mood: "happy",
@@ -157,6 +164,7 @@ export async function answer(raw: string, ctx: GuniContext): Promise<GuniReply> 
     /^\s*(?:yapılacak|yapilacak|yapılacaklara\s+ekle|hatırlat|hatirlat|bana\s+hatırlat)\s*[:,-]?\s*([\s\S]+)$/iu.exec(raw) ??
     /^\s*bana\s+([\s\S]+?)\s+(?:diye\s+)?(?:hatırlat|hatirlat)\s*[.!]?\s*$/iu.exec(raw);
   if (todoM && todoM[1].trim()) {
+    if (deskBlocked) return deskBlocked;
     const p = parseTodo(todoM[1].trim(), ctx.now);
     useDesk.getState().addTodo({ title: p.title, due: p.due, time: p.time });
     const when = p.chips.map((c) => c.label).join(" · ");
@@ -246,6 +254,13 @@ export async function answer(raw: string, ctx: GuniContext): Promise<GuniReply> 
 
   // — Rapor girmeyenler —
   if (has(q, "rapor", "girmedi", "yazmadı")) {
+    // Kimin rapor girmediği yalnızca patron/müdürün bilgisidir; çalışana kendi durumu söylenir
+    if (!lead)
+      return {
+        mood: "wink",
+        text: "Ekibin raporlarını patronla müdür takip ediyor. Ben senin raporuna bakarım: bugünkünü yazdıysan harika, yazmadıysan iki dakikanı alır. ✍️",
+        actions: [{ label: "Raporumu yaz", href: "/akis" }],
+      };
     if (ctx.missingToday.length === 0) return { mood: "cheer", text: "Bugün herkes raporunu girmiş. Ekip harika! 🙌" };
     const names = ctx.missingToday.map((u) => first(u.name));
     return {
@@ -290,7 +305,7 @@ export async function answer(raw: string, ctx: GuniContext): Promise<GuniReply> 
       return { mood: "think", text: "Son 7 günde kapanan iş görünmüyor. Belki büyük bir şey pişiyordur? 🍳" };
     return {
       mood: "cheer",
-      text: `Son 7 günde ${done.length} iş kapandı. ${top ? `En çok kapatan ${name(top[0])} (${top[1]}). 🏆 ` : ""}Açıkta ${open.length} iş var.`,
+      text: `Son 7 günde ${done.length} iş ${lead ? "kapandı" : "kapattın"}. ${lead && top ? `En çok kapatan ${name(top[0])} (${top[1]}). 🏆 ` : ""}Açıkta ${open.length} iş var.`,
       actions: lead ? [{ label: "Özeti izle ✨", href: "/panel" }] : [{ label: "Görevlerim", href: "/gorevler" }],
     };
   }

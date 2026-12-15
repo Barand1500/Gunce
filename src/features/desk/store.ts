@@ -29,17 +29,28 @@ export type Todo = {
   remindedAt?: string;
 };
 
-export type NoteTint = 0 | 1 | 2;
+/** Yapışkan not renkleri: 0 tereyağı · 1 şeftali · 2 adaçayı · 3 kraft */
+export type NoteTint = 0 | 1 | 2 | 3;
+export const TINTS: NoteTint[] = [0, 1, 2, 3];
 export type Note = {
   id: string;
   text: string;
+  /** Raptiyeli: panoda yerinden oynamaz */
   pinned: boolean;
   tint: NoteTint;
   createdAt: string;
   updatedAt: string;
+  /** Panodaki yer: x panonun genişliğine oran (0–1), y piksel. Yoksa boş bir yere kendiliğinden dizilir. */
+  x?: number;
+  y?: number;
+  /** Üst üste binince hangisi üstte */
+  z?: number;
 };
 
-type Data = { todos: Todo[]; notes: Note[]; seeded: boolean };
+/** Yer imlerim: müşteri panelleri, sunucu adresleri, dokümanlar */
+export type DeskLink = { id: string; title: string; url: string; createdAt: string };
+
+type Data = { todos: Todo[]; notes: Note[]; links: DeskLink[]; seeded: boolean; linksSeeded: boolean };
 
 type State = Data & {
   /** Bu kişinin masası yüklendi mi (yüklenmeden çizilmez, üzerine yazılmaz) */
@@ -53,15 +64,23 @@ type State = Data & {
   clearDone: () => void;
   /** Bugünün yarım kalanlarını yarına taşır */
   carryOver: (ids: string[], to: string) => void;
-  addNote: (text: string, tint?: NoteTint) => Note;
+  addNote: (text: string, tint?: NoteTint, pos?: { x: number; y: number }) => Note;
   updateNote: (id: string, patch: Partial<Note>) => void;
+  /** Panoda taşı (yazı değişmediği için "güncellendi" sayılmaz) ve en üste al */
+  moveNote: (id: string, x: number, y: number) => void;
+  raiseNote: (id: string) => void;
   removeNote: (id: string) => Note | undefined;
   restoreNote: (n: Note) => void;
   /** Nottaki n. "[ ]" satırını işaretler / kaldırır */
   toggleCheck: (id: string, line: number) => void;
+  addLink: (l: Pick<DeskLink, "title" | "url">) => DeskLink;
+  updateLink: (id: string, patch: Partial<DeskLink>) => void;
+  removeLink: (id: string) => DeskLink | undefined;
+  restoreLink: (l: DeskLink) => void;
 };
 
-const EMPTY: Data = { todos: [], notes: [], seeded: false };
+const EMPTY: Data = { todos: [], notes: [], links: [], seeded: false, linksSeeded: false };
+const topZ = (notes: Note[]) => notes.reduce((m, n) => Math.max(m, n.z ?? 0), 0);
 const uid = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `d-${Date.now()}-${Math.random()}`);
 const iso = () => new Date().toISOString();
 
@@ -102,11 +121,32 @@ export const useDesk = create<State>()(
       carryOver: (ids, to) =>
         set((s) => ({ todos: s.todos.map((t) => (ids.includes(t.id) ? { ...t, due: to, remindedAt: undefined } : t)) })),
 
-      addNote: (text, tint = 0) => {
-        const n: Note = { id: uid(), text, pinned: false, tint, createdAt: iso(), updatedAt: iso() };
+      addNote: (text, tint = 0, pos) => {
+        const n: Note = {
+          id: uid(),
+          text,
+          pinned: false,
+          tint,
+          createdAt: iso(),
+          updatedAt: iso(),
+          ...(pos ? { x: pos.x, y: pos.y } : {}),
+          z: topZ(get().notes) + 1,
+        };
         set((s) => ({ notes: [n, ...s.notes] }));
         return n;
       },
+      moveNote: (id, x, y) =>
+        set((s) => {
+          const z = topZ(s.notes) + 1;
+          return { notes: s.notes.map((n) => (n.id === id ? { ...n, x, y, z } : n)) };
+        }),
+      raiseNote: (id) =>
+        set((s) => {
+          const me = s.notes.find((n) => n.id === id);
+          const z = topZ(s.notes);
+          if (!me || (me.z ?? 0) === z) return s;
+          return { notes: s.notes.map((n) => (n.id === id ? { ...n, z: z + 1 } : n)) };
+        }),
       updateNote: (id, patch) =>
         set((s) => ({ notes: s.notes.map((n) => (n.id === id ? { ...n, ...patch, updatedAt: iso() } : n)) })),
       removeNote: (id) => {
@@ -125,6 +165,19 @@ export const useDesk = create<State>()(
             return { ...n, text: lines.join("\n"), updatedAt: iso() };
           }),
         })),
+
+      addLink: (l) => {
+        const link: DeskLink = { id: uid(), title: l.title, url: l.url, createdAt: iso() };
+        set((s) => ({ links: [...s.links, link] }));
+        return link;
+      },
+      updateLink: (id, patch) => set((s) => ({ links: s.links.map((l) => (l.id === id ? { ...l, ...patch } : l)) })),
+      removeLink: (id) => {
+        const l = get().links.find((x) => x.id === id);
+        set((s) => ({ links: s.links.filter((x) => x.id !== id) }));
+        return l;
+      },
+      restoreLink: (l) => set((s) => (s.links.some((x) => x.id === l.id) ? s : { links: [...s.links, l] })),
     }),
     {
       name: "gunce-desk",
@@ -136,7 +189,19 @@ export const useDesk = create<State>()(
         },
         removeItem: (k) => localStorage.removeItem(k),
       })),
-      partialize: (s): Data => ({ todos: s.todos, notes: s.notes, seeded: s.seeded }),
+      version: 2,
+      // v1 → v2: yer imleri eklendi; notların yeri ilk açılışta kendiliğinden dizilir
+      migrate: (persisted) => {
+        const p = (persisted ?? {}) as Partial<Data>;
+        return { ...EMPTY, ...p, links: p.links ?? [], linksSeeded: p.linksSeeded ?? false } as State;
+      },
+      partialize: (s): Data => ({
+        todos: s.todos,
+        notes: s.notes,
+        links: s.links,
+        seeded: s.seeded,
+        linksSeeded: s.linksSeeded,
+      }),
     },
   ),
 );
@@ -155,6 +220,7 @@ export function bindDesk(userId: string) {
     if (useDesk.getState().owner !== userId) return;
     writable = true;
     if (!useDesk.getState().seeded) seed();
+    if (!useDesk.getState().linksSeeded) seedLinks();
     useDesk.setState({ ready: true });
   });
 }
@@ -186,8 +252,27 @@ function seed() {
       createdAt: now,
       updatedAt: now,
     },
+    {
+      id: uid(),
+      text: "Emre'nin doğum günü cuma 🎂\nPasta: #ofis",
+      pinned: false,
+      tint: 0,
+      createdAt: now,
+      updatedAt: now,
+    },
   ];
   useDesk.setState({ todos, notes, seeded: true });
+}
+
+/** Yer imleri için birkaç örnek: silinebilir, değiştirilebilir */
+function seedLinks() {
+  const now = iso();
+  const links: DeskLink[] = [
+    { id: uid(), title: "Sunucu paneli", url: "https://panel.guzelteknoloji.com", createdAt: now },
+    { id: uid(), title: "Kasa Pro · test", url: "https://kasa-test.guzelteknoloji.com", createdAt: now },
+    { id: uid(), title: "Bayi portalı", url: "https://bayi.guzelteknoloji.com", createdAt: now },
+  ];
+  useDesk.setState((s) => ({ links: [...s.links, ...links], linksSeeded: true }));
 }
 
 /* ── Arayüz durumu (saklanmaz) ───────────────────────────── */

@@ -45,7 +45,12 @@ export function ReportCard({
 
   const sendComment = () => {
     if (!comment.trim()) return;
-    addComment(r.id, { id: crypto.randomUUID(), authorId: viewer.id, body: comment.trim(), createdAt: new Date().toISOString() });
+    addComment(r.id, {
+      id: crypto.randomUUID(),
+      authorId: viewer.id,
+      body: comment.trim(),
+      createdAt: new Date().toISOString(),
+    });
     setComment("");
   };
 
@@ -54,7 +59,7 @@ export function ReportCard({
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: Math.min(index, 6) * 0.05, duration: 0.5, ease: ease.out }}
-      className="rounded-2xl border border-border bg-card shadow-soft"
+      className="shadow-soft rounded-2xl border border-border bg-card"
     >
       <div className="p-4 sm:p-5">
         {/* Başlık */}
@@ -70,19 +75,22 @@ export function ReportCard({
             </p>
           </div>
           <AnimatePresence mode="popLayout" initial={false}>
-            <motion.span
-              key={r.status}
-              initial={{ opacity: 0, scale: 0.8 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.8 }}
-              transition={{ type: "spring", stiffness: 500, damping: 25 }}
-            >
-              <Badge tone={STATUS[r.status].tone}>
-                {r.status === "APPROVED" && <Check />}
-                {r.status === "CHANGES_REQUESTED" && <RotateCcw />}
-                {STATUS[r.status].label}
-              </Badge>
-            </motion.span>
+            {/* Başkasının raporunda onay durumu çalışana gösterilmez (sunucu da gizler) */}
+            {!r.statusHidden && (
+              <motion.span
+                key={r.status}
+                initial={{ opacity: 0, scale: 0.8 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.8 }}
+                transition={{ type: "spring", stiffness: 500, damping: 25 }}
+              >
+                <Badge tone={STATUS[r.status].tone}>
+                  {r.status === "APPROVED" && <Check />}
+                  {r.status === "CHANGES_REQUESTED" && <RotateCcw />}
+                  {STATUS[r.status].label}
+                </Badge>
+              </motion.span>
+            )}
           </AnimatePresence>
         </div>
 
@@ -106,7 +114,12 @@ export function ReportCard({
 
         {/* Ekler */}
         {r.attachments.length > 0 && (
-          <div className={cn("mt-4 grid gap-2", r.attachments.length === 1 ? "grid-cols-1 sm:max-w-md" : "grid-cols-2 sm:max-w-xl")}>
+          <div
+            className={cn(
+              "mt-4 grid gap-2",
+              r.attachments.length === 1 ? "grid-cols-1 sm:max-w-md" : "grid-cols-2 sm:max-w-xl",
+            )}
+          >
             {r.attachments.map((a) => (
               <button
                 key={a.id}
@@ -134,7 +147,12 @@ export function ReportCard({
               r.reacted ? "bg-primary/12 text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground",
             )}
           >
-            <motion.span key={String(r.reacted)} initial={{ scale: r.reacted ? 0.4 : 1 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 500, damping: 12 }}>
+            <motion.span
+              key={String(r.reacted)}
+              initial={{ scale: r.reacted ? 0.4 : 1 }}
+              animate={{ scale: 1 }}
+              transition={{ type: "spring", stiffness: 500, damping: 12 }}
+            >
               <Heart className={cn("size-4", r.reacted && "fill-current")} />
             </motion.span>
             {r.reactions > 0 && <span className="font-mono text-xs tabular-nums">{r.reactions}</span>}
@@ -190,9 +208,14 @@ export function ReportCard({
               {r.comments.map((c) => {
                 const u = users.find((x) => x.id === c.authorId)!;
                 return (
-                  <motion.div key={c.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="flex gap-2.5">
+                  <motion.div
+                    key={c.id}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="flex gap-2.5"
+                  >
                     <Avatar name={u.name} size="xs" className="mt-0.5" />
-                    <div className="rounded-2xl rounded-tl-sm bg-card px-3.5 py-2 text-sm shadow-soft">
+                    <div className="shadow-soft rounded-2xl rounded-tl-sm bg-card px-3.5 py-2 text-sm">
                       <p className="text-xs font-medium">{u.name}</p>
                       <p className="mt-0.5">{c.body}</p>
                     </div>

@@ -7,6 +7,9 @@ import { securityNotifications } from "./auth/security";
 import { getCurrentUser, getSession, requireRole } from "./auth/session";
 import { buildMockData } from "./mock/data";
 import { heatFor } from "./mock/heat";
+import { canManageProject } from "./auth/permissions";
+import { withProgress } from "@/features/projects/progress";
+import { branchOfProject, buildScope, notificationsFor } from "./scope";
 import type { Role, User } from "./types";
 
 /**
@@ -15,6 +18,9 @@ import type { Role, User } from "./types";
  * Kimlik gerçek: oturumdaki kişi (src/server/auth). İçerik şimdilik örnek veriden okunur;
  * sonraki aşamalarda her fonksiyonun içi Prisma sorgusuyla değişecek, imzalar aynı kalacak.
  * `await io()` → Next.js'e "bu veri her istekte taze okunur" der.
+ *
+ * Görünürlük: her fonksiyon veriyi oturumdaki kişinin rolüne göre SUNUCUDA süzer
+ * (src/server/scope.ts). Tarayıcıya kişinin göremeyeceği veri hiç gönderilmez.
  */
 async function load() {
   await io();
@@ -49,7 +55,10 @@ async function load() {
       : u;
   });
   if (!users.some((u) => u.id === viewer.id)) users.push(viewer);
-  return { ...d, users, viewer };
+  // Bakış modu: özel yazışmalar (DM) bu oturuma hiç gönderilmez
+  const session = await getSession();
+  const scope = buildScope(viewer, { ...d, users }, { viewOnly: !!session?.impersonatedBy });
+  return { ...d, users, viewer, scope };
 }
 
 const DAY = 86_400_000;
@@ -62,45 +71,56 @@ export async function getViewer(): Promise<User> {
 
 export async function getShellData() {
   const d = await load();
-  const viewer = d.viewer;
+  const { viewer, scope } = d;
   const session = await getSession();
   // Bakış modu: patron bu kişinin gözünden bakıyor
   const impersonator = session?.impersonatedBy
     ? (d.users.find((u) => u.id === session.impersonatedBy) ?? { id: session.impersonatedBy, name: "Patron" })
     : null;
   const security = await securityNotifications(viewer.id);
-  const notifications = [...security, ...d.notifications];
+  const notifications = [...security, ...notificationsFor(scope, d.notifications, d.now)];
   const sod = new Date(d.now).setHours(0, 0, 0, 0);
-  const reported = new Set(d.reports.filter((r) => Date.parse(r.createdAt) >= sod).map((r) => r.userId));
+  const reportedToday = (id: string) => d.reports.some((r) => r.userId === id && Date.parse(r.createdAt) >= sod);
   return {
     now: d.now,
     viewer,
-    /** Hatırlatma modalı için: bugün rapor girmeyen ekip üyeleri */
-    missingToday: d.users
-      .filter((u) => u.branchId === "nev" && !reported.has(u.id))
-      .map(({ id, name, title }) => ({ id, name, title })),
-    viewerReportedToday: reported.has(viewer.id),
+    /** Hatırlatma modalı için: bugün rapor girmeyen ekip üyeleri (yalnızca patron/müdür; müdüre kendi şubesi) */
+    missingToday:
+      scope.level === "self"
+        ? []
+        : d.users
+            .filter((u) => u.branchId === "nev" && scope.people.has(u.id) && u.id !== viewer.id && !reportedToday(u.id))
+            .map(({ id, name, title }) => ({ id, name, title })),
+    viewerReportedToday: reportedToday(viewer.id),
     unread: notifications.filter((n) => !n.read).length,
     notifications,
     impersonator: impersonator ? { id: impersonator.id, name: impersonator.name, expiresAt: session!.expiresAt } : null,
-    projects: d.projects.filter((p) => p.status !== "DONE").map(({ id, name, color }) => ({ id, name, color })),
+    projects: scope.projects.filter((p) => p.status !== "DONE").map(({ id, name, color }) => ({ id, name, color })),
+    /** Kişi rehberi: ad, unvan, avatar herkese açık */
     users: d.users.map(({ id, name, title, avatar, role }) => ({ id, name, title, avatar, role })),
-    presence: d.presence,
-    /** Sohbette okunmamış mesaj sayısı (patron için) */
-    unreadChat: d.messages.filter((m) => !m.readBy.includes(viewer.id)).length,
-    /** "Günü kapat" taslağı için: bugünkü çizelge blokları ve görevler */
-    dayClose: { schedule: d.schedule, tasks: d.tasks },
+    presence: scope.presence,
+    /** Sohbette okunmamış mesaj sayısı (yalnızca üyesi olunan konuşmalar) */
+    unreadChat: scope.messages.filter((m) => !m.readBy.includes(viewer.id)).length,
+    /** "Günü kapat" taslağı, Güni ve kenar çubuğu için: kapsamdaki çizelge ve görevler */
+    dayClose: { schedule: scope.schedule, tasks: scope.tasks },
   };
 }
 
 export async function getDashboard() {
   const d = await load();
+  const { scope, viewer } = d;
   const now = new Date(d.now);
   const t = now.getTime();
   const sod = new Date(now).setHours(0, 0, 0, 0);
-  const team = d.users.filter((u) => u.branchId === "nev");
+  const personal = scope.level === "self";
+  // Patron: yazılım ekibi · müdür: kendi şubesi · çalışan: yalnızca kendisi
+  const team = personal
+    ? [viewer]
+    : d.users.filter((u) => u.branchId === (scope.level === "all" ? "nev" : viewer.branchId));
+  const tasks = scope.tasks;
+  const reports = scope.reports;
 
-  const todayReports = d.reports.filter((r) => Date.parse(r.createdAt) >= sod);
+  const todayReports = reports.filter((r) => Date.parse(r.createdAt) >= sod);
   const reportedIds = new Set(todayReports.map((r) => r.userId));
 
   const weekly = Array.from({ length: 7 }, (_, i) => {
@@ -109,113 +129,181 @@ export async function getDashboard() {
     const inDay = (iso?: string) => !!iso && Date.parse(iso) >= start && Date.parse(iso) < end;
     return {
       date: new Date(start).toISOString(),
-      reports: d.reports.filter((r) => inDay(r.createdAt)).length,
-      tasksDone: d.tasks.filter((x) => inDay(x.doneAt)).length,
+      reports: reports.filter((r) => inDay(r.createdAt)).length,
+      tasksDone: tasks.filter((x) => inDay(x.doneAt)).length,
     };
   });
 
+  const open = tasks.filter((x) => x.status !== "DONE");
+  const active = scope.projects
+    .filter((p) => p.status === "ACTIVE")
+    .map((p) => withProgress(p, scope.tasksOfProject(p.id), d.now));
+
   return {
+    /** company: patron · branch: şube müdürü · personal: çalışan ("Bugünüm") */
+    mode: (scope.level === "all" ? "company" : scope.level === "branch" ? "branch" : "personal") as
+      "company" | "branch" | "personal",
     now: d.now,
-    viewer: d.viewer,
+    viewer,
     users: d.users,
     stats: {
       reportedToday: reportedIds.size,
       teamSize: team.length,
-      openTasks: d.tasks.filter((x) => x.status !== "DONE").length,
+      openTasks: open.length,
       byStatus: {
-        TODO: d.tasks.filter((x) => x.status === "TODO").length,
-        IN_PROGRESS: d.tasks.filter((x) => x.status === "IN_PROGRESS").length,
-        REVIEW: d.tasks.filter((x) => x.status === "REVIEW").length,
+        TODO: open.filter((x) => x.status === "TODO").length,
+        IN_PROGRESS: open.filter((x) => x.status === "IN_PROGRESS").length,
+        REVIEW: open.filter((x) => x.status === "REVIEW").length,
       },
-      overdue: d.tasks.filter((x) => x.status !== "DONE" && x.dueDate && Date.parse(x.dueDate) < t).length,
-      doneThisWeek: d.tasks.filter((x) => x.doneAt && t - Date.parse(x.doneAt) < 7 * DAY).length,
-      activeProjects: d.projects.filter((p) => p.status === "ACTIVE").length,
+      overdue: open.filter((x) => x.dueDate && Date.parse(x.dueDate) < t).length,
+      doneThisWeek: tasks.filter((x) => x.doneAt && t - Date.parse(x.doneAt) < 7 * DAY).length,
+      activeProjects: active.length,
     },
-    today: team.map((u) => {
-      const r = todayReports.find((x) => x.userId === u.id);
-      return { user: u, reportedAt: r?.createdAt ?? null };
-    }),
+    today: personal
+      ? []
+      : team.map((u) => ({ user: u, reportedAt: todayReports.find((x) => x.userId === u.id)?.createdAt ?? null })),
     weekly,
-    insights: computeInsights({ now, team, projects: d.projects, tasks: d.tasks, reports: d.reports }),
-    projects: d.projects.filter((p) => p.status === "ACTIVE"),
-    latestReports: d.reports.slice(0, 4),
-    /** Hızlı onayda bekleyen rapor sayısı */
-    // Onay sırası yalnızca patron/müdürü ilgilendirir; çalışana gösterilmez
-    pendingReview: d.viewer.role === "EMPLOYEE" ? 0 : d.reports.filter((r) => r.status === "SUBMITTED").length,
+    // Asistan notları ekip geneli: çalışana gönderilmez
+    insights: personal
+      ? []
+      : computeInsights({
+          now,
+          team,
+          projects: scope.projects.map((p) => withProgress(p, scope.tasksOfProject(p.id), d.now)),
+          tasks,
+          projectTasks: scope.projects.flatMap((p) => scope.tasksOfProject(p.id)),
+          reports,
+        }),
+    projects: active,
+    latestReports: personal ? scope.feed.slice(0, 4) : reports.slice(0, 4),
+    /** Hızlı onayda bekleyen rapor sayısı (yalnızca patron/müdür, kendi kapsamı) */
+    pendingReview: personal ? 0 : reports.filter((r) => r.status === "SUBMITTED" && r.userId !== viewer.id).length,
     /** Yaklaşan / geciken işler (7 gün) */
-    upcoming: d.tasks
-      .filter((x) => x.status !== "DONE" && x.dueDate && Date.parse(x.dueDate) - t < 7 * DAY)
+    upcoming: open
+      .filter((x) => x.dueDate && Date.parse(x.dueDate) - t < 7 * DAY)
       .sort((a, b) => a.dueDate!.localeCompare(b.dueDate!))
       .slice(0, 6),
+    /** Çalışanın kendi günü ("Bugünüm") */
+    me: personal
+      ? {
+          reportToday: todayReports.find((r) => r.userId === viewer.id) ?? null,
+          streak: heatFor(viewer.id, sod).streak,
+          myTasks: open
+            .slice()
+            .sort((a, b) => (a.dueDate ?? "9").localeCompare(b.dueDate ?? "9"))
+            .slice(0, 6),
+          schedule: scope.schedule.filter((b) => b.userId === viewer.id).sort((a, b) => a.start.localeCompare(b.start)),
+        }
+      : null,
   };
 }
 
+/** Ortak akış: patron hepsi, müdür şubesi, çalışan şubesinin akışı (başkasının onay durumu gizli). */
 export async function getFeed() {
   const d = await load();
-  return { now: d.now, users: d.users, projects: d.projects, reports: d.reports, viewer: d.viewer };
+  const { scope } = d;
+  return {
+    now: d.now,
+    users: d.users,
+    // Akıştaki etiketler için yalnızca görülebilen projeler
+    projects: scope.projects,
+    reports: scope.feed,
+    viewer: d.viewer,
+  };
 }
 
 export async function getProjects() {
   const d = await load();
+  const { scope } = d;
   return {
     now: d.now,
     users: d.users,
-    projects: d.projects.map((p) => ({
-      ...p,
-      openTasks: d.tasks.filter((x) => x.projectId === p.id && x.status !== "DONE").length,
-      doneTasks: d.tasks.filter((x) => x.projectId === p.id && x.status === "DONE").length,
-    })),
+    /** Yeni proje oluşturabilir mi (patron / müdür) */
+    canCreate: d.viewer.role !== "EMPLOYEE",
+    projects: scope.projects.map((p) => withProgress(p, scope.tasksOfProject(p.id), d.now)),
+    /** Görünen projelerin tüm görevleri: kartlardaki yüzde, istemcide yapılan değişikliklerle canlı hesaplanır */
+    tasks: scope.projects.flatMap((p) => scope.tasksOfProject(p.id)),
   };
 }
 
+/** Proje sayfası — görülemeyen proje "yok" sayılır (varlığı da sızmasın). */
 export async function getProject(id: string) {
   const d = await load();
-  const project = d.projects.find((p) => p.id === id);
+  const { scope } = d;
+  const project = scope.projects.find((p) => p.id === id);
   if (!project) return null;
   return {
     now: d.now,
     users: d.users,
     project,
-    tasks: d.tasks.filter((x) => x.projectId === id),
-    reports: d.reports.filter((r) => r.projectIds.includes(id)).slice(0, 12),
+    /** Aşama ekleme/sıralama/tamamlama: patron, şubesinin müdürü (sunucuda karar verilir) */
+    canManage: canManageProject(d.viewer, project, branchOfProject(project, d.users)),
+    // Çalışan: projesinin tüm görevlerini görür (salt okunur), düzenlemeyi yalnızca kendi görevinde yapar
+    tasks: scope.tasksOfProject(id),
+    reports: scope.feed.filter((r) => r.projectIds.includes(id)).slice(0, 12),
   };
 }
 
 export async function getBoard() {
   const d = await load();
-  return { now: d.now, users: d.users, projects: d.projects, tasks: d.tasks };
+  const { scope } = d;
+  return { now: d.now, users: d.users, projects: scope.projects, tasks: scope.tasks };
 }
 
-/** Sohbet: konuşmalar + mesajlar. */
+/** Sohbet: yalnızca üyesi olunan konuşmalar ve mesajları. */
 export async function getChat() {
   const d = await load();
-  const viewer = d.viewer;
-  return { now: d.now, viewer, users: d.users, threads: d.threads, messages: d.messages, presence: d.presence };
+  const { scope, viewer } = d;
+  return {
+    now: d.now,
+    viewer,
+    users: d.users,
+    threads: scope.threads,
+    messages: scope.messages,
+    presence: scope.presence,
+  };
 }
 
 /** Canlı takip: kim hangi ekranda + son hareketler + bugünkü çizelge. */
 export async function getLive() {
   await requireRole("OWNER", "MANAGER");
   const d = await load();
-  const viewer = d.viewer;
-  return { now: d.now, viewer, users: d.users, presence: d.presence, activity: d.activity, schedule: d.schedule, projects: d.projects };
+  const { scope, viewer } = d;
+  const inScope = (id: string) => scope.people.has(id);
+  return {
+    now: d.now,
+    viewer,
+    users: d.users.filter((u) => inScope(u.id)),
+    presence: d.presence.filter((p) => inScope(p.userId)),
+    activity: d.activity.filter((a) => inScope(a.userId)),
+    schedule: scope.schedule,
+    projects: scope.projects,
+  };
 }
 
-/** Çizelge: bugünün zaman blokları. */
+/** Çizelge: bugünün zaman blokları (çalışan yalnızca kendini görür). */
 export async function getSchedule() {
   const d = await load();
-  const viewer = d.viewer;
-  return { now: d.now, viewer, users: d.users.filter((u) => u.branchId === "nev"), schedule: d.schedule, projects: d.projects, tasks: d.tasks };
+  const { scope, viewer } = d;
+  return {
+    now: d.now,
+    viewer,
+    users: scope.scheduleUsers,
+    schedule: scope.schedule,
+    projects: scope.projects,
+    tasks: scope.tasks,
+  };
 }
 
-/** Dosyalar: proje klasörleri ve içerikleri. */
+/** Dosyalar: görülebilen projelerin klasörleri, kişinin kendi yüklemeleri. */
 export async function getFiles() {
   const d = await load();
+  const { scope } = d;
   return {
     now: d.now,
     users: d.users,
-    projects: d.projects,
-    files: d.files,
+    projects: scope.projects,
+    files: scope.files,
     /** Ayarlardaki depolama kotası (örnek) */
     quota: 20 * 1024 ** 3,
   };
@@ -224,21 +312,21 @@ export async function getFiles() {
 /** Mola odası: skorlar ve odadaki kişiler. */
 export async function getMola() {
   const d = await load();
-  const viewer = d.viewer;
-  return { now: d.now, viewer, users: d.users, scores: d.scores, presence: d.presence };
+  const { scope, viewer } = d;
+  return { now: d.now, viewer, users: d.users, scores: d.scores, presence: scope.presence };
 }
 
-/** Hızlı onay: patronun/müdürün onayını bekleyen raporlar (eskiden yeniye). */
+/** Hızlı onay: patronun/müdürün onayını bekleyen raporlar (eskiden yeniye; müdüre kendi şubesi). */
 export async function getReview() {
   await requireRole("OWNER", "MANAGER");
   const d = await load();
-  const viewer = d.viewer;
+  const { scope, viewer } = d;
   return {
     now: d.now,
     viewer,
     users: d.users,
-    projects: d.projects,
-    reports: d.reports.filter((r) => r.status === "SUBMITTED" && r.userId !== viewer.id).reverse(),
+    projects: scope.projects,
+    reports: scope.reports.filter((r) => r.status === "SUBMITTED" && r.userId !== viewer.id).reverse(),
   };
 }
 
@@ -246,36 +334,48 @@ function startOfDay(iso: string) {
   return new Date(iso).setHours(0, 0, 0, 0);
 }
 
-/** Ekip: herkesin son 12 haftalık izi ve serisi. */
+/**
+ * Ekip: kişi rehberi. İz haritası ve seri yalnızca kapsamdaki kişiler için gönderilir
+ * (çalışan yalnızca kendi izini görür; başkalarında `stats: false`).
+ */
 export async function getTeam() {
   const d = await load();
+  const { scope } = d;
   const sod = startOfDay(d.now);
   const team = d.users.filter((u) => u.branchId === "nev");
   return {
     now: d.now,
-    presence: d.presence,
+    presence: scope.presence,
+    /** Ekip geneli istatistikler (bu ay iz, en uzun seri) gösterilsin mi */
+    teamStats: scope.level !== "self",
     members: team.map((u) => {
+      if (!scope.canSeeUserStats(u.id)) return { user: u, stats: false as boolean, days: [], streak: 0, total: 0 };
       const h = heatFor(u.id, sod);
-      return { user: u, days: h.days.slice(-84), streak: h.streak, total: h.total };
+      return { user: u, stats: true as boolean, days: h.days.slice(-84), streak: h.streak, total: h.total };
     }),
   };
 }
 
-/** Kişi profili: iz haritası, verimli saatler, son raporlar ve görevler. */
+/** Kişi profili: iz haritası, verimli saatler, son raporlar ve görevler (kapsam dışındaysa yalnızca kimlik). */
 export async function getMember(id: string) {
   const d = await load();
+  const { scope } = d;
   const user = d.users.find((u) => u.id === id);
   if (!user) return null;
+  const limited = !scope.canSeeUserStats(id);
   const heat = heatFor(user.id, startOfDay(d.now));
   return {
     now: d.now,
     user,
     users: d.users,
-    projects: d.projects.filter((p) => p.memberIds.includes(id)),
-    heat,
-    presence: d.presence.find((p) => p.userId === id),
-    reports: d.reports.filter((r) => r.userId === id).slice(0, 5),
-    tasks: d.tasks.filter((t) => t.assigneeId === id),
+    /** Çalışan başkasının profilinde: performans bilgisi yok */
+    limited,
+    // Ortak projeler: yalnızca bakanın da görebildikleri
+    projects: scope.projects.filter((p) => p.memberIds.includes(id)),
+    heat: limited ? { ...heat, days: [], hours: [], streak: 0, longest: 0, total: 0, active: 0 } : heat,
+    presence: scope.presence.find((p) => p.userId === id),
+    reports: limited ? [] : scope.reports.filter((r) => r.userId === id).slice(0, 5),
+    tasks: limited ? [] : scope.tasks.filter((t) => t.assigneeId === id || t.assigneeIds?.includes(id)),
   };
 }
 

@@ -41,3 +41,14 @@
 | 2026-12-15 | Yeni cihaz bildirimi: httpOnly cihaz çerezi, tabloda yalnızca SHA-256 özeti; ilk cihaz sessiz | Hesabı ele geçirilen kişi fark etsin; IP'ye bağlı değil (mobil ağda IP sürekli değişir) |
 | 2026-12-15 | Oturumlar listesi Better Auth iç adaptöründen; tarayıcıya belirteç gönderilmez, yalnızca kimlik | `listSessions` uç noktası taze oturum istiyor ve belirteçleri döndürüyor |
 | 2026-12-15 | Bakış modu: Better Auth admin eklentisi (impersonation), yalnızca patron, patrona bakılamaz, 1 saat, salt okunur | Patron çalışanın ekranını görüp yardım edebilsin; yazma `viewOnlyBlock()` ile sunucuda engellenir, iz işlem geçmişine düşer |
+| 2026-12-15 | Görünürlük sunucuda süzülür (`scope.ts`): patron her şey, müdür şubesi, çalışan yalnızca kendi görevleri ve üyesi olduğu projeler | Arayüzde gizlemek yetmez; görülmeyen veri tarayıcıya hiç gitmemeli |
+| 2026-12-15 | Çalışan, projesinin diğer görevlerini proje sayfasında salt okunur görür; panoda yalnızca kendi işleri | Birlikte çalışan kişi kimin neyle uğraştığını bilsin, ama panosu kendi işiyle sade kalsın |
+| 2026-12-15 | Ortak akış çalışana açık ama başkasının onay/düzeltme durumu gizli | "Düzeltme istendi" kişiyle yönetici arasında kalsın |
+| 2026-12-15 | Çalışanın Genel bakışı "Bugünüm": kendi raporu, görevleri, çizelgesi, projeleri | Ekip geneli bilgiler (kim rapor girmedi, ekip istatistikleri) yöneticiye özel |
+| 2026-12-15 | Bakış modunda DM'ler sunucudan gönderilmez | Patron başkasının gözünden bakarken özel yazışmalar özel kalsın |
+| 2026-12-15 | Proje ilerlemesi saklanmaz; biten görev / tüm görevler olarak hesaplanır, tek saf fonksiyon (`progress.ts`) sunucu ve istemcide | Elle girilen "%68" neye göre olduğu belli olmayan bir sayıydı; artık her yüzdenin yanında "N görevden M'si bitti" cümlesi var |
+| 2026-12-15 | İlerlemede yalnızca "Tamamlandı" sayılır; "İncelemede" ayrıca gösterilir | Cümle ile sayı çelişmesin; iş, onaylanınca biter |
+| 2026-12-15 | Görevi olmayan projede yüzde yok ("Henüz görev yok"); teslim edilen proje %100 | Aşamalardan tahmin yürütmek yanıltıcı; sıfır görev %0 değil, "henüz ölçülemiyor" demek |
+| 2026-12-15 | Aşama görevlerinden kendiliğinden tamamlanır; yönetici elle tamamlayabilir ya da yeniden açabilir (`doneAt`, `reopened`) | Çoğu zaman kimsenin "aşama bitti" demesine gerek kalmasın; istisnalar (sözlü onay, iptal edilen iş) için elle düzeltme |
+| 2026-12-15 | Aşamaları patron ve projenin şubesindeki müdür yönetir; yetki sunucuda hesaplanır (`canManageProject`) | Çalışan planı görür ama değiştirmez. Not: proje yazmaları henüz istemcide; Server Action'a geçince aynı kontrol sunucuda uygulanacak |
+| 2026-12-15 | Aşama şablonları: Yazılım, Web sitesi, Mobil uygulama; tarihler proje süresine eşit yayılır | Boş projede ilk adımı kolaylaştırmak; adlar ve tarihler sonra değişir |

@@ -29,6 +29,9 @@ export function FeedView({ data }: { data: FeedData }) {
   const openComposer = useWorkspace((s) => s.setComposer);
   const reports = useMergedReports(data.reports);
   const team = data.users.filter((u) => u.branchId === "nev");
+  // Onay durumu filtreleri ve Hızlı onay yalnızca patron/müdür içindir
+  const lead = data.viewer.role !== "EMPLOYEE";
+  const filters = lead ? FILTERS : FILTERS.slice(0, 1);
 
   const visible = reports.filter((r) => (filter === "ALL" || r.status === filter) && (!person || r.userId === person));
 
@@ -59,7 +62,7 @@ export function FeedView({ data }: { data: FeedData }) {
         <div className="sticky top-[4.5rem] z-20 -mx-4 bg-background/85 px-4 py-2 backdrop-blur-md lg:top-[5.25rem] lg:mx-0 lg:px-0">
           <div className="flex items-center gap-2">
             <div className="flex min-w-0 flex-1 scrollbar-none gap-1 overflow-x-auto">
-              {FILTERS.map((f) => (
+              {filters.map((f) => (
                 <button
                   key={f.id}
                   onClick={() => setFilter(f.id)}
@@ -87,14 +90,16 @@ export function FeedView({ data }: { data: FeedData }) {
                 </button>
               ))}
             </div>
-            <Link
-              href="/onay"
-              aria-label="Hızlı onay"
-              className="flex h-9 shrink-0 items-center gap-2 rounded-full border border-border bg-card px-3 text-sm font-medium transition-colors hover:bg-muted sm:px-4"
-            >
-              <Layers className="size-4 text-primary" />
-              <span className="hidden sm:inline">Hızlı onay</span>
-            </Link>
+            {lead && (
+              <Link
+                href="/onay"
+                aria-label="Hızlı onay"
+                className="flex h-9 shrink-0 items-center gap-2 rounded-full border border-border bg-card px-3 text-sm font-medium transition-colors hover:bg-muted sm:px-4"
+              >
+                <Layers className="size-4 text-primary" />
+                <span className="hidden sm:inline">Hızlı onay</span>
+              </Link>
+            )}
             <button
               onClick={() => openComposer(true)}
               className="shadow-soft hidden h-9 shrink-0 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-medium transition-colors hover:border-primary hover:text-primary sm:flex"

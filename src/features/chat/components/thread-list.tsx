@@ -1,5 +1,6 @@
 "use client";
 
+import { useShell } from "@/components/shell/shell-context";
 import { AnimatePresence, motion } from "motion/react";
 import { CheckCheck, MoreHorizontal, Pin, PinOff, Search, Users, UsersRound } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -68,6 +69,7 @@ export function ThreadList({
   const [menu, setMenuId] = useState<string | null>(null);
   const [menuUp, setMenuUp] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
+  const viewOnly = !!useShell().impersonator;
   /** Menüyü açar; satır listenin altına yakınsa yukarı doğru açılır (kırpılmasın) */
   const setMenu = (id: string | null, row?: Element | null) => {
     if (id && row && listRef.current) {
@@ -122,16 +124,20 @@ export function ThreadList({
                 <span className="font-medium text-primary">{counts.unread} okunmamış</span>
               </>
             )}
+            {viewOnly && <span className="block pt-0.5">🔒 Özel sohbetler bakış modunda gizli</span>}
           </p>
-          <motion.button
-            type="button"
-            whileTap={{ scale: 0.94 }}
-            onClick={() => setGroupOpen(true)}
-            className="flex h-8 items-center gap-1.5 rounded-full border border-border bg-background px-3 text-xs font-medium transition-colors hover:border-primary/40 hover:bg-primary/8"
-          >
-            <UsersRound className="size-3.5 text-primary" />
-            Yeni grup
-          </motion.button>
+          {/* Bakış modunda grup kurulmaz */}
+          {!viewOnly && (
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.94 }}
+              onClick={() => setGroupOpen(true)}
+              className="flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-border bg-background px-3 text-xs font-medium whitespace-nowrap transition-colors hover:border-primary/40 hover:bg-primary/8"
+            >
+              <UsersRound className="size-3.5 text-primary" />
+              Yeni grup
+            </motion.button>
+          )}
         </div>
         <label className="flex h-10 items-center gap-2.5 rounded-full border border-border bg-background px-4 text-sm transition-colors focus-within:border-primary/50">
           <Search className="size-4 text-muted-foreground" />

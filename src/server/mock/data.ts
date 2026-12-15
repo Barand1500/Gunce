@@ -105,13 +105,12 @@ export function buildMockData(now: Date) {
       description: "Yeni nesil yazarkasa POS yazılımının üçüncü sürümü: hızlı satış, çoklu ödeme, bulut senkron.",
       color: 1,
       status: "ACTIVE",
-      progress: 68,
       startDate: iso(t - 70 * D),
       dueDate: iso(t + 24 * D),
       memberIds: ["u-ahmet", "u-zeynep", "u-selin", "u-mgr"],
       milestones: [
-        { id: "m1", title: "Tasarım", dueDate: iso(t - 40 * D), doneAt: iso(t - 42 * D) },
-        { id: "m2", title: "Satış ekranı", dueDate: iso(t - 12 * D), doneAt: iso(t - 10 * D) },
+        { id: "m1", title: "Tasarım", dueDate: iso(t - 40 * D) },
+        { id: "m2", title: "Satış ekranı", dueDate: iso(t - 12 * D) },
         { id: "m3", title: "Ödeme akışı", dueDate: iso(t + 6 * D) },
         { id: "m4", title: "Yayın", dueDate: iso(t + 24 * D) },
       ],
@@ -124,12 +123,12 @@ export function buildMockData(now: Date) {
       description: "Bayilerin sipariş, fiyat listesi ve cari hesaplarını yönettiği B2B web paneli.",
       color: 3,
       status: "ACTIVE",
-      progress: 42,
       startDate: iso(t - 35 * D),
       dueDate: iso(t + 45 * D),
       memberIds: ["u-elif", "u-ahmet", "u-zeynep"],
       milestones: [
-        { id: "m1", title: "Analiz", dueDate: iso(t - 25 * D), doneAt: iso(t - 26 * D) },
+        { id: "m1", title: "Analiz", dueDate: iso(t - 25 * D) },
+        // Elle tamamlandı: yetki testi hâlâ incelemede (arayüzde "1 görev hâlâ açık" notu)
         { id: "m2", title: "Yetkilendirme", dueDate: iso(t - 2 * D), doneAt: iso(t - 1 * D) },
         { id: "m3", title: "Sipariş modülü", dueDate: iso(t + 18 * D) },
         { id: "m4", title: "Canlı", dueDate: iso(t + 45 * D) },
@@ -143,13 +142,12 @@ export function buildMockData(now: Date) {
       description: "Restoranlar için QR menü ve masadan mobil sipariş uygulaması (iOS & Android).",
       color: 4,
       status: "ACTIVE",
-      progress: 81,
       startDate: iso(t - 90 * D),
       dueDate: iso(t + 9 * D),
       memberIds: ["u-burak", "u-zeynep", "u-selin"],
       milestones: [
-        { id: "m1", title: "MVP", dueDate: iso(t - 50 * D), doneAt: iso(t - 52 * D) },
-        { id: "m2", title: "Ödeme", dueDate: iso(t - 15 * D), doneAt: iso(t - 13 * D) },
+        { id: "m1", title: "MVP", dueDate: iso(t - 50 * D) },
+        { id: "m2", title: "Ödeme", dueDate: iso(t - 15 * D) },
         { id: "m3", title: "Mağaza yayını", dueDate: iso(t + 9 * D) },
       ],
       updatedAt: iso(t - 1.2 * H),
@@ -161,12 +159,11 @@ export function buildMockData(now: Date) {
       description: "Trendyol, Hepsiburada ve N11 stoklarının tek merkezden otomatik eşitlenmesi.",
       color: 2,
       status: "ACTIVE",
-      progress: 25,
       startDate: iso(t - 20 * D),
       dueDate: iso(t + 60 * D),
       memberIds: ["u-elif", "u-can"],
       milestones: [
-        { id: "m1", title: "Trendyol", dueDate: iso(t - 3 * D), doneAt: iso(t - 4 * D) },
+        { id: "m1", title: "Trendyol", dueDate: iso(t - 3 * D) },
         { id: "m2", title: "Hepsiburada", dueDate: iso(t + 12 * D) },
         { id: "m3", title: "N11", dueDate: iso(t + 35 * D) },
       ],
@@ -179,12 +176,11 @@ export function buildMockData(now: Date) {
       description: "Ekip ile yönetimi buluşturan günlük raporlama ve iş takip uygulaması.",
       color: 5,
       status: "ACTIVE",
-      progress: 18,
       startDate: iso(t - 3 * D),
       dueDate: iso(t + 18 * D),
       memberIds: ["u-can", "u-mgr"],
       milestones: [
-        { id: "m1", title: "Tasarım sistemi", dueDate: iso(t - 1 * D), doneAt: iso(t - 1 * D) },
+        { id: "m1", title: "Tasarım sistemi", dueDate: iso(t - 1 * D) },
         { id: "m2", title: "Panel", dueDate: iso(t + 7 * D) },
         { id: "m3", title: "Canlı", dueDate: iso(t + 18 * D) },
       ],
@@ -197,7 +193,6 @@ export function buildMockData(now: Date) {
       description: "Kurumsal web sitesi yenileme ve ürün kataloğu entegrasyonu.",
       color: 3,
       status: "DONE",
-      progress: 100,
       startDate: iso(t - 120 * D),
       dueDate: iso(t - 30 * D),
       memberIds: ["u-ahmet", "u-zeynep"],
@@ -205,6 +200,9 @@ export function buildMockData(now: Date) {
       updatedAt: iso(t - 30 * D),
     },
   ];
+
+  // Tüm örnek projeler yazılım ekibinin (Nevşehir) işleri
+  projects.forEach((p) => (p.branchId ??= "nev"));
 
   // ─── Görevler ──────────────────────────────────────────────
   const T = (
@@ -255,6 +253,53 @@ export function buildMockData(now: Date) {
     T("t23", "Sprint retrospektifi", "kasa-pro", "u-mgr", "DONE", "LOW", -2, []),
     T("t24", "Hata kayıtlarının önceliklendirilmesi", "kasa-pro", "u-selin", "IN_PROGRESS", "MEDIUM", 1, ["test"]),
   ];
+
+  // Görev → aşama (her projenin m1, m2… kimlikleri kendi içinde)
+  const MILESTONE: Record<string, string> = {
+    t1: "m3", t2: "m3", t3: "m3", t4: "m4", t5: "m4", t6: "m2", t24: "m4",
+    t7: "m3", t8: "m3", t9: "m3", t10: "m4", t11: "m2",
+    t12: "m3", t13: "m2", t14: "m3", t15: "m3", t16: "m3",
+    t17: "m2", t18: "m3",
+    t20: "m2", t21: "m2", t22: "m1",
+  };
+  tasks.forEach((x) => (x.milestoneId = MILESTONE[x.id]));
+
+  /** Bitmiş aşamaların geçmiş görevleri (rastgele sayı kullanmaz: diğer örnek veriler aynı kalsın) */
+  const OLD = (
+    id: string,
+    title: string,
+    projectId: string,
+    milestoneId: string,
+    assigneeId: string,
+    doneDaysAgo: number,
+    tags: string[] = [],
+  ): Task => ({
+    id,
+    title,
+    projectId,
+    milestoneId,
+    assigneeId,
+    status: "DONE",
+    priority: "MEDIUM",
+    dueDate: iso(t - (doneDaysAgo - 1) * D),
+    createdAt: iso(t - (doneDaysAgo + 9) * D),
+    doneAt: iso(t - doneDaysAgo * D),
+    tags,
+  });
+  tasks.push(
+    OLD("h1", "Kasa ekranı tel çerçeveleri", "kasa-pro", "m1", "u-zeynep", 44, ["tasarım"]),
+    OLD("h2", "Renk ve yazı seti", "kasa-pro", "m1", "u-zeynep", 42, ["tasarım"]),
+    OLD("h3", "Hızlı ürün ızgarası", "kasa-pro", "m2", "u-ahmet", 14, ["frontend"]),
+    OLD("h4", "Barkodla satış", "kasa-pro", "m2", "u-ahmet", 11, ["frontend"]),
+    OLD("h5", "İndirim ve iade akışı", "kasa-pro", "m2", "u-elif", 10, ["backend"]),
+    OLD("h6", "Bayi ihtiyaç görüşmeleri", "bayi-portali", "m1", "u-elif", 26, ["analiz"]),
+    OLD("h7", "Giriş ve oturum yönetimi", "bayi-portali", "m2", "u-elif", 4, ["backend"]),
+    OLD("h8", "QR menü okuma", "mobil-siparis", "m1", "u-burak", 54, ["mobil"]),
+    OLD("h9", "Masadan sipariş sepeti", "mobil-siparis", "m1", "u-burak", 52, ["mobil"]),
+    OLD("h10", "Kartla ödeme entegrasyonu", "mobil-siparis", "m2", "u-burak", 13, ["mobil"]),
+    OLD("h11", "Trendyol stok eşitleme", "stok-senkron", "m1", "u-can", 4, ["entegrasyon"]),
+    OLD("h12", "Renk ve yazı token'ları", "gunce", "m1", "u-can", 1, ["tasarım"]),
+  );
 
   const DESC: Record<string, string> = {
     t1: "Nakit + kart, iki parçalı ödeme",
