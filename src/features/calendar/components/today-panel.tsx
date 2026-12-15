@@ -151,22 +151,25 @@ export function TodayPanel({
 
       {!readOnly && (
         <form
-          className={cn("relative", compact ? "mt-3" : "mt-5")}
+          className={compact ? "mt-3" : "mt-5"}
           onSubmit={(e) => {
             e.preventDefault();
             void submit();
           }}
         >
-          <Pin className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 opacity-70" />
-          <input
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            maxLength={160}
-            disabled={busy}
-            aria-label={`${targetLabel} not iğnele`}
-            placeholder={`${targetLabel} not iğnele…`}
-            className="h-11 w-full rounded-full bg-white/15 pr-4 pl-10 text-sm text-primary-foreground outline-none placeholder:text-primary-foreground/70 focus:bg-white/22 focus:ring-2 focus:ring-white/40"
-          />
+          {/* Raptiye yalnızca alanın içinde ortalanır (alttaki "Yalnızca sen görürsün" satırı hesaba girmez) */}
+          <div className="relative">
+            <Pin className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 opacity-70" />
+            <input
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              maxLength={160}
+              disabled={busy}
+              aria-label={`${targetLabel} not iğnele`}
+              placeholder={`${targetLabel} not iğnele…`}
+              className="h-11 w-full rounded-full bg-white/15 pr-4 pl-10 text-sm text-primary-foreground outline-none placeholder:text-primary-foreground/70 focus:bg-white/22 focus:ring-2 focus:ring-white/40"
+            />
+          </div>
           <p className="mt-1.5 flex items-center gap-1 pl-1 text-[11px] opacity-75">
             <Lock className="size-3" /> Yalnızca sen görürsün
           </p>
