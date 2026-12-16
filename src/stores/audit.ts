@@ -46,6 +46,7 @@ export type AuditAction =
   | "member.viewEnd"
   | "member.twoFactorOn"
   | "member.twoFactorOff"
+  | "member.profile"
   | "report.create"
   | "report.approve"
   | "report.changes"

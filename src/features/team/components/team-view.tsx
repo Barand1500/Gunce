@@ -21,7 +21,7 @@ import { FocusBadge, FocusTag } from "@/features/focus/components";
 import { Card } from "@/components/ui/card";
 import type { TeamData } from "@/server/repo";
 import { cn } from "@/lib/utils";
-import { Legend, YearHeat } from "./heatmap";
+import { LEVEL_BG, levelOf } from "./heatmap";
 
 const DOT = { ONLINE: "bg-success", IDLE: "bg-warning", OFFLINE: "bg-muted-foreground/40" } as const;
 const STATUS = { ONLINE: "Çevrimiçi", IDLE: "Uzakta", OFFLINE: "Çevrimdışı" } as const;
@@ -78,9 +78,7 @@ export function TeamView({ data }: { data: TeamData }) {
   // Özet çipleri seçili şubeyi sayar; arama yalnızca kartları süzer
   const members = activeBranch ? everyone.filter((m) => m.user.branchId === activeBranch) : everyone;
   const needle = foldTr(q.trim());
-  const shown = needle
-    ? members.filter((m) => foldTr(`${m.user.name} ${m.user.title}`).includes(needle))
-    : members;
+  const shown = needle ? members.filter((m) => foldTr(`${m.user.name} ${m.user.title}`).includes(needle)) : members;
 
   const online = data.presence.filter(
     (p) => p.status !== "OFFLINE" && members.some((m) => m.user.id === p.userId),
@@ -166,7 +164,11 @@ export function TeamView({ data }: { data: TeamData }) {
         </label>
         {branches.length > 1 &&
           (branches.length <= 4 ? (
-            <div role="radiogroup" aria-label="Şube" className="flex h-9 max-w-full items-center gap-0.5 overflow-x-auto rounded-full border border-border bg-card p-0.5">
+            <div
+              role="radiogroup"
+              aria-label="Şube"
+              className="flex h-9 max-w-full items-center gap-0.5 overflow-x-auto rounded-full border border-border bg-card p-0.5"
+            >
               {[{ id: "", name: "Tüm şubeler", icon: undefined as string | undefined }, ...branches].map((b) => (
                 <button
                   key={b.id || "all"}
@@ -192,7 +194,10 @@ export function TeamView({ data }: { data: TeamData }) {
               onChange={setBranch}
               label="Şube"
               className="min-w-44"
-              options={[{ value: "", label: "Tüm şubeler" }, ...branches.map((b) => ({ value: b.id, label: `${b.icon ?? ""} ${b.name}`.trim() }))]}
+              options={[
+                { value: "", label: "Tüm şubeler" },
+                ...branches.map((b) => ({ value: b.id, label: `${b.icon ?? ""} ${b.name}`.trim() })),
+              ]}
             />
           ))}
       </div>
@@ -200,8 +205,8 @@ export function TeamView({ data }: { data: TeamData }) {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {shown.map((m, i) => {
           const p = data.presence.find((x) => x.userId === m.user.id);
-          const month = thisMonth(m.days);
-          const recent = m.days.reduce((a, d) => a + d.count, 0);
+          const me = m.user.id === viewer.id;
+          const bio = "bio" in m ? m.bio : "";
           return (
             <motion.div
               key={m.user.id}
@@ -210,7 +215,7 @@ export function TeamView({ data }: { data: TeamData }) {
               transition={{ delay: Math.min(i, 8) * 0.05 }}
             >
               <Link href={`/ekip/${m.user.id}`} className="group block h-full">
-                <Card className="flex h-full flex-col p-5 transition-[transform,box-shadow] duration-300 group-hover:-translate-y-1 group-hover:shadow-[0_20px_40px_-18px_rgb(var(--shadow-color)/0.35)]">
+                <Card className="flex h-full flex-col gap-3.5 p-5 transition-[transform,box-shadow] duration-300 group-hover:-translate-y-1 group-hover:shadow-[0_20px_40px_-18px_rgb(var(--shadow-color)/0.35)]">
                   <div className="flex items-center gap-3">
                     <div className="relative">
                       <Avatar name={m.user.name} size="lg" />
@@ -226,9 +231,14 @@ export function TeamView({ data }: { data: TeamData }) {
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="flex items-center gap-1 truncate font-medium">
-                        {m.user.name}
-                        <ArrowUpRight className="size-3.5 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+                      <p className="flex items-center gap-1.5 truncate font-medium">
+                        <span className="truncate">{m.user.name}</span>
+                        {me && (
+                          <span className="shrink-0 rounded-full bg-muted px-1.5 py-px text-[10px] font-medium text-muted-foreground">
+                            sen
+                          </span>
+                        )}
+                        <ArrowUpRight className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
                       </p>
                       <p className="truncate text-xs text-muted-foreground">{m.user.title}</p>
                       <FocusTag userId={m.user.id} className="mt-1" />
@@ -241,7 +251,7 @@ export function TeamView({ data }: { data: TeamData }) {
                     )}
                     {m.streak > 0 && (
                       <span
-                        className="flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary"
+                        className="flex shrink-0 items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary"
                         title="Üst üste iz bırakılan iş günü"
                       >
                         <Flame className="size-3.5" />
@@ -250,29 +260,25 @@ export function TeamView({ data }: { data: TeamData }) {
                     )}
                   </div>
 
-                  {m.stats ? (
-                    <>
-                      {/* Kısa özet */}
-                      <div className="mt-4 grid grid-cols-3 border-y border-border/70 py-2.5 text-center">
-                        <Mini value={month} label="bu ay" />
-                        <Mini value={recent} label="12 hafta" />
-                        <Mini value={`${m.streak}g`} label="seri" />
-                      </div>
+                  {bio && <p className="line-clamp-2 text-sm text-foreground/75">{bio}</p>}
 
-                      <div className="mt-4 flex-1">
-                        <YearHeat days={m.days} compact animate={false} />
-                      </div>
-                    </>
-                  ) : (
-                    // Çalışan başkasının performans izini görmez: rehber kartı
-                    <p className="mt-4 flex flex-1 items-end text-xs text-muted-foreground">
-                      {p?.status === "OFFLINE"
-                        ? "Şu an çevrimdışı"
-                        : p?.status === "IDLE"
-                          ? "Biraz uzakta"
-                          : "Çevrimiçi · mesaj atabilirsin"}
-                    </p>
-                  )}
+                  {/* Alt satır: son 4 haftanın izi (paylaşıldıysa) ya da durum */}
+                  <div className="mt-auto">
+                    {m.stats ? (
+                      <MiniIz days={m.days} />
+                    ) : (
+                      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <span className={cn("size-1.5 rounded-full", DOT[p?.status ?? "OFFLINE"])} />
+                        {p?.status === "OFFLINE"
+                          ? "Şu an çevrimdışı"
+                          : p?.status === "IDLE"
+                            ? "Biraz uzakta"
+                            : p
+                              ? "Çevrimiçi · mesaj atabilirsin"
+                              : "Profiline göz at"}
+                      </p>
+                    )}
+                  </div>
                 </Card>
               </Link>
             </motion.div>
@@ -285,16 +291,23 @@ export function TeamView({ data }: { data: TeamData }) {
             {needle ? <>“{q.trim()}” ile eşleşen kimse yok.</> : "Bu şubede henüz kimse yok."}
           </p>
           {needle && (
-            <button type="button" onClick={() => setQ("")} className="mt-2 text-sm font-medium text-primary hover:underline">
+            <button
+              type="button"
+              onClick={() => setQ("")}
+              className="mt-2 text-sm font-medium text-primary hover:underline"
+            >
               Aramayı temizle
             </button>
           )}
         </div>
       )}
-      {data.teamStats ? (
-        shown.some((m) => m.stats) && <Legend className="justify-end" />
-      ) : (
-        <p className="text-center text-xs text-muted-foreground">İz haritaları yalnızca kendi kartında görünür.</p>
+      {!data.teamStats && shown.length > 0 && (
+        <p className="text-center text-xs text-muted-foreground">
+          Herkes profilinde arkadaşlarına neyi göstereceğini kendi seçer.{" "}
+          <Link href={`/ekip/${viewer.id}?profil=1`} className="font-medium text-primary hover:underline">
+            Seninkini düzenle
+          </Link>
+        </p>
       )}
 
       <AnimatePresence>
@@ -342,11 +355,28 @@ function Chip({ icon: Icon, accent, children }: { icon: typeof Users; accent?: b
   );
 }
 
-function Mini({ value, label }: { value: number | string; label: string }) {
+/** Kartın alt satırı: son 28 günün izi tek sıra kare, altında bu ayın toplamı */
+function MiniIz({ days }: { days: { date: string; count: number }[] }) {
+  const last = days.slice(-28);
+  const max = Math.max(1, ...last.map((d) => d.count));
+  const total = last.reduce((a, d) => a + d.count, 0);
   return (
-    <div className="not-first:border-l not-first:border-border/70">
-      <p className="font-display text-lg leading-none font-semibold">{value}</p>
-      <p className="mt-1 text-[10px] text-muted-foreground">{label}</p>
+    <div>
+      <div className="flex gap-[3px]" aria-hidden>
+        {last.map((d) => (
+          <span
+            key={d.date}
+            className="aspect-square min-w-0 flex-1 rounded-[3px]"
+            style={{ background: LEVEL_BG[levelOf(d.count, max)] }}
+          />
+        ))}
+      </div>
+      <p className="mt-2 flex justify-between text-[11px] text-muted-foreground">
+        <span>Son 4 hafta</span>
+        <span>
+          <b className="font-semibold text-foreground">{total}</b> iz
+        </span>
+      </p>
     </div>
   );
 }

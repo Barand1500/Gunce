@@ -31,8 +31,17 @@ import { withProgress } from "@/features/projects/progress";
 import { waitingSummary } from "./waiting";
 import { awayToday } from "@/features/leave/server";
 import { workloadOf } from "@/features/tasks/workload";
-import { awayBetween, holidays as leaveHolidays, scopedLeaves } from "@/features/leave/server";
+import {
+  awayBetween,
+  findLeave as findLeaveById,
+  holidays as leaveHolidays,
+  scopedLeaves,
+  teamLeaves,
+} from "@/features/leave/server";
+import { canSeeLeave } from "@/features/leave/rules";
 import { reviewDesk } from "@/features/review/server";
+import { visibleShow, type ProfilePrefs } from "@/features/team/profile";
+import { profilePrefs } from "@/features/team/server";
 import { getModules } from "./modules";
 import { branchOfProject, buildScope, notificationsFor, teamOf } from "./scope";
 import type { Role, User } from "./types";
@@ -406,13 +415,19 @@ export async function getReview() {
  * İzinler: kişinin dilekçeleri, karar bekleyenler, gün kumbaraları ve "kim yok" (sunucuda süzülür:
  * çalışana başkasının izin türü ya da notu gitmez).
  */
-export async function getLeaves() {
+export async function getLeaves(openId?: string) {
   const d = await load();
   const { viewer, scope } = d;
   const today = localYmd(new Date(d.now));
   const year = Number(today.slice(0, 4));
-  const [s, hol] = await Promise.all([scopedLeaves(viewer, year), leaveHolidays()]);
+  const [s, hol, team, linked] = await Promise.all([
+    scopedLeaves(viewer, year),
+    leaveHolidays(),
+    teamLeaves(viewer),
+    openId && openId.length <= 64 ? findLeaveById(openId) : null,
+  ]);
   const byId = new Map(d.users.map((u) => [u.id, u]));
+  const people = s.people;
   return {
     now: d.now,
     today,
@@ -426,6 +441,17 @@ export async function getLeaves() {
     }),
     leaves: s.leaves,
     pending: s.pending,
+    /** Ekibin izinleri: ilk sayfa (gerisi loadTeamLeaves ile, aranarak) */
+    team,
+    /** Bildirimden gelinen dilekçe (kendisi ya da karar bekleyenlerden değilse; görebiliyorsa) */
+    linked:
+      linked && !s.leaves.some((l) => l.id === linked.id) && canSeeLeave(linked, viewer, people)
+        ? {
+            ...linked,
+            who: byId.get(linked.userId)?.name ?? "",
+            decider: linked.decidedById && linked.decidedById !== linked.userId ? byId.get(linked.decidedById)?.name : undefined,
+          }
+        : null,
     piggies: s.piggies,
     away: s.away,
     /** Dilekçede hitap: bakanın dilekçesine karar verecek kişi (şube müdürü, yoksa patron) */
@@ -443,48 +469,73 @@ function startOfDay(iso: string) {
   return new Date(iso).setHours(0, 0, 0, 0);
 }
 
+/** Telefonu paylaşılmayan kişinin numarası tarayıcıya gitmez */
+const withoutPhone = <U extends User>(u: U, keep: boolean): U => (keep ? u : { ...u, phone: undefined });
+
 /**
- * Ekip: kişi rehberi. İz haritası ve seri yalnızca kapsamdaki kişiler için gönderilir
- * (çalışan yalnızca kendi izini görür; başkalarında `stats: false`).
+ * Ekip: kişi rehberi. Kapsamdaki kişiler (kendisi; patrona herkes; müdüre şubesi) tam görünür.
+ * Çalışan, arkadaşının yalnızca onun paylaştığını alır (profil vitrini, bkz. features/team/profile.ts):
+ * izini paylaşmayanın iz verisi, telefonunu paylaşmayanın numarası hiç gönderilmez.
  */
 export async function getTeam() {
   const d = await load();
   const { scope } = d;
   const sod = startOfDay(d.now);
-  // Kişi rehberi şirketin tamamı (ad, unvan, avatar herkese açık); kendi şubesi önce. Performans izi kapsamla süzülür.
+  // Kişi rehberi şirketin tamamı (ad, unvan, avatar herkese açık); kendi şubesi önce.
   const team = [...d.users].sort(
     (a, b) => Number(b.branchId === d.viewer.branchId) - Number(a.branchId === d.viewer.branchId),
   );
+  const prefs = await profilePrefs(team.map((u) => u.id));
   return {
     now: d.now,
     presence: scope.presence,
     /** Ekip geneli istatistikler (bu ay iz, en uzun seri) gösterilsin mi */
     teamStats: scope.level !== "self",
     members: team.map((u) => {
-      if (!scope.canSeeUserStats(u.id)) return { user: u, stats: false as boolean, days: [], streak: 0, total: 0 };
+      const full = scope.canSeeUserStats(u.id);
+      const p = prefs.get(u.id)!;
+      const show = visibleShow(full, p);
+      const base = { user: withoutPhone(u, show.phone), bio: p.bio, full };
+      if (!show.iz) return { ...base, stats: false as boolean, days: [], streak: 0, total: 0 };
       const h = heatFor(u.id, sod);
-      return { user: u, stats: true as boolean, days: h.days.slice(-84), streak: h.streak, total: h.total };
+      return { ...base, stats: true as boolean, days: h.days.slice(-84), streak: h.streak, total: h.total };
     }),
   };
 }
 
-/** Kişi profili: iz haritası, verimli saatler, son raporlar ve görevler (kapsam dışındaysa yalnızca kimlik). */
+/**
+ * Kişi profili: iz haritası, verimli saatler, son raporlar ve görevler.
+ * Kapsam dışındaysa (çalışan arkadaşının profilinde) yalnızca kimlik + kişinin paylaştıkları gönderilir;
+ * verimli saatler, raporlar ve görevler hiçbir zaman arkadaşa gitmez.
+ */
 export async function getMember(id: string) {
   const d = await load();
   const { scope } = d;
   const user = d.users.find((u) => u.id === id);
   if (!user) return null;
   const limited = !scope.canSeeUserStats(id);
+  const prefs = (await profilePrefs([id])).get(id)!;
+  const show = visibleShow(!limited, prefs);
   const heat = heatFor(user.id, startOfDay(d.now));
   return {
     now: d.now,
-    user,
-    users: d.users,
-    /** Çalışan başkasının profilinde: performans bilgisi yok */
+    user: withoutPhone(user, show.phone),
+    // Kişi formundaki "bu e-posta alınmış" denetimi için; kimsenin numarası gerekmez
+    users: d.users.map((u) => withoutPhone(u, false)),
+    /** Tam profil görülmüyor (çalışan arkadaşının profilinde): performans bilgisi yok, yalnızca paylaşılanlar */
     limited,
+    /** Bu bakana açık bölümler */
+    show,
+    bio: prefs.bio,
+    /** Kendi profilinde: düzenlenecek tercihler (başkasınınki asla gelmez) */
+    prefs: user.id === d.viewer.id ? prefs : (null as ProfilePrefs | null),
     // Ortak projeler: yalnızca bakanın da görebildikleri
-    projects: scope.projects.filter((p) => p.memberIds.includes(id)),
-    heat: limited ? { ...heat, days: [], hours: [], streak: 0, longest: 0, total: 0, active: 0 } : heat,
+    projects: show.projects ? scope.projects.filter((p) => p.memberIds.includes(id)) : [],
+    heat: !limited
+      ? heat
+      : show.iz
+        ? { ...heat, hours: [] }
+        : { ...heat, days: [], hours: [], streak: 0, longest: 0, total: 0, active: 0 },
     presence: scope.presence.find((p) => p.userId === id),
     reports: limited ? [] : scope.reports.filter((r) => r.userId === id).slice(0, 5),
     tasks: limited ? [] : scope.tasks.filter((t) => t.assigneeId === id || t.assigneeIds?.includes(id)),

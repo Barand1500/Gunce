@@ -390,3 +390,16 @@ model LeaveRequest {
   @@index([start, end])
   @@map("leave_request")
 }
+
+/// Profil vitrini: kişinin ekip arkadaşlarına profilinde neyi gösterdiği (patron ve şube müdürü her zaman tam görür).
+model ProfileSetting {
+  userId       String   @id @db.VarChar(36)
+  bio          String?  @db.VarChar(120)
+  showIz       Boolean  @default(false)
+  showProjects Boolean  @default(true)
+  showThanks   Boolean  @default(true)
+  showPhone    Boolean  @default(false)
+  updatedAt    DateTime @updatedAt
+
+  @@map("profile_setting")
+}

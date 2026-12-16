@@ -6,6 +6,10 @@ import {
   ArrowLeft,
   CalendarCheck,
   Clock,
+  Eye,
+  EyeOff,
+  Phone,
+  SlidersHorizontal,
   Flame,
   Footprints,
   HandHeart,
@@ -15,7 +19,7 @@ import {
   UserMinus,
 } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { isAssigned } from "@/features/tasks/assignees";
 import { useModule, useShell } from "@/components/shell/shell-context";
@@ -30,10 +34,11 @@ import { Avatar } from "@/components/ui/avatar";
 import { Badge, ColorDot } from "@/components/ui/badge";
 import { Card, CardHeader } from "@/components/ui/card";
 import { AT } from "@/features/live/use-live";
-import { relativeTime } from "@/lib/format";
+import { dative, relativeTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { MemberData } from "@/server/repo";
 import { heatFacts, HourHeat, Legend, peakOf, YearHeat } from "./heatmap";
+import { ProfileSheet } from "./profile-sheet";
 
 const ROLE = { OWNER: "Patron", MANAGER: "Şube Müdürü", EMPLOYEE: "Çalışan" } as const;
 
@@ -74,8 +79,18 @@ function Fact({ label, value, sub }: { label: string; value: string; sub?: strin
 
 /** Kişi profili — Günce izi (yıllık takvim) ve verimli saatler. */
 export function MemberView({ data }: { data: MemberData }) {
-  const { heat, presence, limited } = data;
+  const { heat, presence } = data;
   const { viewer } = useShell();
+  const own = viewer.id === data.user.id;
+  const searchParams = useSearchParams();
+  // Profil vitrini: kendi profilinde düzenlenir; "Önizle" arkadaşlarının gördüğünü gösterir
+  const [prefs, setPrefs] = useState(data.prefs);
+  const [editingProfile, setEditingProfile] = useState(own && !!data.prefs && searchParams.get("profil") === "1");
+  const [preview, setPreview] = useState(false);
+  const asFriend = own && preview && !!prefs;
+  const limited = data.limited || asFriend;
+  const show = asFriend ? prefs!.show : data.show;
+  const bio = own && prefs ? prefs.bio : data.bio;
   const thanksOn = useModule("tesekkur");
   const router = useRouter();
   const [editing, setEditing] = useState(false);
@@ -104,6 +119,9 @@ export function MemberView({ data }: { data: MemberData }) {
     toast(`${user.name} ekipten çıkarıldı`, "info", { label: "Geri al", run: () => restoreMember(user.id) });
     router.push("/ekip");
   };
+  const first = user.name.split(" ")[0];
+  const sharedProjects = show.projects && projects.length > 0;
+  const sharedThanks = thanksOn && show.thanks;
   // Kapsam dışı profilde iz verisi gelmez (boş): hesaplanmaz
   const facts = heat.days.length ? heatFacts(heat.days) : { bestMonth: "—", bestTotal: 0, busiestDay: "—", avg: "0" };
 
@@ -115,6 +133,20 @@ export function MemberView({ data }: { data: MemberData }) {
       >
         <ArrowLeft className="size-4" /> Ekip
       </Link>
+
+      {asFriend && (
+        <motion.div
+          initial={{ opacity: 0, y: -6 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-primary/10 px-4 py-2.5 text-sm text-primary"
+        >
+          <Eye className="size-4" />
+          <span className="flex-1">Ekip arkadaşların profilini böyle görüyor.</span>
+          <button type="button" onClick={() => setPreview(false)} className="font-medium hover:underline">
+            Önizlemeyi kapat
+          </button>
+        </motion.div>
+      )}
 
       {/* Kimlik */}
       <Card className="relative overflow-hidden p-5 lg:p-7">
@@ -174,6 +206,21 @@ export function MemberView({ data }: { data: MemberData }) {
                 )}
               </p>
             )}
+            {bio ? (
+              <p className="mt-3 max-w-xl text-sm text-foreground/80">{bio}</p>
+            ) : (
+              own &&
+              prefs &&
+              !asFriend && (
+                <button
+                  type="button"
+                  onClick={() => setEditingProfile(true)}
+                  className="mt-3 text-sm font-medium text-primary hover:underline"
+                >
+                  + Kendini bir cümleyle anlat
+                </button>
+              )
+            )}
           </div>
           <div className="flex flex-wrap gap-2 lg:self-start">
             {canManage && (
@@ -215,17 +262,57 @@ export function MemberView({ data }: { data: MemberData }) {
               </>
             )}
             <ViewAsButton user={user} />
-            {viewer.id !== user.id && <ThanksButton to={user} variant="icon" />}
-            <Link
-              href={`/sohbet?k=dm-${user.id}`}
-              className="flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-medium text-brand-foreground shadow-[0_8px_20px_-8px_var(--primary)]"
-              style={{ background: "linear-gradient(135deg, var(--sunset-2), var(--sunset-1))" }}
-            >
-              <MessageCircle className="size-4" /> Mesaj
-            </Link>
+            {!own && <ThanksButton to={user} variant="icon" />}
+            {!own && show.phone && user.phone && (
+              <a
+                href={`tel:${user.phone.replace(/[^\d+]/g, "")}`}
+                aria-label={`${first} ara`}
+                title={`Ara · ${user.phone}`}
+                className="grid size-10 place-items-center rounded-full border border-border bg-card/80 text-muted-foreground backdrop-blur transition-colors hover:border-primary/40 hover:text-foreground"
+              >
+                <Phone className="size-4" />
+              </a>
+            )}
+            {own && prefs ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setPreview((v) => !v)}
+                  aria-pressed={preview}
+                  title={preview ? "Kendi görünümüne dön" : "Arkadaşlarının gördüğü gibi bak"}
+                  className={cn(
+                    "flex h-10 items-center gap-2 rounded-xl border px-3.5 text-sm transition-colors",
+                    preview
+                      ? "border-primary/40 bg-primary/10 text-primary"
+                      : "border-border bg-card/80 text-muted-foreground backdrop-blur hover:text-foreground",
+                  )}
+                >
+                  {preview ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                  Önizle
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditingProfile(true)}
+                  className="flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-medium text-brand-foreground shadow-[0_8px_20px_-8px_var(--primary)]"
+                  style={{ background: "linear-gradient(135deg, var(--sunset-2), var(--sunset-1))" }}
+                >
+                  <SlidersHorizontal className="size-4" /> Profilin
+                </button>
+              </>
+            ) : (
+              !own && (
+                <Link
+                  href={`/sohbet?k=dm-${user.id}`}
+                  className="flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-medium text-brand-foreground shadow-[0_8px_20px_-8px_var(--primary)]"
+                  style={{ background: "linear-gradient(135deg, var(--sunset-2), var(--sunset-1))" }}
+                >
+                  <MessageCircle className="size-4" /> Mesaj
+                </Link>
+              )
+            )}
           </div>
         </div>
-        {!limited && (
+        {(!limited || show.iz) && (
           <div className="relative mt-6 grid grid-cols-2 gap-y-4 border-t border-border/70 pt-5 lg:grid-cols-4">
             <Stat icon={Flame} label="Günlük seri" value={`${heat.streak} gün`} accent />
             <Stat icon={Trophy} label="En uzun seri" value={`${heat.longest} gün`} />
@@ -235,9 +322,9 @@ export function MemberView({ data }: { data: MemberData }) {
         )}
       </Card>
 
-      {!limited && (
+      {(!limited || show.iz) && (
         <div className="grid gap-5 lg:grid-cols-12">
-          <Card className="lg:col-span-8">
+          <Card className={limited ? "lg:col-span-12" : "lg:col-span-8"}>
             <CardHeader
               title="Günce izi"
               icon={Footprints}
@@ -262,46 +349,70 @@ export function MemberView({ data }: { data: MemberData }) {
               </div>
             </div>
           </Card>
-          <Card className="lg:col-span-4">
-            <CardHeader title="Verimli saatler" icon={Clock} />
-            <div className="px-5 pb-5">
-              <p className="mb-4 text-sm">
-                {heat.total ? (
-                  <>
-                    En çok iş <span className="font-semibold text-primary">{peakOf(heat.hours)}</span> kapanıyor.
-                  </>
-                ) : (
-                  <span className="text-muted-foreground">Henüz yeterli iz yok; ilk raporlar geldikçe dolacak.</span>
-                )}
-              </p>
-              <HourHeat hours={heat.hours} />
-              <p className="mt-3 text-xs text-muted-foreground">Rapor ve görev kapanış saatlerinden hesaplanır.</p>
-            </div>
-          </Card>
+          {!limited && (
+            <Card className="lg:col-span-4">
+              <CardHeader title="Verimli saatler" icon={Clock} />
+              <div className="px-5 pb-5">
+                <p className="mb-4 text-sm">
+                  {heat.total ? (
+                    <>
+                      En çok iş <span className="font-semibold text-primary">{peakOf(heat.hours)}</span> kapanıyor.
+                    </>
+                  ) : (
+                    <span className="text-muted-foreground">Henüz yeterli iz yok; ilk raporlar geldikçe dolacak.</span>
+                  )}
+                </p>
+                <HourHeat hours={heat.hours} />
+                <p className="mt-3 text-xs text-muted-foreground">Rapor ve görev kapanış saatlerinden hesaplanır.</p>
+              </div>
+            </Card>
+          )}
         </div>
       )}
 
       <div className="grid gap-5 lg:grid-cols-12">
         {limited ? (
-          <Card className="lg:col-span-12">
-            <CardHeader title="Ortak projeler" icon={SCREENS.projeler.icon} />
-            <div className="flex flex-wrap gap-2 px-5 pb-5">
-              {projects.map((p) => (
-                <Link
-                  key={p.id}
-                  href={`/projeler/${p.id}`}
-                  className="flex h-8 items-center gap-2 rounded-full border border-border px-3 text-xs font-medium transition-colors hover:bg-muted"
-                >
-                  <ColorDot color={p.color} custom={p.customColor} /> {p.name}
-                </Link>
-              ))}
-              {!projects.length && (
-                <p className="text-sm text-muted-foreground">
-                  Birlikte çalıştığınız bir proje yok. Bir mesaj atmaya ne dersin?
+          sharedProjects ? (
+            <Card className="lg:col-span-12">
+              <CardHeader title={asFriend ? "Projelerin" : "Ortak projeler"} icon={SCREENS.projeler.icon} />
+              <div className="flex flex-wrap gap-2 px-5 pb-5">
+                {projects.map((p) => (
+                  <Link
+                    key={p.id}
+                    href={`/projeler/${p.id}`}
+                    className="flex h-8 items-center gap-2 rounded-full border border-border px-3 text-xs font-medium transition-colors hover:bg-muted"
+                  >
+                    <ColorDot color={p.color} custom={p.customColor} /> {p.name}
+                  </Link>
+                ))}
+              </div>
+            </Card>
+          ) : (
+            !show.iz &&
+            !sharedThanks && (
+              <Card className="flex flex-col items-center px-6 py-10 text-center lg:col-span-12">
+                <span className="text-3xl" aria-hidden>
+                  🌱
+                </span>
+                <p className="mt-3 font-display text-lg font-semibold tracking-tight">
+                  {asFriend ? "Profilin şu an sade" : `${first} profilini sade tutuyor`}
                 </p>
-              )}
-            </div>
-          </Card>
+                <p className="mt-1 max-w-sm text-sm text-muted-foreground">
+                  {asFriend
+                    ? "Arkadaşların yalnızca adını, unvanını ve durumunu görüyor. Dilersen Profilin'den birkaç şey aç."
+                    : "Burada paylaştığı bir şey yok ama bir merhaba her zaman iyi gelir."}
+                </p>
+                {!asFriend && (
+                  <Link
+                    href={`/sohbet?k=dm-${user.id}`}
+                    className="mt-4 flex h-9 items-center gap-2 rounded-full bg-primary/10 px-4 text-sm font-medium text-primary hover:bg-primary/15"
+                  >
+                    <MessageCircle className="size-4" /> {dative(first)} yaz
+                  </Link>
+                )}
+              </Card>
+            )
+          )
         ) : (
           <>
             <Card className="lg:col-span-7">
@@ -351,19 +462,19 @@ export function MemberView({ data }: { data: MemberData }) {
         )}
 
         {/* Teşekkür notları (modül kapalıysa yok) */}
-        {thanksOn && (
+        {sharedThanks && (
           <Card className="lg:col-span-12">
             <CardHeader
               title="Teşekkürler"
               icon={HandHeart}
-              action={viewer.id !== user.id ? <ThanksButton to={user} variant="soft" /> : undefined}
+              action={!own ? <ThanksButton to={user} variant="soft" /> : undefined}
             />
             <ThanksList user={user} />
           </Card>
         )}
 
         {/* İşlem geçmişinden: bu kişinin yaptıkları ve kişi kaydındaki değişiklikler (işlem geçmişi patrona özel) */}
-        {viewer.role === "OWNER" && (
+        {viewer.role === "OWNER" && !asFriend && (
           <Card className="lg:col-span-12">
             <CardHeader title="Son değişiklikler" icon={History} />
             <AuditMini
@@ -376,6 +487,18 @@ export function MemberView({ data }: { data: MemberData }) {
           </Card>
         )}
       </div>
+      {own && prefs && (
+        <ProfileSheet
+          open={editingProfile}
+          onClose={() => setEditingProfile(false)}
+          user={user}
+          prefs={prefs}
+          onSaved={(p) => {
+            setPrefs(p);
+            router.refresh();
+          }}
+        />
+      )}
       <Sheet open={editing} onClose={() => setEditing(false)} title="Kişiyi düzenle">
         {editing && (
           <MemberForm

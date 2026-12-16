@@ -39,6 +39,7 @@ export const VERB: Record<AuditAction, string> = {
   "member.viewEnd": "bakış modunu kapattı",
   "member.twoFactorOn": "iki adımlı girişi açtı",
   "member.twoFactorOff": "iki adımlı girişi kapattı",
+  "member.profile": "profilinde arkadaşlarına görünenleri güncelledi",
   "report.create": "rapor gönderdi",
   "report.approve": "raporu onayladı",
   "report.changes": "rapordan düzeltme istedi",
