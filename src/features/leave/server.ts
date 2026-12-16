@@ -16,6 +16,7 @@ import {
   type Actor,
   type Person,
 } from "./rules";
+import { foldTr } from "@/features/handbook/types";
 import {
   addDays,
   coversDay,
@@ -28,6 +29,9 @@ import {
   type LeaveKind,
   type LeavePart,
   type LeaveStatus,
+  kindOf,
+  rangeLabel,
+  STATUS_LABEL,
 } from "./types";
 
 /*
@@ -40,7 +44,7 @@ import {
 
 export { activePeople };
 
-type Store = { leaves: Leave[]; allowances: Record<string, number> };
+type Store = { leaves: Leave[]; allowances: Record<string, number>; v?: number };
 const g = globalThis as unknown as { __gunceLeaves?: Store };
 
 /** Gün sayımında kullanılan resmî tatiller: bu yıl ve gelecek yıl (izin yıl sonunu aşabilir) */
@@ -68,6 +72,12 @@ function seed(): Store {
     return localYmd(d);
   };
   const ago = (n: number) => addDays(today, -n);
+  // n gün önce; hafta sonuna denk gelirse önceki Cuma
+  const wk = (n: number) => {
+    let d = ago(n);
+    while ([0, 6].includes(new Date(`${d}T12:00:00`).getDay())) d = addDays(d, -1);
+    return d;
+  };
   const stamp = (day: string, h = 10) => `${day}T${String(h).padStart(2, "0")}:00:00.000Z`;
   const L = (
     id: string,
@@ -121,12 +131,51 @@ function seed(): Store {
       note: "Uzun hafta sonu yapmak istiyorum.",
       decisionNote: "Teslim haftası, bir sonraki haftaya alabilir miyiz?",
     }),
+    // Geçmiş aylar: Ekibin izinleri listesinde arama ve sayfalama anlamlı olsun
+    L("lv-h-1", "u-ahmet", "ANNUAL", wk(70), addDays(wk(70), 1), "APPROVED", { note: "Bayram sonrası iki gün." }),
+    L("lv-h-2", "u-ahmet", "EXCUSE", wk(150), wk(150), "APPROVED", { note: "Taşınıyorum." }),
+    L("lv-h-3", "u-elif", "ANNUAL", wk(95), addDays(wk(95), 2), "APPROVED", { decisionNote: "Keyfini çıkar ☀️" }),
+    L("lv-h-4", "u-elif", "SICK", wk(55), wk(55), "APPROVED", { decisionNote: "Geçmiş olsun." }),
+    L("lv-h-5", "u-elif", "EXCUSE", wk(130), wk(130), "APPROVED", { part: "PM", note: "Noter randevusu." }),
+    L("lv-h-6", "u-burak", "SICK", wk(80), wk(80), "APPROVED"),
+    L("lv-h-7", "u-burak", "EXCUSE", wk(25), wk(25), "APPROVED", { part: "AM", note: "Veli toplantısı." }),
+    L("lv-h-8", "u-burak", "UNPAID", wk(200), addDays(wk(200), 4), "APPROVED", { note: "Yurt dışı seyahati." }),
+    L("lv-h-9", "u-zeynep", "ANNUAL", wk(120), addDays(wk(120), 4), "APPROVED", { note: "Tatil 🌊" }),
+    L("lv-h-10", "u-zeynep", "EXCUSE", wk(60), wk(60), "REJECTED", {
+      note: "Kuzenimin düğünü.",
+      decisionNote: "Sunum günü; ertesi güne alabilir miyiz?",
+    }),
+    L("lv-h-11", "u-zeynep", "SICK", wk(33), wk(33), "APPROVED"),
+    L("lv-h-12", "u-can", "ANNUAL", wk(160), addDays(wk(160), 3), "APPROVED"),
+    L("lv-h-13", "u-can", "EXCUSE", wk(45), wk(45), "APPROVED", { note: "Askerlik şubesi." }),
+    L("lv-h-14", "u-can", "SICK", wk(100), wk(100), "APPROVED"),
+    L("lv-h-15", "u-selin", "ANNUAL", wk(140), addDays(wk(140), 2), "APPROVED"),
+    L("lv-h-16", "u-selin", "EXCUSE", wk(75), wk(75), "APPROVED", { part: "PM", note: "Diş hekimi." }),
+    L("lv-h-17", "u-selin", "ANNUAL", wk(18), wk(18), "CANCELLED", { note: "Planım değişti." }),
+    L("lv-h-18", "u-mgr", "ANNUAL", wk(110), addDays(wk(110), 2), "APPROVED", { decidedById: "u-owner" }),
+    L("lv-h-19", "u-mgr", "EXCUSE", wk(50), wk(50), "APPROVED", { decidedById: "u-owner", note: "Okul kaydı." }),
+    L("lv-h-20", "u-ahmet", "SICK", wk(5), wk(5), "APPROVED", { decisionNote: "Çabuk iyileş." }),
+    L("lv-h-21", "u-elif", "ANNUAL", wk(14), addDays(wk(14), 1), "REJECTED", {
+      note: "Uzun hafta sonu.",
+      decisionNote: "Sprint kapanışı o günlerde; bir sonraki haftaya alalım.",
+    }),
+    L("lv-h-22", "u-can", "UNPAID", wk(185), addDays(wk(185), 1), "APPROVED"),
   ];
   return { leaves, allowances: { "u-burak": 20, "u-mgr": 20 } };
 }
 
+/** Örnek verinin sürümü: artınca çalışan sunucudaki bellek eksik örnek kayıtlarla tamamlanır (yazılanlar korunur) */
+const SEED_V = 2;
+
 function memory(): Store {
-  return (g.__gunceLeaves ??= seed());
+  const s = g.__gunceLeaves;
+  if (!s) return (g.__gunceLeaves = { ...seed(), v: SEED_V });
+  if (s.v !== SEED_V) {
+    const have = new Set(s.leaves.map((l) => l.id));
+    s.leaves.push(...seed().leaves.filter((l) => !have.has(l.id)));
+    s.v = SEED_V;
+  }
+  return s;
 }
 
 /* ─── Satır dönüşümü (veritabanı) ───────────────────────── */
@@ -292,17 +341,22 @@ export async function scopedLeaves(viewer: Actor, year: number) {
   const visible = all.filter((l) => canSeeLeave(l, viewer, people));
   const mineOrTeam = visiblePeople(viewer, people);
   // Kumbaralar: kendi + karar verebildiği / görebildiği kişiler (çalışan yalnızca kendisininkini)
-  const piggyPeople =
+  // Patronun kumbarası yok: izni dilekçeye bağlı değil
+  const piggyPeople = (
     viewer.role === "EMPLOYEE"
       ? people.filter((p) => p.id === viewer.id)
-      : mineOrTeam.filter((p) => canSeeLeave({ userId: p.id }, viewer, people));
+      : mineOrTeam.filter((p) => canSeeLeave({ userId: p.id }, viewer, people))
+  ).filter((p) => p.role !== "OWNER");
   // Hitap: önce kişinin şube müdürü, yoksa patron
   const approvers = approversOf(viewer.id, people).map((id) => people.find((p) => p.id === id)!);
   const approver = approvers.find((p) => p.role === "MANAGER") ?? approvers[0];
   return {
     approverName: approver?.name ?? null,
     people: mineOrTeam,
-    leaves: visible.sort((a, b) => b.start.localeCompare(a.start) || b.createdAt.localeCompare(a.createdAt)),
+    // Tarayıcıya yalnızca kendi dilekçeleri + karar bekleyenler gider; ekibin geçmişi sayfa sayfa (teamLeaves)
+    leaves: visible
+      .filter((l) => l.userId === viewer.id || canDecide(l, viewer, people))
+      .sort((a, b) => b.start.localeCompare(a.start) || b.createdAt.localeCompare(a.createdAt)),
     pending: visible.filter((l) => canDecide(l, viewer, people)).sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
     piggies: piggyPeople.map((p) => ({
       userId: p.id,
@@ -311,6 +365,50 @@ export async function scopedLeaves(viewer: Actor, year: number) {
     })),
     /** Çalışan için şube arkadaşlarının yalnızca "izinde" bilgisi (bu ay ± 2 ay) */
     away: await awayBetween(viewer, addDays(`${year}-01-01`, -31), addDays(`${year}-12-31`, 31)),
+  };
+}
+
+/* ─── Ekibin izinleri: sunucuda aranır, sayfa sayfa gelir ─── */
+
+export const TEAM_PAGE = 10;
+export type TeamStatus = "ALL" | "PENDING" | "APPROVED" | "REJECTED";
+/** Listede bir satır: dilekçe + kişinin ve karar verenin adı */
+export type TeamLeave = Leave & { who: string; decider?: string };
+
+/**
+ * Bakanın görebildiği, kendisine ait olmayan ve karar bekleyenler bölümünde zaten durmayan dilekçeler.
+ * Arama: kişi adı, tür ("yıllık", "sağlık"), durum, tarih ("ekim"); Türkçe harf farkı gözetilmez.
+ */
+export async function teamLeaves(
+  viewer: Actor,
+  { q = "", status = "ALL", offset = 0 }: { q?: string; status?: TeamStatus; offset?: number } = {},
+): Promise<{ rows: TeamLeave[]; total: number; all: number }> {
+  if (viewer.role === "EMPLOYEE") return { rows: [], total: 0, all: 0 };
+  const [list, people] = await Promise.all([listLeaves(), activePeople()]);
+  const name = (id?: string) => (id ? (people.find((p) => p.id === id)?.name ?? "") : "");
+  const base = list.filter(
+    (l) => l.userId !== viewer.id && canSeeLeave(l, viewer, people) && !canDecide(l, viewer, people),
+  );
+  const needle = foldTr(q.trim());
+  const hit = (l: Leave) => {
+    if (status !== "ALL" && l.status !== status) return false;
+    if (!needle) return true;
+    const k = kindOf(l.kind);
+    return foldTr([name(l.userId), k.label, k.short, STATUS_LABEL[l.status], rangeLabel(l)].join(" ")).includes(needle);
+  };
+  const found = base
+    .filter(hit)
+    .sort(
+      (a, b) => b.start.localeCompare(a.start) || b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id),
+    );
+  return {
+    rows: found.slice(offset, offset + TEAM_PAGE).map((l) => ({
+      ...l,
+      who: name(l.userId),
+      decider: l.decidedById && l.decidedById !== l.userId ? name(l.decidedById) : undefined,
+    })),
+    total: found.length,
+    all: base.length,
   };
 }
 

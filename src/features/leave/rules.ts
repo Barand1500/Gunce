@@ -48,10 +48,12 @@ export function approversOf(userId: string, people: Person[]): string[] {
     .map((p) => p.id);
 }
 
-/** Yıllık izin hakkını değiştirebilir mi: patron herkesin, müdür şubesindeki çalışanların */
+/** Yıllık izin hakkını değiştirebilir mi: patron herkesin (patronlar hariç), müdür şubesindeki çalışanların */
 export function canSetAllowance(userId: string, a: Actor, people: Person[]): boolean {
-  if (a.role === "OWNER") return true;
   const p = people.find((x) => x.id === userId);
+  // Patronun kumbarası yok
+  if (p?.role === "OWNER") return false;
+  if (a.role === "OWNER") return true;
   return a.role === "MANAGER" && !!p && p.role === "EMPLOYEE" && p.branchId === a.branchId;
 }
 

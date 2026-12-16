@@ -6,7 +6,17 @@ import { z } from "zod";
 import { getSession, viewOnlyBlock } from "@/server/auth/session";
 import { getModules } from "@/server/modules";
 import { approversOf, canDecide, canSeeLeave, canSetAllowance } from "./rules";
-import { activePeople, findLeave, holidays, listLeaves, notify, upsertLeave, writeAllowance } from "./server";
+import {
+  activePeople,
+  findLeave,
+  holidays,
+  listLeaves,
+  notify,
+  teamLeaves,
+  upsertLeave,
+  writeAllowance,
+  type TeamLeave,
+} from "./server";
 import {
   addDays,
   daysLabel,
@@ -62,6 +72,8 @@ export async function requestLeave(input: unknown): Promise<{ ok: true; leave: L
   const parsed = requestSchema.safeParse(input);
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Geçersiz dilekçe");
   const v = parsed.data;
+  // Patron izin dilekçesi vermez: kimseye sormadan izin yapar, takvimine eklemesi yeter
+  if (a.user.role === "OWNER") return fail("Patronun izni dilekçeye bağlı değil; takvimine eklemen yeterli 🙂");
   const end = v.part === "FULL" ? v.end : v.start;
   if (end < v.start) return fail("Bitiş, başlangıçtan önce olamaz");
   if (spanDays(v.start, end) > MAX_SPAN) return fail("Tek dilekçe en fazla iki ay sürebilir");
@@ -111,6 +123,26 @@ export async function requestLeave(input: unknown): Promise<{ ok: true; leave: L
   });
   refresh();
   return { ok: true, leave };
+}
+
+/* ─── Ekibin izinleri: arama + sayfa ───────────────────── */
+
+const pageSchema = z.object({
+  q: z.string().max(60).optional(),
+  status: z.enum(["ALL", "PENDING", "APPROVED", "REJECTED"]).optional(),
+  offset: z.number().int().min(0).max(10_000).optional(),
+});
+
+/** Okuma: bakış modunda da çalışır. Kapsam sunucuda (teamLeaves) süzülür. */
+export async function loadTeamLeaves(
+  input: unknown,
+): Promise<{ ok: true; rows: TeamLeave[]; total: number; all: number } | Fail> {
+  const s = await getSession();
+  if (!s) return fail("Oturum bulunamadı");
+  if (!(await getModules()).izinler) return fail("İzinler modülü kapalı");
+  const parsed = pageSchema.safeParse(input);
+  if (!parsed.success) return fail("Geçersiz istek");
+  return { ok: true, ...(await teamLeaves(s.user, parsed.data)) };
 }
 
 /* ─── Geri çek (karar verilmeden ya da başlamamış onaylı izin) ─── */

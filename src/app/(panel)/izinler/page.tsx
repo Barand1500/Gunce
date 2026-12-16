@@ -23,5 +23,6 @@ export default function LeavesPage({ searchParams }: { searchParams: Promise<Sea
 async function Gate({ searchParams }: { searchParams: Promise<Search> }) {
   await requireModule("izinler");
   const sp = await searchParams;
-  return <LeavesView data={await getLeaves()} initialId={typeof sp.dilekce === "string" ? sp.dilekce : undefined} />;
+  const id = typeof sp.dilekce === "string" ? sp.dilekce : undefined;
+  return <LeavesView data={await getLeaves(id)} initialId={id} />;
 }

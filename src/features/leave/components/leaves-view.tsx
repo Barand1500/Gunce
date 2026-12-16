@@ -4,7 +4,6 @@ import { AnimatePresence, motion } from "motion/react";
 import { Check, Layers, PenLine, Undo2, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { useModule } from "@/components/shell/shell-context";
@@ -16,9 +15,11 @@ import { useWorkspace } from "@/stores/workspace";
 import { cancelLeave, decideLeave, requestLeave, setAllowance } from "../actions";
 import { daysLabel, kindOf, rangeLabel, type Leave } from "../types";
 import { AwayStrip } from "./away-strip";
-import { LeaveStamp, Petition } from "./petition";
+import { Petition } from "./petition";
 import { MyPiggy, TeamPiggies, type Piggy } from "./piggy";
 import { RequestSheet } from "./request-sheet";
+import { TeamLeaves, LeaveRow } from "./team-leaves";
+import type { TeamLeave } from "../server";
 
 const QUICK = ["O hafta teslim var", "Bir hafta sonrasına alabilir miyiz?", "Konuşalım"];
 
@@ -103,23 +104,39 @@ export function LeavesView({ data, initialId }: { data: LeavesData; initialId?: 
   const [piggies, setPiggies] = useState<Piggy[]>(data.piggies);
   const [away, setAway] = useState(data.away);
   const [writing, setWriting] = useState(false);
+  /** Bu oturumda karar verilenler: Ekibin izinleri listesinin en üstüne iner */
+  const [decided, setDecided] = useState<TeamLeave[]>([]);
+  /** Açık kâğıt: kendi dilekçem (id) ya da ekipten bir satır (adlarıyla birlikte) */
   const [openId, setOpenId] = useState<string | null>(
     initialId && data.leaves.some((l) => l.id === initialId) && !data.pending.some((l) => l.id === initialId)
       ? initialId
       : null,
   );
+  const [openRow, setOpenRow] = useState<TeamLeave | null>(data.linked);
 
   const me = data.viewer;
   const decider = me.role !== "EMPLOYEE";
+  // Patron dilekçe vermez, kumbarası da yok: istediği zaman izin yapar
+  const canRequest = me.role !== "OWNER";
   const person = (id: string) => data.people.find((p) => p.id === id);
   const nameOf = (id?: string) => (id ? (person(id)?.name ?? data.names[id] ?? "") : "");
   const myPiggy = piggies.find((p) => p.userId === me.id) ?? null;
   const mine = leaves.filter((l) => l.userId === me.id);
-  const others = leaves.filter((l) => l.userId !== me.id && !pendingIds.includes(l.id));
   const pending = pendingIds.map((id) => leaves.find((l) => l.id === id)).filter((l): l is Leave => !!l);
   const waiting = pending.filter((l) => l.status === "PENDING").length;
   const todayAway = away.filter((a) => !a.pending && a.start <= data.today && a.end >= data.today);
-  const opened = leaves.find((l) => l.id === openId) ?? null;
+  const ownOpened = leaves.find((l) => l.id === openId) ?? null;
+  const opened: TeamLeave | null = ownOpened
+    ? {
+        ...ownOpened,
+        who: nameOf(ownOpened.userId),
+        decider: ownOpened.decidedById !== ownOpened.userId ? nameOf(ownOpened.decidedById) || undefined : undefined,
+      }
+    : openRow;
+  const closeOpened = () => {
+    setOpenId(null);
+    setOpenRow(null);
+  };
 
   // Bildirimden gelinen dilekçe: karar bekleyenlerdeyse oraya kaydır, değilse kâğıdı aç
   const scrolled = useRef(false);
@@ -175,7 +192,11 @@ export function LeavesView({ data, initialId }: { data: LeavesData; initialId?: 
       decision === "APPROVED" ? "success" : "info",
     );
     // Damga vurulduktan biraz sonra kâğıt "Ekibin izinleri"ne iner
-    setTimeout(() => setPendingIds((ids) => ids.filter((x) => x !== l.id)), 2600);
+    const row: TeamLeave = { ...r.leave, who: nameOf(l.userId), decider: me.name };
+    setTimeout(() => {
+      setPendingIds((ids) => ids.filter((x) => x !== l.id));
+      setDecided((d) => [row, ...d.filter((x) => x.id !== row.id)]);
+    }, 2600);
     return true;
   };
 
@@ -283,7 +304,7 @@ export function LeavesView({ data, initialId }: { data: LeavesData; initialId?: 
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">{subtitle.filter(Boolean).join(" · ")}</p>
         </div>
-        {!ro && (
+        {!ro && canRequest && (
           <Button onClick={() => setWriting(true)} className="self-start sm:self-auto">
             <PenLine /> Dilekçe yaz
           </Button>
@@ -339,41 +360,28 @@ export function LeavesView({ data, initialId }: { data: LeavesData; initialId?: 
 
           <AwayStrip away={away} today={data.today} people={data.people} holidays={data.holidays} viewerId={me.id} />
 
-          {/* Kendi dilekçelerim */}
-          <section aria-labelledby="benim-baslik">
-            <h2 id="benim-baslik" className="font-display text-lg font-semibold tracking-tight">
-              Dilekçelerin
-            </h2>
-            {mine.length ? (
-              <ul className="mt-2 divide-y divide-border/70">
-                {mine.map((l) => (
-                  <LeaveRow key={l.id} l={l} onOpen={() => setOpenId(l.id)} />
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-2 text-sm text-muted-foreground">
-                Henüz dilekçen yok. Dinlenmek de işin parçası; sağdaki kumbara seni bekliyor.
-              </p>
-            )}
-          </section>
-
-          {/* Ekibin izinleri (patron / müdür) */}
-          {decider && (
-            <section aria-labelledby="ekip-baslik">
-              <h2 id="ekip-baslik" className="font-display text-lg font-semibold tracking-tight">
-                Ekibin izinleri
+          {/* Kendi dilekçelerim (patron dilekçe vermez) */}
+          {canRequest && (
+            <section aria-labelledby="benim-baslik">
+              <h2 id="benim-baslik" className="font-display text-lg font-semibold tracking-tight">
+                Dilekçelerin
               </h2>
-              {others.length ? (
+              {mine.length ? (
                 <ul className="mt-2 divide-y divide-border/70">
-                  {others.map((l) => (
-                    <LeaveRow key={l.id} l={l} who={nameOf(l.userId)} onOpen={() => setOpenId(l.id)} />
+                  {mine.map((l) => (
+                    <LeaveRow key={l.id} l={l} onOpen={() => setOpenId(l.id)} />
                   ))}
                 </ul>
               ) : (
-                <p className="mt-2 text-sm text-muted-foreground">Ekipten henüz dilekçe gelmedi.</p>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Henüz dilekçen yok. Dinlenmek de işin parçası; sağdaki kumbara seni bekliyor.
+                </p>
               )}
             </section>
           )}
+
+          {/* Ekibin izinleri (patron / müdür): sunucuda aranır, sayfa sayfa gelir */}
+          {decider && <TeamLeaves initial={data.team} fresh={decided} onOpen={setOpenRow} />}
         </div>
 
         <aside className={cn("space-y-10 lg:sticky lg:top-24 lg:self-start", !decider && "max-lg:-order-1")}>
@@ -388,26 +396,23 @@ export function LeavesView({ data, initialId }: { data: LeavesData; initialId?: 
         </aside>
       </div>
 
-      <RequestSheet
-        open={writing}
-        onClose={() => setWriting(false)}
-        today={data.today}
-        name={me.name}
-        to={data.approverName ?? (me.role === "OWNER" ? "" : null)}
-        piggy={myPiggy}
-        holidays={data.holidays}
-        onSend={send}
-      />
+      {canRequest && (
+        <RequestSheet
+          open={writing}
+          onClose={() => setWriting(false)}
+          today={data.today}
+          name={me.name}
+          to={data.approverName ?? (me.role === "OWNER" ? "" : null)}
+          piggy={myPiggy}
+          holidays={data.holidays}
+          onSend={send}
+        />
+      )}
 
-      <Sheet open={!!opened} onClose={() => setOpenId(null)} title="Dilekçe">
+      <Sheet open={!!opened} onClose={closeOpened} title="Dilekçe">
         {opened && (
           <div className="px-5 pb-6">
-            <Petition
-              leave={opened}
-              name={nameOf(opened.userId)}
-              to={to(opened)}
-              decidedBy={opened.decidedById !== opened.userId ? nameOf(opened.decidedById) : undefined}
-            >
+            <Petition leave={opened} name={opened.who} to={opened.decider ?? to(opened)} decidedBy={opened.decider}>
               {canCancel(opened) && (
                 <div className="flex justify-end">
                   <Button
@@ -415,7 +420,7 @@ export function LeavesView({ data, initialId }: { data: LeavesData; initialId?: 
                     size="sm"
                     onClick={async () => {
                       await cancel(opened);
-                      setOpenId(null);
+                      closeOpened();
                     }}
                   >
                     <Undo2 /> Geri çek
@@ -427,40 +432,5 @@ export function LeavesView({ data, initialId }: { data: LeavesData; initialId?: 
         )}
       </Sheet>
     </div>
-  );
-}
-
-/** Kısa satır: tür, günler, durum damgası. Dokununca kâğıt açılır. */
-function LeaveRow({ l, who, onOpen }: { l: Leave; who?: string; onOpen: () => void }) {
-  const k = kindOf(l.kind);
-  return (
-    <li>
-      <button
-        type="button"
-        onClick={onOpen}
-        className={cn(
-          "-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-xl px-2 py-3 text-left transition-colors hover:bg-muted/50",
-          l.status === "CANCELLED" && "opacity-60",
-        )}
-      >
-        {who ? (
-          <Avatar name={who} size="sm" />
-        ) : (
-          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-muted text-base" aria-hidden>
-            {k.emoji}
-          </span>
-        )}
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-medium">
-            {who ? `${who} · ` : ""}
-            {rangeLabel(l)}
-          </span>
-          <span className="block truncate text-xs text-muted-foreground">
-            {k.label} · {daysLabel(l.days)}
-          </span>
-        </span>
-        <LeaveStamp status={l.status} className="shrink-0 text-[10px]" />
-      </button>
-    </li>
   );
 }
