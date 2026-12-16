@@ -16,6 +16,7 @@ export const MODULE_IDS = [
   "mola",
   "dosyalar",
   "harcamalar",
+  "elkitabi",
   "surumler",
   "ozet",
   "tesekkur",
@@ -51,6 +52,7 @@ const ROUTE_MODULE: Record<string, ModuleId> = {
   "/mola": "mola",
   "/dosyalar": "dosyalar",
   "/harcamalar": "harcamalar",
+  "/el-kitabi": "elkitabi",
   "/surumler": "surumler",
 };
 

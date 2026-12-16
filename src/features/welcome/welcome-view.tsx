@@ -10,6 +10,7 @@ import { GunceLogo } from "@/components/brand/gunce-logo";
 import { useIntroReady, useMounted } from "@/components/brand/intro";
 import { Button } from "@/components/ui/button";
 import { saveProfile } from "@/features/account/actions";
+import { welcomeNext } from "@/features/handbook/actions";
 import { nameFromEmail, useLastEmail, useWelcomePerson } from "@/features/auth/client";
 import { Valley } from "@/features/auth/components/valley";
 import { Mascot, type Mood } from "@/features/tour/mascot";
@@ -59,13 +60,14 @@ export function WelcomeView() {
     void useProfile.persist.rehydrate();
   }, []);
 
-  const finish = (tour: boolean) => {
+  const finish = async (tour: boolean) => {
     try {
       localStorage.setItem(WELCOME_DONE_KEY, "1");
       if (tour) localStorage.removeItem(TOUR_DONE_KEY);
       else localStorage.setItem(TOUR_DONE_KEY, "1");
     } catch {}
-    router.push("/panel");
+    // Rehber panelde anlatılır; rehber istemeyen, el kitabındaki yeni gelen rotasına geçer (bitmemişse)
+    router.push(tour ? "/panel" : await welcomeNext().catch(() => "/panel"));
   };
 
   return (

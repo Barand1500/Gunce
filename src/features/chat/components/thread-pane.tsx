@@ -8,6 +8,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useViewOnly } from "@/components/shell/view-as";
 import { MarkDecisionSheet } from "@/features/decisions/components/mark-sheet";
 import { WaxSeal } from "@/features/decisions/components/wax-seal";
+import { AddToHandbookButton } from "@/features/handbook/components/add-rule-sheet";
 import { useDecisions, useDecisionStore } from "@/features/decisions/store";
 import type { Decision } from "@/features/decisions/types";
 import { QueuedBubble, QuietTag } from "@/features/quiet/components";
@@ -640,6 +641,11 @@ function Bubble({
           ) : (
             <span className="font-medium text-[var(--seal)] dark:text-[var(--seal-ink)]">Karar</span>
           )}
+          <AddToHandbookButton
+            decision={decision}
+            compact
+            className="lg:opacity-0 lg:group-hover/msg:opacity-100 lg:focus-visible:opacity-100"
+          />
           {canUnmark(decision) && (
             <button
               type="button"

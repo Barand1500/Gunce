@@ -281,3 +281,82 @@ model ExpenseMonth {
 
   @@map("expense_month")
 }
+
+/// El kitabı: bölümler (Hoş geldin, Nasıl çalışırız…)
+model HandbookSection {
+  id    String @id @db.VarChar(64)
+  title String @db.VarChar(40)
+  emoji String @db.VarChar(16)
+  order Int
+
+  @@map("handbook_section")
+}
+
+/// El kitabı sayfası: son hâli burada, her kayıt ayrıca handbook_version'a yazılır
+model HandbookPage {
+  id              String    @id @db.VarChar(64)
+  sectionId       String    @db.VarChar(64)
+  title           String    @db.VarChar(80)
+  order           Int
+  body            String    @db.MediumText
+  version         Int
+  ownerId         String?   @db.VarChar(36)
+  required        Boolean   @default(false)
+  signEpoch       Int       @default(1)
+  onboarding      Boolean   @default(false)
+  onboardingOrder Int       @default(0)
+  reviewedAt      DateTime
+  reviewedById    String?   @db.VarChar(36)
+  staleNotifiedAt DateTime?
+  refs            Json?
+  createdAt       DateTime  @default(now())
+  createdById     String    @db.VarChar(36)
+  updatedAt       DateTime
+  updatedById     String    @db.VarChar(36)
+  archived        Boolean   @default(false)
+
+  @@index([sectionId])
+  @@map("handbook_page")
+}
+
+/// Sayfanın her sürümü (geçmiş ve geri alma; "ne değişti" karşılaştırması)
+model HandbookVersion {
+  id        String   @id @db.VarChar(36)
+  pageId    String   @db.VarChar(64)
+  n         Int
+  title     String   @db.VarChar(80)
+  body      String   @db.MediumText
+  note      String?  @db.VarChar(140)
+  kind      String   @db.VarChar(12)
+  important Boolean  @default(false)
+  authorId  String   @db.VarChar(36)
+  createdAt DateTime @default(now())
+
+  @@unique([pageId, n])
+  @@index([createdAt])
+  @@map("handbook_version")
+}
+
+/// Kişinin sayfada en son okuduğu sürüm (fosfor buradan hesaplanır)
+model HandbookRead {
+  pageId  String   @db.VarChar(64)
+  userId  String   @db.VarChar(36)
+  version Int
+  at      DateTime
+
+  @@id([pageId, userId])
+  @@index([userId])
+  @@map("handbook_read")
+}
+
+/// "Okudum" imzası: imza dönemi başına bir kez
+model HandbookSignature {
+  pageId String   @db.VarChar(64)
+  userId String   @db.VarChar(36)
+  epoch  Int
+  at     DateTime
+
+  @@id([pageId, userId, epoch])
+  @@index([userId])
+  @@map("handbook_signature")
+}

@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   CalendarClock,
   CreditCard,
   File,
@@ -64,11 +65,21 @@ export const VERB: Record<AuditAction, string> = {
   "card.update": "şirket kartını güncelledi",
   "expense.monthClose": "ayın zarfını kapattı",
   "expense.monthReopen": "ayın zarfını yeniden açtı",
+  "handbook.create": "el kitabına sayfa ekledi",
+  "handbook.update": "el kitabı sayfasını düzenledi",
+  "handbook.restore": "el kitabı sayfasını eski sürümüne döndürdü",
+  "handbook.delete": "el kitabı sayfasını kaldırdı",
+  "handbook.require": "sayfanın okunma zorunluluğunu değiştirdi",
+  "handbook.resign": "sayfanın imzalarını yeniledi",
+  "handbook.owner": "sayfanın sorumlusunu değiştirdi",
+  "handbook.review": "sayfayı gözden geçirdi",
+  "handbook.decision": "bir kararı el kitabına ekledi",
+  "handbook.route": "yeni gelen rotasını düzenledi",
 };
 
 /** Filtre grupları (klasör, dosya grubuna girer) */
 export type AuditGroup =
-  "task" | "project" | "member" | "report" | "schedule" | "file" | "settings" | "meet" | "expense";
+  "task" | "project" | "member" | "report" | "schedule" | "file" | "settings" | "meet" | "expense" | "handbook";
 export const GROUP_OF: Record<AuditEntityType, AuditGroup> = {
   task: "task",
   project: "project",
@@ -82,6 +93,7 @@ export const GROUP_OF: Record<AuditEntityType, AuditGroup> = {
   release: "project",
   expense: "expense",
   card: "expense",
+  handbook: "handbook",
 };
 export const GROUPS: { id: AuditGroup; label: string }[] = [
   { id: "task", label: "Görev" },
@@ -93,6 +105,7 @@ export const GROUPS: { id: AuditGroup; label: string }[] = [
   { id: "settings", label: "Ayar" },
   { id: "meet", label: "Toplantı" },
   { id: "expense", label: "Harcama" },
+  { id: "handbook", label: "El kitabı" },
 ];
 
 export const ICON: Record<AuditEntityType, LucideIcon> = {
@@ -108,6 +121,7 @@ export const ICON: Record<AuditEntityType, LucideIcon> = {
   release: Rocket,
   expense: Receipt,
   card: CreditCard,
+  handbook: BookOpen,
 };
 
 /** Silme/çıkarma kırmızı, onay yeşil, düzeltme sarı, diğerleri nötr */

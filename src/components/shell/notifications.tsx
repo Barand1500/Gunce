@@ -17,6 +17,7 @@ import {
   RotateCcw,
   ShieldAlert,
   Wallet,
+  BookOpen,
   X,
 } from "lucide-react";
 import Link from "next/link";
@@ -45,6 +46,7 @@ const ICON = {
   REQUEST: MailQuestion,
   CALENDAR: CalendarDays,
   EXPENSE: Wallet,
+  HANDBOOK: BookOpen,
 };
 const TONE = {
   COMMENT: "bg-info/12 text-info",
@@ -57,6 +59,7 @@ const TONE = {
   REQUEST: "bg-info/12 text-info",
   CALENDAR: "bg-chart-1/14 text-chart-1",
   EXPENSE: "bg-chart-4/14 text-chart-4",
+  HANDBOOK: "bg-chart-2/14 text-chart-2",
 };
 
 /** Sunucu bildirimleri + bakan kişiye gelen teşekkür notları */

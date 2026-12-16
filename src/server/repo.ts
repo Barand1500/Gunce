@@ -7,7 +7,21 @@ import { securityNotifications } from "./auth/security";
 import { getCurrentUser, getSession, requireRole } from "./auth/session";
 import { branches as mockBranches, buildMockData, mockDecisions } from "./mock/data";
 import { getPayday, listEvents } from "@/features/calendar/server";
-import { scopedExpenses, toView } from "@/features/expenses/server";
+import { activePeople, scopedExpenses, toView } from "@/features/expenses/server";
+import { changedUnits as hbChangedUnits } from "@/features/handbook/markup";
+import { canManage as hbCanManage, reportPeople as hbReportPeople } from "@/features/handbook/rules";
+import {
+  getStaleMonths as hbGetStaleMonths,
+  getVersion as hbGetVersion,
+  listPages as hbListPages,
+  listSections as hbListSections,
+  listSignatures as hbListSignatures,
+  notify as hbNotify,
+  readsOf as hbReadsOf,
+  recentVersions as hbRecentVersions,
+  writePage as hbWritePage,
+} from "@/features/handbook/server";
+import { agoMonths as hbAgoMonths, isStale as hbIsStale } from "@/features/handbook/types";
 import { isMonth, localYmd, monthOf } from "@/features/expenses/types";
 import { hoursFor } from "@/features/quiet/server";
 import { heatFor } from "./mock/heat";
@@ -478,3 +492,115 @@ export async function getExpenses(month?: string) {
 }
 
 export type ExpensesData = Awaited<ReturnType<typeof getExpenses>>;
+
+/**
+ * El kitabı: bölümler, sayfalar (son hâlleri), kişinin okuma / imza durumu ve son okumasından beri değişen
+ * birimler (fosfor). İmza raporu yalnızca patron ve müdüre (müdüre kendi şubesi). Tozlanan sayfaların
+ * sorumlusuna, gözden geçirme dönemi başına bir kez hatırlatma gider.
+ */
+export async function getHandbook() {
+  const d = await load();
+  const { viewer, scope } = d;
+  const [sections, pages, reads, signatures, staleMonths, recent, people] = await Promise.all([
+    hbListSections(),
+    hbListPages(),
+    hbReadsOf(viewer.id),
+    hbListSignatures(hbCanManage(viewer) ? {} : { userId: viewer.id }),
+    hbGetStaleMonths(),
+    hbRecentVersions(10),
+    activePeople(),
+  ]);
+  const secOrder = new Map(sections.map((s) => [s.id, s.order]));
+  const sorted = pages
+    .filter((p) => secOrder.has(p.sectionId))
+    .sort((a, b) => secOrder.get(a.sectionId)! - secOrder.get(b.sectionId)! || a.order - b.order);
+
+  // Tozlanma hatırlatması (sorumluya, dönem başına bir kez)
+  for (const p of sorted) {
+    if (p.ownerId && !p.staleNotifiedAt && hbIsStale(p.reviewedAt, staleMonths, d.now)) {
+      p.staleNotifiedAt = new Date(d.now).toISOString();
+      await hbWritePage(p);
+      await hbNotify([p.ownerId], {
+        title: `“${p.title}” tozlanıyor`,
+        body: `${hbAgoMonths(p.reviewedAt, d.now)} gözden geçirildi. Hâlâ doğru mu? Bir bak, “Gözden geçirdim” de.`,
+        href: `/el-kitabi?sayfa=${encodeURIComponent(p.id)}`,
+      });
+    }
+  }
+
+  const readOf = new Map(reads.map((r) => [r.pageId, r.version]));
+  const views = await Promise.all(
+    sorted.map(async (p) => {
+      const readVersion = readOf.get(p.id) ?? 0;
+      let fresh: { changed: number[]; removed: number; since: number } | undefined;
+      if (readVersion > 0 && readVersion < p.version) {
+        const old = await hbGetVersion(p.id, readVersion);
+        if (old) fresh = { ...hbChangedUnits(old.body, p.body), since: readVersion };
+      }
+      const mine = signatures.filter((s) => s.pageId === p.id && s.userId === viewer.id);
+      const refs = Object.fromEntries(
+        Object.entries(p.refs).map(([id, r]) => {
+          const member = !r.threadId || !r.memberIds || r.memberIds.includes(viewer.id);
+          return [
+            id,
+            {
+              authorId: r.authorId,
+              decidedAt: r.decidedAt,
+              href: r.threadId && member ? `/sohbet?k=${encodeURIComponent(r.threadId)}${r.messageId ? `&m=${encodeURIComponent(r.messageId)}` : ""}` : undefined,
+              private: !!r.threadId && !member,
+            },
+          ];
+        }),
+      );
+      const { staleNotifiedAt: _s, archived: _a, refs: _r, ...rest } = p;
+      void _s;
+      void _a;
+      void _r;
+      return {
+        ...rest,
+        refs,
+        readVersion,
+        fresh,
+        signedAt: mine.find((s) => s.epoch === p.signEpoch)?.at,
+        signedBefore: mine.some((s) => s.epoch < p.signEpoch),
+        stale: hbIsStale(p.reviewedAt, staleMonths, d.now),
+      };
+    }),
+  );
+
+  const manage = hbCanManage(viewer) && !scope.viewOnly;
+  const visible = hbReportPeople(viewer, people);
+  const signReport = manage
+    ? Object.fromEntries(
+        sorted
+          .filter((p) => p.required)
+          .map((p) => [
+            p.id,
+            visible.map((x) => ({
+              userId: x.id,
+              at: signatures.find((s) => s.pageId === p.id && s.userId === x.id && s.epoch === p.signEpoch)?.at,
+              before: signatures.some((s) => s.pageId === p.id && s.userId === x.id && s.epoch < p.signEpoch),
+            })),
+          ]),
+      )
+    : null;
+
+  const live = new Set(sorted.map((p) => p.id));
+  return {
+    now: d.now,
+    viewer: { id: viewer.id, name: viewer.name, role: viewer.role, branchId: viewer.branchId },
+    viewOnly: scope.viewOnly,
+    staleMonths,
+    /** Kişi rehberi (ad, unvan, avatar herkese açık); sorumlu seçicide yalnızca etkin kişiler */
+    people: d.users.map(({ id, name, title, avatar, role }) => ({ id, name, title, avatar, role, active: people.some((p) => p.id === id) })),
+    sections,
+    pages: views,
+    recent: recent
+      .filter((v) => live.has(v.pageId))
+      .map(({ pageId, n, authorId, createdAt, note, kind, title }) => ({ pageId, n, authorId, createdAt, note, kind, title })),
+    signReport,
+  };
+}
+
+export type HandbookData = Awaited<ReturnType<typeof getHandbook>>;
+export type HandbookPageView = HandbookData["pages"][number];

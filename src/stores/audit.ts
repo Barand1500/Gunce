@@ -22,7 +22,8 @@ export type AuditEntityType =
   | "meet"
   | "release"
   | "expense"
-  | "card";
+  | "card"
+  | "handbook";
 
 export type AuditAction =
   | "task.create"
@@ -70,7 +71,17 @@ export type AuditAction =
   | "card.create"
   | "card.update"
   | "expense.monthClose"
-  | "expense.monthReopen";
+  | "expense.monthReopen"
+  | "handbook.create"
+  | "handbook.update"
+  | "handbook.restore"
+  | "handbook.delete"
+  | "handbook.require"
+  | "handbook.resign"
+  | "handbook.owner"
+  | "handbook.review"
+  | "handbook.decision"
+  | "handbook.route"
 
 export type AuditEntry = {
   id: string;

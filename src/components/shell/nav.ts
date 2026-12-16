@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   CalendarRange,
   FolderKanban,
   FolderOpen,
@@ -59,6 +60,7 @@ export const NAV: NavItem[] = [
   { href: "/canli", desc: "Şu an kim, hangi ekranda?", label: "Canlı takip", short: "Canlı", icon: RadioTower, screen: "canli", group: "team", roles: ["OWNER", "MANAGER"] },
   { href: "/mola", desc: "Biraz nefes al.", label: "Mola odası", short: "Mola", icon: Gamepad2, screen: "mola", group: "team" },
   { href: "/dosyalar", desc: "Raporlardan ve projelerden gelen her şey, tek yerde.", label: "Dosyalar", icon: FolderOpen, screen: "dosyalar", group: "archive" },
+  { href: "/el-kitabi", desc: "Burada işler nasıl yürür? Herkes yazar, herkes okur.", label: "El kitabı", icon: BookOpen, screen: "elkitabi", group: "archive" },
   { href: "/harcamalar", desc: "Şirket kartları, cepten masraflar ve ay sonu zarfı.", descFor: { EMPLOYEE: "Kartın, masrafların ve fişlerin." }, label: "Harcamalar", icon: Wallet, screen: "harcamalar", group: "archive" },
   { href: "/surumler", desc: "Biten işler, müşterinin anlayacağı dille.", label: "Sürüm notları", short: "Sürümler", icon: Rocket, screen: "surumler", group: "archive" },
   { href: "/ayarlar", desc: "Günce'nin ayarları. Yalnızca patron görür.", label: "Ayarlar", icon: Settings2, screen: "ayarlar", group: "system", roles: ["OWNER"] },

@@ -12,6 +12,7 @@ import type { User } from "@/server/types";
 import { useWorkspace } from "@/stores/workspace";
 import { useDecisions, useDecisionStore } from "../store";
 import type { Decision } from "../types";
+import { AddToHandbookButton } from "@/features/handbook/components/add-rule-sheet";
 import { WaxSeal } from "./wax-seal";
 
 /**
@@ -150,6 +151,11 @@ export function DecisionLog({
                         </p>
                       )}
                     </div>
+                    <AddToHandbookButton
+                      decision={d}
+                      compact
+                      className="size-8 lg:opacity-0 lg:group-hover/dec:opacity-100 lg:focus-visible:opacity-100"
+                    />
                     {canRemove && (
                       <button
                         type="button"

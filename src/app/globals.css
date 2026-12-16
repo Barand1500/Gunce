@@ -39,6 +39,8 @@
   --color-wallet-ink: var(--wallet-ink);
   --color-thermal: var(--thermal);
   --color-thermal-ink: var(--thermal-ink);
+  --color-marker: var(--marker);
+  --color-sign-ink: var(--sign-ink);
   --color-printer: var(--printer);
   --color-printer-deep: var(--printer-deep);
   --color-printer-slot: var(--printer-slot);
@@ -185,6 +187,28 @@
 @keyframes guni-nudge {
   0%, 100% { transform: translateX(0); }
   50% { transform: translateX(2px); }
+}
+
+/* El kitabı: fosfor kalem bir kez geçer (son okumadan beri değişen yerler) */
+@keyframes marker-sweep {
+  from { background-size: 0% 100%; }
+}
+.hb-marker {
+  background-image: linear-gradient(transparent 0.18em, var(--marker) 0.18em, var(--marker) calc(100% - 0.06em), transparent calc(100% - 0.06em));
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  border-radius: 0.2em;
+  padding-inline: 0.12em;
+  margin-inline: -0.12em;
+  animation: marker-sweep 0.9s cubic-bezier(0.3, 0.7, 0.3, 1) var(--d, 0s) backwards;
+}
+
+/* "Okudum" imzası: mürekkep bir kez çekilir */
+@keyframes sign-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
 }
 
 @layer base {

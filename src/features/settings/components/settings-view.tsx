@@ -23,6 +23,7 @@ import { SecurityTab } from "./security-tab";
 import { StorageTab, useStorageUse } from "./storage-tab";
 import { WorkTab } from "./work-tab";
 import type { Payday } from "@/features/calendar/payday";
+import type { StaleMonths } from "@/features/handbook/types";
 
 /*
  * Ayarlar — tepede şirketin kendisi: ortada logo, etrafında ekip dönüyor;
@@ -41,9 +42,16 @@ const ALIAS: Record<string, { tab: TabId; section?: string }> = {
 };
 
 /** people: şubelerin kişileri (şube kimliğiyle) */
-type Props = { files: FileItem[]; projects: Project[]; now: string; people: User[]; payday?: Payday };
+type Props = {
+  files: FileItem[];
+  projects: Project[];
+  now: string;
+  people: User[];
+  payday?: Payday;
+  handbookStale?: StaleMonths;
+};
 
-export function SettingsView({ files, projects, now, people, payday }: Props) {
+export function SettingsView({ files, projects, now, people, payday, handbookStale }: Props) {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
@@ -308,7 +316,7 @@ export function SettingsView({ files, projects, now, people, payday }: Props) {
             >
               {tab === "sirket" && <CompanyTab people={people} />}
               {tab === "moduller" && isOwner && <ModulesTab />}
-              {tab === "mesai" && <WorkTab payday={payday} now={now} />}
+              {tab === "mesai" && <WorkTab payday={payday} now={now} handbookStale={handbookStale} />}
               {tab === "hatirlatma" && <NotifyTab />}
               {tab === "eposta" && <EmailTab />}
               {tab === "depolama" && <StorageTab files={files} projects={projects} now={now} />}

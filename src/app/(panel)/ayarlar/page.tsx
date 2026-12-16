@@ -5,6 +5,7 @@ import { SettingsView } from "@/features/settings/components/settings-view";
 import { requireRole } from "@/server/auth/session";
 import { getFiles } from "@/server/repo";
 import { getPayday } from "@/features/calendar/server";
+import { getStaleMonths } from "@/features/handbook/server";
 
 export const metadata: Metadata = { title: "Ayarlar" };
 
@@ -30,6 +31,12 @@ async function Content() {
   // Ayarlar yalnızca patrona açık (sunucuda kontrol)
   await requireRole("OWNER");
   // Depolama gerçek kullanımı göstersin diye dosyalar gelir (şubelerin kişileri kabuktan okunur)
-  const [{ files, projects, now, users }, payday] = await Promise.all([getFiles(), getPayday()]);
-  return <SettingsView files={files} projects={projects} now={now} people={users} payday={payday} />;
+  const [{ files, projects, now, users }, payday, handbookStale] = await Promise.all([
+    getFiles(),
+    getPayday(),
+    getStaleMonths(),
+  ]);
+  return (
+    <SettingsView files={files} projects={projects} now={now} people={users} payday={payday} handbookStale={handbookStale} />
+  );
 }
