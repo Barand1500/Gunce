@@ -10,7 +10,7 @@
  *   ease [0.22, 1, 0.36, 1], gecikmeler delay, delay+0.2, delay+0.35
  */
 
-export type SceneId = "nevsehir" | "antalya" | "new-york" | "istanbul";
+export type SceneId = "nevsehir" | "antalya" | "new-york" | "istanbul" | "paris" | "tokyo";
 
 export type SceneProps = {
   className?: string;

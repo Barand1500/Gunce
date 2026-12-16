@@ -52,7 +52,7 @@ const sunsetBg = {
 
 /**
  * Manzaran: giriş, karşılama ve kilit ekranındaki şehir. Kişiye özel, yalnızca bu tarayıcıda saklanır.
- * 2×2 satır: her şehir ince bir panorama şeridi (ufuk çizgisi) + adı. Seçilen şeridin sahnesi baştan doğar.
+ * Geniş ekranda üçlü sıra (dar ekranda ikili / tekli): her şehir ince bir panorama şeridi (ufuk çizgisi) + adı. Seçilen şeridin sahnesi baştan doğar.
  */
 export function SceneSection() {
   const current = useScene();
@@ -84,7 +84,7 @@ export function SceneSection() {
       note="Giriş ve kilit ekranında seni bu şehir karşılar. Yalnızca bu tarayıcıda saklanır."
       bodyClassName="pb-4"
     >
-      <ul className="mt-1 grid gap-1.5 sm:grid-cols-2 sm:gap-x-4" role="radiogroup" aria-label="Manzara">
+      <ul className="mt-1 grid gap-1.5 sm:grid-cols-2 sm:gap-x-4 xl:grid-cols-3" role="radiogroup" aria-label="Manzara">
         {SCENES.map((s, i) => {
           const on = mounted && s.id === current;
           return (

@@ -9,7 +9,7 @@ import type { SceneId } from "./types";
  */
 
 const KEY = "gunce-scene";
-export const SCENE_IDS: SceneId[] = ["nevsehir", "antalya", "new-york", "istanbul"];
+export const SCENE_IDS: SceneId[] = ["nevsehir", "antalya", "new-york", "istanbul", "paris", "tokyo"];
 export const DEFAULT_SCENE: SceneId = "nevsehir";
 
 const listeners = new Set<() => void>();

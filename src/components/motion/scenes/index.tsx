@@ -4,6 +4,8 @@ import { Antalya } from "./antalya";
 import { Istanbul } from "./istanbul";
 import { Nevsehir } from "./nevsehir";
 import { NewYork } from "./new-york";
+import { Paris } from "./paris";
+import { Tokyo } from "./tokyo";
 import type { SceneId, SceneProps } from "./types";
 import { useScene } from "./use-scene";
 
@@ -14,8 +16,10 @@ export { DEFAULT_SCENE, SCENE_IDS, setScene, useScene } from "./use-scene";
 export const SCENES: { id: SceneId; name: string; line: string; Component: (p: SceneProps) => React.ReactNode }[] = [
   { id: "nevsehir", name: "Nevşehir", line: "Peribacaları, balonlar", Component: Nevsehir },
   { id: "antalya", name: "Antalya", line: "Kaleiçi, gületler", Component: Antalya },
-  { id: "new-york", name: "New York", line: "Manhattan'da akşam", Component: NewYork },
   { id: "istanbul", name: "İstanbul", line: "Vapur, martı, Galata", Component: Istanbul },
+  { id: "new-york", name: "New York", line: "Manhattan'da akşam", Component: NewYork },
+  { id: "paris", name: "Paris", line: "Seine kıyısı, Eyfel", Component: Paris },
+  { id: "tokyo", name: "Tokyo", line: "Fuji, pagoda, sakura", Component: Tokyo },
 ];
 
 export const sceneById = (id: SceneId) => SCENES.find((s) => s.id === id) ?? SCENES[0];
