@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion } from "motion/react";
 import { Download, FileSpreadsheet, Lock, LockOpen, Printer, Scissors } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
@@ -75,6 +75,9 @@ export function Envelope({
   onReopen: () => void;
 }) {
   const reduce = useReducedMotion();
+  // Fişi elle çekerken eğim ve yukarı uzama (yırtılmadan bırakılınca sıfıra yaylanır)
+  const pullTilt = useMotionValue(0);
+  const pullY = useMotionValue(0);
   const [phase, setPhase] = useState<Phase>("idle");
   // Mühür akışı sürerken sunucudan "kapandı" hemen gelir; zarf kendi sırası gelene kadar açık görünsün
   const [hold, setHold] = useState(false);
@@ -232,7 +235,9 @@ export function Envelope({
                   "relative mx-auto flex w-[15.5rem] items-end",
                   phase === "torn" || phase === "feeding"
                     ? "pointer-events-none z-30 overflow-visible"
-                    : "overflow-hidden",
+                    : phase === "printed"
+                      ? "z-30 overflow-visible"
+                      : "overflow-hidden",
                 )}
                 initial={{ height: 0 }}
                 animate={{ height: "auto" }}
@@ -241,13 +246,6 @@ export function Envelope({
                 transition={reduce ? { duration: 0 } : { duration: PRINT_MS / 1000, ease: "linear" }}
               >
                 <motion.div
-                  drag={phase === "printed" && !reduce}
-                  dragSnapToOrigin
-                  dragElastic={0.5}
-                  dragConstraints={{ top: 0, bottom: 0, left: 0, right: 0 }}
-                  onDragEnd={(_, info) => {
-                    if (info.offset.y < -50 || Math.abs(info.offset.x) > 70) tear();
-                  }}
                   initial={false}
                   animate={
                     phase === "torn"
@@ -263,10 +261,30 @@ export function Envelope({
                         ? { duration: 0.6, ease: [0.3, 0, 0.6, 1] }
                         : { duration: 0.75, ease: [0.5, 0, 0.75, 0] }
                   }
-                  className={cn("w-full origin-bottom", phase === "printed" && "cursor-grab active:cursor-grabbing")}
+                  className="w-full origin-bottom"
                   aria-label="Ayın özeti fişi"
                 >
-                  <div style={PAPER_SHADOW}>{slip}</div>
+                  {/* Çekiş: kâğıt yana kaymaz, alt ucu yarıkta kalıp menteşe gibi eğilir; yukarı çekince biraz uzar.
+                      Yeterince çekilince (yukarı ya da yana) yırtılır, yoksa yerine yaylanır. */}
+                  <motion.div
+                    onPan={(_, info) => {
+                      if (phase !== "printed" || reduce) return;
+                      pullTilt.set(Math.max(-12, Math.min(12, info.offset.x * 0.11)));
+                      pullY.set(Math.max(-60, Math.min(0, info.offset.y * 0.5)));
+                    }}
+                    onPanEnd={(_, info) => {
+                      if (phase !== "printed" || reduce) return;
+                      const torn = info.offset.y < -50 || Math.abs(info.offset.x) > 70;
+                      const spring = { type: "spring", stiffness: 420, damping: 26 } as const;
+                      animate(pullTilt, 0, torn ? { duration: 0.2 } : spring);
+                      animate(pullY, 0, torn ? { duration: 0.2 } : spring);
+                      if (torn) tear();
+                    }}
+                    style={{ rotate: pullTilt, y: pullY, touchAction: phase === "printed" ? "none" : undefined }}
+                    className={cn("origin-bottom", phase === "printed" && "cursor-grab active:cursor-grabbing")}
+                  >
+                    <div style={PAPER_SHADOW}>{slip}</div>
+                  </motion.div>
                 </motion.div>
               </motion.div>
             )}
