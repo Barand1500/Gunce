@@ -4,8 +4,8 @@ import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import { CalendarRange, Eye, MessageCircle, Pause, Play, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { memo, useMemo } from "react";
-import { SCREENS } from "@/components/shell/nav";
-import { useModule } from "@/components/shell/shell-context";
+import { NAV, SCREENS } from "@/components/shell/nav";
+import { useModule, useModules } from "@/components/shell/shell-context";
 import { Avatar } from "@/components/ui/avatar";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Timeline } from "@/features/schedule/components/timeline";
@@ -13,23 +13,20 @@ import { DAY_END, DAY_START, KINDS } from "@/features/schedule/kinds";
 import { FocusBadge, FocusTag } from "@/features/focus/components";
 import { useNow } from "@/hooks/use-now";
 import { clockHours, firstName, formatDuration, relativeTime } from "@/lib/format";
+import { pathOn } from "@/lib/modules";
 import { cn } from "@/lib/utils";
 import type { LiveData } from "@/server/repo";
 import type { Presence, ScreenKey } from "@/server/types";
 import { AT, useLivePresence } from "../use-live";
 
-const ROOMS: ScreenKey[] = [
-  "panel",
-  "akis",
-  "gorevler",
-  "projeler",
-  "cizelge",
-  "sohbet",
-  "dosyalar",
-  "mola",
-  "toplanti",
-  "canli",
-];
+/**
+ * Ofis haritasının odaları menüden gelir: yeni bir sayfa menüye eklenince haritada da kendiliğinden bir oda olur.
+ * Ayarlar / Hesabım (sistem) ve menüde gizli sayfalar oda değildir; modülü kapalı sayfanın odası gösterilmez.
+ */
+const ROOMS: { screen: ScreenKey; href: string }[] = NAV.filter((n) => n.group !== "system" && !n.hidden).map((n) => ({
+  screen: n.screen,
+  href: n.href,
+}));
 
 // Her tikte tüm sayfa yeniden çizilir; çizelge ağır olduğu için yalnızca props değişince çizilsin
 const StillTimeline = memo(Timeline);
@@ -117,6 +114,8 @@ export function LiveView({ data }: { data: LiveData }) {
   const now = useNow(data.now, 10_000);
   // Çizelge kapalıysa (Ayarlar › Modüller) oraya giden bağlantılar yok
   const scheduleOn = useModule("cizelge");
+  const modules = useModules();
+  const rooms = ROOMS.filter((r) => !modules || pathOn(modules, r.href)).map((r) => r.screen);
   const { presence, events, paused, setPaused } = useLivePresence(data.presence, data.activity, data.viewer.id);
   const userOf = (id: string) => data.users.find((u) => u.id === id)!;
   const counts = {
@@ -190,8 +189,8 @@ export function LiveView({ data }: { data: LiveData }) {
             action={<span className="text-xs text-muted-foreground">Herkes hangi ekranda?</span>}
           />
           <LayoutGroup>
-            <div className="grid grid-cols-2 gap-2.5 p-4 pt-1 sm:grid-cols-3 lg:gap-3 lg:p-5 lg:pt-1">
-              {ROOMS.map((r) => {
+            <div className="grid grid-cols-2 gap-2.5 p-4 pt-1 sm:grid-cols-3 lg:gap-3 lg:p-5 lg:pt-1 2xl:grid-cols-4">
+              {rooms.map((r) => {
                 const S = SCREENS[r];
                 const here = presence.filter((p) => p.screen === r && p.status !== "OFFLINE");
                 const fun = r === "mola";

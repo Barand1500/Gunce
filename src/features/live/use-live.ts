@@ -51,8 +51,24 @@ export const AT: Record<ScreenKey, string> = {
   elkitabi: "El kitabında",
 };
 
-const ROAM: ScreenKey[] = ["panel", "akis", "gorevler", "projeler", "cizelge", "sohbet", "dosyalar", "mola", "toplanti"];
-const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
+// Demo gezinmesi: kişiler bu sayfalar arasında dolaşır (yeni sayfaları da gezsinler)
+const ROAM: ScreenKey[] = [
+  "panel",
+  "masam",
+  "takvim",
+  "akis",
+  "gorevler",
+  "projeler",
+  "cizelge",
+  "sohbet",
+  "toplanti",
+  "ekip",
+  "mola",
+  "dosyalar",
+  "elkitabi",
+  "harcamalar",
+];
+const pick = <T>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 
 /**
  * Canlı durum simülasyonu.
@@ -80,7 +96,9 @@ export function useLivePresence(initial: Presence[], initialEvents: ActivityEven
       if (offline.length && Math.random() < 0.12) {
         // Biri giriş yapar
         const p = pick(offline);
-        next = prev.map((x) => (x.userId === p.userId ? { ...x, status: "ONLINE", screen: "panel", detail: "Giriş yaptı", since: at } : x));
+        next = prev.map((x) =>
+          x.userId === p.userId ? { ...x, status: "ONLINE", screen: "panel", detail: "Giriş yaptı", since: at } : x,
+        );
         ev = { id: `live-${Date.now()}`, userId: p.userId, screen: "panel", detail: "Giriş yaptı 👋", at };
       } else {
         const movable = prev.filter((p) => p.userId !== viewerId && p.status !== "OFFLINE");
@@ -92,8 +110,13 @@ export function useLivePresence(initial: Presence[], initialEvents: ActivityEven
         if (Math.random() < 0.15) {
           // Boşta ↔ çevrimiçi
           const status = p.status === "IDLE" ? "ONLINE" : "IDLE";
-          next = prev.map((x) => (x.userId === p.userId ? { ...x, status, since: at, detail: status === "IDLE" ? "Bir süredir hareketsiz" : x.detail } : x));
-          if (status === "ONLINE") ev = { id: `live-${Date.now()}`, userId: p.userId, screen: p.screen, detail: "Geri döndü", at };
+          next = prev.map((x) =>
+            x.userId === p.userId
+              ? { ...x, status, since: at, detail: status === "IDLE" ? "Bir süredir hareketsiz" : x.detail }
+              : x,
+          );
+          if (status === "ONLINE")
+            ev = { id: `live-${Date.now()}`, userId: p.userId, screen: p.screen, detail: "Geri döndü", at };
         } else {
           const screen = pick(ROAM.filter((s) => s !== p.screen));
           const detail = pick(DETAILS[screen]);
