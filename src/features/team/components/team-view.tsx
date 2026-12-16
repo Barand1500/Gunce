@@ -355,21 +355,67 @@ function Chip({ icon: Icon, accent, children }: { icon: typeof Users; accent?: b
   );
 }
 
-/** Kartın alt satırı: son 28 günün izi tek sıra kare, altında bu ayın toplamı */
+/** Balondaki gün adı: son iki gün "Bugün" / "Dün", gerisi "Per, 12 Ara" */
+function dayName(iso: string, i: number, n: number) {
+  if (i === n - 1) return "Bugün";
+  if (i === n - 2) return "Dün";
+  const d = new Date(iso);
+  const wd = d.toLocaleDateString("tr-TR", { weekday: "short" });
+  return `${wd}, ${d.toLocaleDateString("tr-TR", { day: "numeric", month: "short" })}`;
+}
+
+/** Kartın alt satırı: son 28 günün izi tek sıra kare (üzerine gelince o günün izi), altında toplam */
 function MiniIz({ days }: { days: { date: string; count: number }[] }) {
   const last = days.slice(-28);
   const max = Math.max(1, ...last.map((d) => d.count));
   const total = last.reduce((a, d) => a + d.count, 0);
+  // Üzerine gelinen kare: o günün adı ve iz sayısı küçük bir balonda yazar
+  const [hover, setHover] = useState<number | null>(null);
+  const day = hover === null ? null : last[hover];
+  const n = last.length;
   return (
     <div>
-      <div className="flex gap-[3px]" aria-hidden>
-        {last.map((d) => (
+      <div className="relative flex gap-[3px]" aria-hidden onPointerLeave={() => setHover(null)}>
+        {last.map((d, i) => (
           <span
             key={d.date}
-            className="aspect-square min-w-0 flex-1 rounded-[3px]"
+            onPointerEnter={(e) => e.pointerType === "mouse" && setHover(i)}
+            className={cn(
+              "aspect-square min-w-0 flex-1 rounded-[3px] transition-transform duration-150",
+              hover === i && "scale-125 ring-2 ring-foreground/25 ring-offset-1 ring-offset-card",
+            )}
             style={{ background: LEVEL_BG[levelOf(d.count, max)] }}
           />
         ))}
+        <AnimatePresence>
+          {day && hover !== null && (
+            <motion.span
+              key="iz-balon"
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 4 }}
+              transition={{ duration: 0.14 }}
+              className="pointer-events-none absolute bottom-full z-10 mb-2.5 whitespace-nowrap"
+              style={{
+                left: `${(((hover + 0.5) / n) * 100).toFixed(3)}%`,
+                // Kenardaki karelerde balon kartın dışına taşmasın
+                translate: hover < 4 ? "-12% 0" : hover > n - 5 ? "-88% 0" : "-50% 0",
+              }}
+            >
+              <span className="block rounded-lg bg-foreground px-2.5 py-1.5 text-[11px] leading-tight text-background shadow-lg">
+                <span className="opacity-70">{dayName(day.date, hover, n)}</span>
+                <span className="mx-1 opacity-40">·</span>
+                {day.count ? (
+                  <>
+                    <b className="font-semibold">{day.count}</b> iz
+                  </>
+                ) : (
+                  "iz yok"
+                )}
+              </span>
+            </motion.span>
+          )}
+        </AnimatePresence>
       </div>
       <p className="mt-2 flex justify-between text-[11px] text-muted-foreground">
         <span>Son 4 hafta</span>
