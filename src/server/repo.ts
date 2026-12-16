@@ -30,6 +30,7 @@ import { canManageProject } from "./auth/permissions";
 import { withProgress } from "@/features/projects/progress";
 import { waitingSummary } from "./waiting";
 import { awayToday } from "@/features/leave/server";
+import { likesOf, likesReceived, toggleLike } from "@/features/likes/server";
 import { workloadOf } from "@/features/tasks/workload";
 import {
   awayBetween,
@@ -40,7 +41,7 @@ import {
 } from "@/features/leave/server";
 import { canSeeLeave } from "@/features/leave/rules";
 import { reviewDesk } from "@/features/review/server";
-import { visibleShow, type ProfilePrefs } from "@/features/team/profile";
+import { celebrationsOf, visibleShow, type ProfilePrefs } from "@/features/team/profile";
 import { profilePrefs } from "@/features/team/server";
 import { getModules } from "./modules";
 import { branchOfProject, buildScope, notificationsFor, teamOf } from "./scope";
@@ -92,7 +93,11 @@ async function load() {
   // Bakış modu: özel yazışmalar (DM) bu oturuma hiç gönderilmez
   const session = await getSession();
   const scope = buildScope(viewer, { ...d, users }, { viewOnly: !!session?.impersonatedBy });
-  return { ...d, users, viewer, scope };
+  // Telefon numaraları sayfalara gitmez (kişinin kendisininki hariç). Yalnızca Ekip ve profil,
+  // kişinin vitrin ayarına göre geri koyar (bkz. withPhone) — getDashboard vb. herkese numara taşımasın.
+  const phones = new Map(users.map((u) => [u.id, u.phone]));
+  const open = users.map((u) => (u.id === viewer.id || !u.phone ? u : { ...u, phone: undefined }));
+  return { ...d, users: open, phones, viewer, scope };
 }
 
 const DAY = 86_400_000;
@@ -186,6 +191,19 @@ export async function getDashboard(opts: { branch?: string } = {}) {
     : [];
   const awayIds = new Set(away.map((a) => a.userId));
 
+  // Bugünün kutlamaları: kişinin ekibi (çalışana kendi şubesi) + kendisi; yalnızca kişi açtıysa
+  const celebrants = [viewer, ...(personal ? scope.team : team).filter((u) => u.id !== viewer.id)];
+  const celebPrefs = await profilePrefs(celebrants.map((u) => u.id));
+  const celebrations = celebrants.flatMap((u) => {
+    const p = celebPrefs.get(u.id)!;
+    return celebrationsOf({ birthday: p.birthday, joinedAt: d.joined[u.id], show: p.show }, d.now, 0).map((c) => ({
+      userId: u.id,
+      name: u.name,
+      kind: c.kind,
+      years: c.years,
+    }));
+  });
+
   const open = tasks.filter((x) => x.status !== "DONE");
   const active = projectsInView
     .filter((p) => p.status === "ACTIVE")
@@ -237,6 +255,8 @@ export async function getDashboard(opts: { branch?: string } = {}) {
     waiting: await waitingSummary({ viewer, scope, modules, now: d.now }),
     /** Bugün izinde olanlar (onaylı; kapsamındaki kişiler, seçili şube) */
     away,
+    /** Bugünün doğum günleri ve Günce yıldönümleri (yalnızca kişinin açtıkları) */
+    celebrations,
     /** Patron için şube seçimi */
     branches: scope.level === "all" ? branchList : [],
     branch,
@@ -264,12 +284,17 @@ export async function getDashboard(opts: { branch?: string } = {}) {
 export async function getFeed() {
   const d = await load();
   const { scope } = d;
+  const likes = await likesOf(scope.feed, d.users);
   return {
     now: d.now,
     users: d.users,
     // Akıştaki etiketler için yalnızca görülebilen projeler
     projects: scope.projects,
-    reports: scope.feed,
+    // Beğeniler sunucudan: sayı = beğenen sayısı (örnek verideki rastgele "reactions" yerine)
+    reports: scope.feed.map((r) => {
+      const likedBy = likes.get(r.id) ?? [];
+      return { ...r, likedBy, reactions: likedBy.length };
+    }),
     /** Yan paneldeki ekip: patron tüm şubeler · müdür ve çalışan kendi şubesi */
     team: scope.team.map((u) => u.id),
     viewer: d.viewer,
@@ -469,8 +494,9 @@ function startOfDay(iso: string) {
   return new Date(iso).setHours(0, 0, 0, 0);
 }
 
-/** Telefonu paylaşılmayan kişinin numarası tarayıcıya gitmez */
-const withoutPhone = <U extends User>(u: U, keep: boolean): U => (keep ? u : { ...u, phone: undefined });
+/** Telefon yalnızca paylaşıldıysa (ya da tam görünümde) geri konur; aksi halde tarayıcıya gitmez */
+const withPhone = <U extends User>(u: U, keep: boolean, phones: Map<string, string | undefined>): U =>
+  keep ? { ...u, phone: phones.get(u.id) } : { ...u, phone: undefined };
 
 /**
  * Ekip: kişi rehberi. Kapsamdaki kişiler (kendisi; patrona herkes; müdüre şubesi) tam görünür.
@@ -486,6 +512,8 @@ export async function getTeam() {
     (a, b) => Number(b.branchId === d.viewer.branchId) - Number(a.branchId === d.viewer.branchId),
   );
   const prefs = await profilePrefs(team.map((u) => u.id));
+  // Aldığı beğeni: Akış'ta herkesin gördüğü kalplerin toplamı (zaten açık bilgi; vitrin ayarına bağlı değil)
+  const liked = await likesReceived(d.reports, d.users);
   return {
     now: d.now,
     presence: scope.presence,
@@ -495,7 +523,16 @@ export async function getTeam() {
       const full = scope.canSeeUserStats(u.id);
       const p = prefs.get(u.id)!;
       const show = visibleShow(full, p);
-      const base = { user: withoutPhone(u, show.phone), bio: p.bio, full };
+      const base = {
+        user: withPhone(u, show.phone, d.phones),
+        bio: p.bio,
+        /** "Bana sorabilirsin": herkese açık, Ekip aramasına girer */
+        tags: p.tags,
+        /** Yaklaşan doğum günü / yıldönümü (7 gün) — yalnızca kişi açtıysa, tarih değil gün farkı gider */
+        celebrations: celebrationsOf({ birthday: p.birthday, joinedAt: d.joined[u.id], show: p.show }, d.now),
+        full,
+        likes: liked.get(u.id) ?? 0,
+      };
       if (!show.iz) return { ...base, stats: false as boolean, days: [], streak: 0, total: 0 };
       const h = heatFor(u.id, sod);
       return { ...base, stats: true as boolean, days: h.days.slice(-84), streak: h.streak, total: h.total };
@@ -517,16 +554,22 @@ export async function getMember(id: string) {
   const prefs = (await profilePrefs([id])).get(id)!;
   const show = visibleShow(!limited, prefs);
   const heat = heatFor(user.id, startOfDay(d.now));
+  const likes = (await likesReceived(d.reports.filter((r) => r.userId === id), d.users)).get(id) ?? 0;
   return {
     now: d.now,
-    user: withoutPhone(user, show.phone),
+    /** Raporlarına gelen toplam beğeni (Akış'ta herkesin gördüğü kalplerin toplamı) */
+    likes,
+    user: withPhone(user, show.phone, d.phones),
     // Kişi formundaki "bu e-posta alınmış" denetimi için; kimsenin numarası gerekmez
-    users: d.users.map((u) => withoutPhone(u, false)),
+    users: d.users,
     /** Tam profil görülmüyor (çalışan arkadaşının profilinde): performans bilgisi yok, yalnızca paylaşılanlar */
     limited,
     /** Bu bakana açık bölümler */
     show,
     bio: prefs.bio,
+    tags: prefs.tags,
+    /** Yaklaşan kutlamalar (yalnızca kişi açtıysa; patron ve müdür için de) */
+    celebrations: celebrationsOf({ birthday: prefs.birthday, joinedAt: d.joined[id], show: prefs.show }, d.now),
     /** Kendi profilinde: düzenlenecek tercihler (başkasınınki asla gelmez) */
     prefs: user.id === d.viewer.id ? prefs : (null as ProfilePrefs | null),
     // Ortak projeler: yalnızca bakanın da görebildikleri
@@ -540,6 +583,20 @@ export async function getMember(id: string) {
     reports: limited ? [] : scope.reports.filter((r) => r.userId === id).slice(0, 5),
     tasks: limited ? [] : scope.tasks.filter((t) => t.assigneeId === id || t.assigneeIds?.includes(id)),
   };
+}
+
+/**
+ * Rapor beğenisini aç/kapat. Rapor bakanın akışında olmalı (görmediği raporu beğenemez);
+ * kendi raporu beğenilemez. Güncel beğenen listesini döndürür.
+ */
+export async function likeReport(
+  reportId: string,
+): Promise<{ ok: true; likedBy: string[] } | { ok: false; error: string }> {
+  const d = await load();
+  const r = d.scope.feed.find((x) => x.id === reportId);
+  if (!r) return { ok: false, error: "Rapor bulunamadı" };
+  if (r.userId === d.viewer.id) return { ok: false, error: "Kendi raporunu beğenemezsin" };
+  return { ok: true, likedBy: await toggleLike(r, d.viewer.id, d.users) };
 }
 
 export type ReviewData = Awaited<ReturnType<typeof getReview>>;

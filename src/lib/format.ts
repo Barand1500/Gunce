@@ -64,6 +64,21 @@ export function dative(name: string) {
   return `${name}'${endsVowel ? "y" : ""}${back ? "a" : "e"}`;
 }
 
+/** Özel ada tamlayan eki: Elif'in, Emre'nin, Can'ın, Burak'ın, Selin'in, Ozan'ın */
+export function genitive(name: string) {
+  const v = name.toLocaleLowerCase("tr").match(/[aeıioöuü]/g)?.at(-1) ?? "e";
+  const suffix = "aı".includes(v) ? "ın" : "ei".includes(v) ? "in" : "ou".includes(v) ? "un" : "ün";
+  return `${name}'${/[aeıioöuü]$/i.test(name) ? "n" : ""}${suffix}`;
+}
+
+/** Kutlama cümlesi: "Bugün Elif'in doğum günü", "Emre'nin Günce'deki 3. yılı"; kendin için "senin" */
+export function celebrationLine(c: { kind: "birthday" | "anniversary"; years?: number }, name: string | null) {
+  if (!name) return c.kind === "birthday" ? "Bugün senin doğum günün" : `Bugün Günce'deki ${c.years}. yılın`;
+  return c.kind === "birthday"
+    ? `Bugün ${genitive(name)} doğum günü`
+    : `${genitive(name)} Günce'deki ${c.years}. yılı`;
+}
+
 /** İstanbul saatine göre günün saati, ondalıklı (10:30 → 10.5) */
 export function clockHours(iso: string) {
   const parts = new Intl.DateTimeFormat("en-GB", { timeZone: TIME_ZONE, hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(

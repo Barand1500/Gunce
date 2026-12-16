@@ -8,22 +8,20 @@ import {
   Clock,
   Eye,
   EyeOff,
-  Phone,
   SlidersHorizontal,
   Flame,
   Footprints,
   HandHeart,
+  Heart,
+  Lightbulb,
   MessageCircle,
-  Pencil,
   Trophy,
-  UserMinus,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { isAssigned } from "@/features/tasks/assignees";
 import { useModule, useShell } from "@/components/shell/shell-context";
-import { ViewAsButton } from "@/components/shell/view-as";
 import { Sheet } from "@/components/ui/sheet";
 import { useMergedProjects, useMergedTasks, useWorkspace } from "@/stores/workspace";
 import { MemberForm } from "./member-form";
@@ -34,10 +32,12 @@ import { Avatar } from "@/components/ui/avatar";
 import { Badge, ColorDot } from "@/components/ui/badge";
 import { Card, CardHeader } from "@/components/ui/card";
 import { AT } from "@/features/live/use-live";
-import { dative, relativeTime } from "@/lib/format";
+import { celebrationLine, dative, relativeTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { MemberData } from "@/server/repo";
 import { heatFacts, HourHeat, Legend, peakOf, YearHeat } from "./heatmap";
+import { CelebrationSticker } from "./celebration-sticker";
+import { MemberMenu } from "./member-menu";
 import { ProfileSheet } from "./profile-sheet";
 
 const ROLE = { OWNER: "Patron", MANAGER: "Şube Müdürü", EMPLOYEE: "Çalışan" } as const;
@@ -47,20 +47,38 @@ function Stat({
   label,
   value,
   accent,
+  wide,
 }: {
   icon: typeof Flame;
   label: string;
   value: string | number;
   accent?: boolean;
+  /** Dar ekranda tek başına kalmasın: iki sütuna yayılan ince bir satır olur (etiket solda, sayı sağda) */
+  wide?: boolean;
 }) {
   return (
     // Kutu yok: kartın içinde ince çizgilerle ayrılmış sütunlar
-    <div className="min-w-0 border-border/70 max-lg:even:border-l max-lg:even:pl-4 lg:not-first:border-l lg:not-first:pl-5">
+    <div
+      className={cn(
+        "min-w-0 border-border/70 lg:not-first:border-l lg:not-first:pl-5",
+        wide
+          ? "max-lg:col-span-2 max-lg:flex max-lg:items-center max-lg:justify-between max-lg:border-t max-lg:pt-3"
+          : "max-lg:even:border-l max-lg:even:pl-4",
+      )}
+    >
       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <Icon className={cn("size-3.5", accent ? "text-primary" : "text-muted-foreground")} />
         {label}
       </p>
-      <p className={cn("mt-1 font-display text-2xl font-semibold tracking-tight", accent && "text-primary")}>{value}</p>
+      <p
+        className={cn(
+          "mt-1 font-display text-2xl font-semibold tracking-tight",
+          wide && "max-lg:mt-0 max-lg:text-lg",
+          accent && "text-primary",
+        )}
+      >
+        {value}
+      </p>
     </div>
   );
 }
@@ -91,10 +109,14 @@ export function MemberView({ data }: { data: MemberData }) {
   const limited = data.limited || asFriend;
   const show = asFriend ? prefs!.show : data.show;
   const bio = own && prefs ? prefs.bio : data.bio;
+  const tags = own && prefs ? prefs.tags : data.tags;
+  // Kutlamalar sunucuda, kişinin açtıklarından hesaplanır (yıl hiç gelmez)
+  const today = data.celebrations.filter((c) => c.inDays === 0);
+  // Avatarın köşesindeki küçük çıkartma: bugünkü kutlama, yoksa bu hafta yaklaşan
+  const sticker = today[0] ?? data.celebrations.find((c) => c.inDays > 0);
   const thanksOn = useModule("tesekkur");
   const router = useRouter();
   const [editing, setEditing] = useState(false);
-  const [confirmRemove, setConfirmRemove] = useState(false);
   const patch = useWorkspace((s) => s.memberPatches[data.user.id]);
   const added = useWorkspace((s) => s.addedMembers);
   const updateMember = useWorkspace((s) => s.updateMember);
@@ -148,7 +170,45 @@ export function MemberView({ data }: { data: MemberData }) {
         </motion.div>
       )}
 
-      {/* Kimlik */}
+      {today.length > 0 && (
+        <motion.div
+          initial={{ opacity: 0, y: -6 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl px-4 py-2.5 text-sm"
+          style={{
+            background:
+              "linear-gradient(110deg, color-mix(in srgb, var(--sunset-1) 16%, transparent), color-mix(in srgb, var(--sunset-3) 12%, transparent))",
+          }}
+        >
+          <span className="flex-1">
+            {today.map((c, i) => (
+              <span key={c.kind}>
+                {i > 0 && <span className="text-muted-foreground"> · </span>}
+                <motion.span
+                  className="mr-1.5 inline-block"
+                  aria-hidden
+                  animate={{ rotate: [0, -14, 10, 0] }}
+                  transition={{ duration: 0.9, delay: 0.3 + i * 0.2 }}
+                >
+                  {c.kind === "birthday" ? "🎂" : "🎉"}
+                </motion.span>
+                {own
+                  ? c.kind === "birthday"
+                    ? "İyi ki doğdun! Ekip bugün seni kutluyor."
+                    : `Günce'deki ${c.years}. yılın kutlu olsun!`
+                  : celebrationLine(c, first)}
+              </span>
+            ))}
+          </span>
+          {!own && (
+            <Link href={`/sohbet?k=dm-${user.id}`} className="font-medium text-primary hover:underline">
+              Kutla
+            </Link>
+          )}
+        </motion.div>
+      )}
+
+      {/* Kimlik: avatar, ad, unvan, tek durum satırı ve kendi cümlesi. Etiketler ve sayılar aşağıda */}
       <Card className="relative overflow-hidden p-5 lg:p-7">
         <div
           aria-hidden
@@ -163,10 +223,12 @@ export function MemberView({ data }: { data: MemberData }) {
             initial={{ scale: 0.6, rotate: -12, opacity: 0 }}
             animate={{ scale: 1, rotate: 0, opacity: 1 }}
             transition={{ type: "spring", stiffness: 300, damping: 18 }}
+            className="relative self-start lg:self-auto"
           >
             <ThanksTarget userId={user.id}>
               <Avatar name={user.name} size="2xl" className="shadow-soft ring-4 ring-card" />
             </ThanksTarget>
+            {sticker && <CelebrationSticker c={sticker} own={own} first={first} />}
           </motion.div>
           <div className="min-w-0 flex-1">
             <h1 className="font-display text-3xl font-semibold tracking-tight">{user.name}</h1>
@@ -174,7 +236,7 @@ export function MemberView({ data }: { data: MemberData }) {
               {user.title} · {ROLE[user.role]}
             </p>
             {presence && (
-              <p className="mt-2 flex items-center gap-1.5 text-sm">
+              <p className="mt-1.5 flex items-center gap-1.5 text-sm">
                 <span
                   className={cn(
                     "size-2 rounded-full",
@@ -190,7 +252,7 @@ export function MemberView({ data }: { data: MemberData }) {
                     Son görülme {relativeTime(presence.since, data.now)}
                   </span>
                 ) : (
-                  <span>
+                  <span className="min-w-0 truncate">
                     {presence.detail ? (
                       <>
                         Şu an {AT[presence.screen]} <span className="text-muted-foreground">· {presence.detail}</span>
@@ -207,7 +269,8 @@ export function MemberView({ data }: { data: MemberData }) {
               </p>
             )}
             {bio ? (
-              <p className="mt-3 max-w-xl text-sm text-foreground/80">{bio}</p>
+              // Kendi cümlesi: başlığın tek serif dokunuşu, bir alıntı gibi
+              <p className="mt-3 max-w-xl font-serif text-lg leading-snug text-foreground/85 italic">“{bio}”</p>
             ) : (
               own &&
               prefs &&
@@ -222,73 +285,23 @@ export function MemberView({ data }: { data: MemberData }) {
               )
             )}
           </div>
-          <div className="flex flex-wrap gap-2 lg:self-start">
-            {canManage && (
-              <>
-                <button
-                  onClick={() => setEditing(true)}
-                  aria-label="Düzenle"
-                  title="Düzenle"
-                  className="grid size-10 place-items-center rounded-full border border-border bg-card/80 text-muted-foreground backdrop-blur transition-colors hover:border-primary/40 hover:text-foreground"
-                >
-                  <Pencil className="size-4" />
-                </button>
-                {confirmRemove ? (
-                  <span className="flex h-10 items-center gap-1 rounded-xl border border-destructive/30 bg-destructive/10 pr-1 pl-3 text-sm">
-                    <span className="text-destructive">Çıkarılsın mı?</span>
-                    <button
-                      onClick={() => setConfirmRemove(false)}
-                      className="h-8 rounded-lg px-2.5 text-muted-foreground hover:text-foreground"
-                    >
-                      Vazgeç
-                    </button>
-                    <button
-                      onClick={remove}
-                      className="h-8 rounded-lg bg-destructive px-2.5 font-medium text-destructive-foreground"
-                    >
-                      Evet
-                    </button>
-                  </span>
-                ) : (
-                  <button
-                    onClick={() => setConfirmRemove(true)}
-                    aria-label="Ekipten çıkar"
-                    title="Ekipten çıkar"
-                    className="grid size-10 place-items-center rounded-full border border-border bg-card/80 text-muted-foreground backdrop-blur transition-colors hover:border-destructive/40 hover:text-destructive"
-                  >
-                    <UserMinus className="size-4" />
-                  </button>
-                )}
-              </>
-            )}
-            <ViewAsButton user={user} />
-            {!own && <ThanksButton to={user} variant="icon" />}
-            {!own && show.phone && user.phone && (
-              <a
-                href={`tel:${user.phone.replace(/[^\d+]/g, "")}`}
-                aria-label={`${first} ara`}
-                title={`Ara · ${user.phone}`}
-                className="grid size-10 place-items-center rounded-full border border-border bg-card/80 text-muted-foreground backdrop-blur transition-colors hover:border-primary/40 hover:text-foreground"
-              >
-                <Phone className="size-4" />
-              </a>
-            )}
+          <div className="flex items-center gap-2 lg:self-start">
             {own && prefs ? (
               <>
                 <button
                   type="button"
                   onClick={() => setPreview((v) => !v)}
                   aria-pressed={preview}
+                  aria-label="Önizle"
                   title={preview ? "Kendi görünümüne dön" : "Arkadaşlarının gördüğü gibi bak"}
                   className={cn(
-                    "flex h-10 items-center gap-2 rounded-xl border px-3.5 text-sm transition-colors",
+                    "grid size-10 shrink-0 place-items-center rounded-full border transition-colors",
                     preview
                       ? "border-primary/40 bg-primary/10 text-primary"
                       : "border-border bg-card/80 text-muted-foreground backdrop-blur hover:text-foreground",
                   )}
                 >
                   {preview ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                  Önizle
                 </button>
                 <button
                   type="button"
@@ -301,23 +314,61 @@ export function MemberView({ data }: { data: MemberData }) {
               </>
             ) : (
               !own && (
-                <Link
-                  href={`/sohbet?k=dm-${user.id}`}
-                  className="flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-medium text-brand-foreground shadow-[0_8px_20px_-8px_var(--primary)]"
-                  style={{ background: "linear-gradient(135deg, var(--sunset-2), var(--sunset-1))" }}
-                >
-                  <MessageCircle className="size-4" /> Mesaj
-                </Link>
+                <>
+                  <ThanksButton to={user} variant="icon" />
+                  <MemberMenu
+                    user={user}
+                    phone={show.phone ? user.phone : undefined}
+                    canManage={canManage}
+                    onEdit={() => setEditing(true)}
+                    onRemove={remove}
+                  />
+                  <Link
+                    href={`/sohbet?k=dm-${user.id}`}
+                    className="flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-medium text-brand-foreground shadow-[0_8px_20px_-8px_var(--primary)]"
+                    style={{ background: "linear-gradient(135deg, var(--sunset-2), var(--sunset-1))" }}
+                  >
+                    <MessageCircle className="size-4" /> Mesaj
+                  </Link>
+                </>
               )
             )}
           </div>
         </div>
         {(!limited || show.iz) && (
-          <div className="relative mt-6 grid grid-cols-2 gap-y-4 border-t border-border/70 pt-5 lg:grid-cols-4">
+          <div className="relative mt-6 grid grid-cols-2 gap-y-4 border-t border-border/70 pt-5 lg:grid-cols-5">
             <Stat icon={Flame} label="Günlük seri" value={`${heat.streak} gün`} accent />
             <Stat icon={Trophy} label="En uzun seri" value={`${heat.longest} gün`} />
             <Stat icon={Footprints} label="Son 6 ayda iz" value={heat.total} />
             <Stat icon={CalendarCheck} label="Aktif gün" value={heat.active} />
+            <Stat icon={Heart} label="Aldığı beğeni" value={data.likes} wide />
+          </div>
+        )}
+        {(tags.length > 0 || (own && prefs && !asFriend)) && (
+          <div className="relative mt-5 flex flex-wrap items-center gap-x-1.5 gap-y-2 border-t border-border/70 pt-4">
+            <span className="mr-1.5 flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
+              <Lightbulb className="size-4 text-primary" aria-hidden />
+              Bana sorabilirsin
+            </span>
+            {tags.map((t) => (
+              <Link
+                key={t}
+                href={`/ekip?q=${encodeURIComponent(t)}`}
+                title={`Ekipte ${t} bilen herkes`}
+                className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary/15"
+              >
+                {t}
+              </Link>
+            ))}
+            {!tags.length && (
+              <button
+                type="button"
+                onClick={() => setEditingProfile(true)}
+                className="text-sm font-medium text-primary hover:underline"
+              >
+                + Bildiğin birkaç konuyu ekle
+              </button>
+            )}
           </div>
         )}
       </Card>

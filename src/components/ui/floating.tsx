@@ -15,6 +15,7 @@ export function Floating({
   open,
   onClose,
   width = 304,
+  align = "start",
   label,
   className,
   children,
@@ -23,6 +24,8 @@ export function Floating({
   open: boolean;
   onClose: () => void;
   width?: number;
+  /** end: panelin sağ kenarı alanın sağ kenarına hizalanır (sağdaki "⋯" menüleri) */
+  align?: "start" | "end";
   label: string;
   className?: string;
   children: React.ReactNode;
@@ -43,7 +46,7 @@ export function Floating({
       const vh = window.innerHeight;
       const h = panel.current?.offsetHeight ?? 360;
       const up = a.bottom + 8 + h > vh - 8 && a.top - 8 - h > 8;
-      const left = Math.min(Math.max(8, a.left), vw - width - 8);
+      const left = Math.min(Math.max(8, align === "end" ? a.right - width : a.left), vw - width - 8);
       setPos({ top: up ? a.top - 8 - h : a.bottom + 8, left, up });
     };
     place();
@@ -55,7 +58,7 @@ export function Floating({
       window.removeEventListener("resize", place);
       window.removeEventListener("scroll", place, true);
     };
-  }, [open, anchor, width]);
+  }, [open, anchor, width, align]);
 
   // Dışarı tıklayınca / Esc ile kapanır
   useEffect(() => {

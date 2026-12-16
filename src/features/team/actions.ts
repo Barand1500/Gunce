@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getSession, viewOnlyBlock } from "@/server/auth/session";
-import { BIO_MAX, type ProfilePrefs } from "./profile";
+import { BIO_MAX, cleanTags, isMonthDay, TAG_LEN, TAG_MAX, type ProfilePrefs } from "./profile";
 import { writeProfilePrefs } from "./server";
 
 /*
@@ -13,7 +13,17 @@ import { writeProfilePrefs } from "./server";
 
 const schema = z.object({
   bio: z.string().trim().max(BIO_MAX, `En fazla ${BIO_MAX} harf`),
-  show: z.object({ iz: z.boolean(), projects: z.boolean(), thanks: z.boolean(), phone: z.boolean() }),
+  tags: z.array(z.string().trim().min(1).max(TAG_LEN, `Etiket en fazla ${TAG_LEN} harf`)).max(TAG_MAX, `En fazla ${TAG_MAX} etiket`),
+  // Yalnızca gün + ay ("AA-GG"); boş = yok. Yıl hiç alınmaz.
+  birthday: z.string().refine((v) => v === "" || isMonthDay(v), "Geçersiz tarih"),
+  show: z.object({
+    iz: z.boolean(),
+    projects: z.boolean(),
+    thanks: z.boolean(),
+    phone: z.boolean(),
+    birthday: z.boolean(),
+    anniversary: z.boolean(),
+  }),
 });
 
 export async function saveProfilePrefs(
@@ -27,8 +37,16 @@ export async function saveProfilePrefs(
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Geçersiz bilgi" };
   // Satır sonu ve yan yana boşluklar tek boşluğa: "Hakkımda" tek satırdır
   const bio = parsed.data.bio.replace(/\s+/g, " ");
-  const prefs = await writeProfilePrefs(s.user.id, { bio, show: parsed.data.show });
+  // Kutlama kapalıysa tarih hiç saklanmaz; tarih yoksa kutlama açık kalamaz
+  const celebrate = parsed.data.show.birthday && !!parsed.data.birthday;
+  const prefs = await writeProfilePrefs(s.user.id, {
+    bio,
+    tags: cleanTags(parsed.data.tags),
+    birthday: celebrate ? parsed.data.birthday : "",
+    show: { ...parsed.data.show, birthday: celebrate },
+  });
   revalidatePath("/ekip");
+  revalidatePath("/panel");
   revalidatePath(`/ekip/${s.user.id}`);
   return { ok: true, prefs };
 }

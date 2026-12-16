@@ -80,11 +80,24 @@ export function ViewAsBanner() {
  * Ekip → kişi sayfası: "Onun gözünden bak" (yalnızca patron, patron olmayan biri için).
  * Açılınca işlem geçmişine yazılır ve kişinin paneli onun gözünden açılır.
  */
-export function ViewAsButton({ user }: { user: { id: string; name: string; role: string } }) {
+/** Patron için "Onun gözünden bak". `item`: profil menüsündeki satır görünümü */
+export function canViewAs(viewer: { id: string; role: string }, impersonating: boolean, user: { id: string; role: string }) {
+  return viewer.role === "OWNER" && !impersonating && user.id !== viewer.id && user.role !== "OWNER";
+}
+
+export function ViewAsButton({
+  user,
+  variant = "icon",
+  className,
+}: {
+  user: { id: string; name: string; role: string };
+  variant?: "icon" | "item";
+  className?: string;
+}) {
   const { viewer, impersonator } = useShell();
   const toast = useWorkspace((s) => s.toast);
   const [busy, setBusy] = useState(false);
-  if (viewer.role !== "OWNER" || impersonator || user.id === viewer.id || user.role === "OWNER") return null;
+  if (!canViewAs(viewer, !!impersonator, user)) return null;
 
   const open = async () => {
     if (busy) return;
@@ -100,6 +113,21 @@ export function ViewAsButton({ user }: { user: { id: string; name: string; role:
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- bilerek tam yenileme
     window.location.href = "/panel";
   };
+
+  if (variant === "item")
+    return (
+      <button
+        type="button"
+        role="menuitem"
+        onClick={open}
+        disabled={busy}
+        title={`${firstName(user.name)} ne görüyor? Yalnızca bakarsın, hiçbir şey değişmez.`}
+        className={className}
+      >
+        <Eye className={busy ? "size-4 animate-pulse" : "size-4"} />
+        Onun gözünden bak
+      </button>
+    );
 
   return (
     <button

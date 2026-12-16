@@ -33,6 +33,7 @@ import { MiniBars, rise, StatTile, TaskSplit } from "./tiles";
 import { doneSentence } from "@/features/projects/progress";
 import { PersonalDashboard } from "./personal-dashboard";
 import { BranchPicker } from "./branch-picker";
+import { CelebrationLine } from "./celebration-line";
 import { WaitingLine } from "./waiting-line";
 
 export function DashboardView({ data }: { data: DashboardData }) {
@@ -73,6 +74,7 @@ function TeamDashboard({ data }: { data: DashboardData }) {
           >
             {greeting(new Date(now))}, <span className="font-serif font-normal italic">{firstName(viewer.name)}</span>
           </h1>
+          <CelebrationLine items={data.celebrations} viewerId={viewer.id} className="mt-2" />
         </div>
         <WaitingLine items={data.waiting} className="lg:justify-end" />
       </motion.header>

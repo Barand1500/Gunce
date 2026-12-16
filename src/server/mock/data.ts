@@ -135,6 +135,28 @@ const COMMENTS = [
 
 const PREVIEWS = ["dashboard", "mobile", "code", "chart"] as const;
 
+/**
+ * Ekibe katılış tarihleri (iş yıldönümü). User nesnesine KONMAZ: kişi yıldönümünü gizlediyse
+ * tarih hiçbir ekrana sızmasın diye ayrı tutulur. Bugüne göre sabit: Emre'nin 3. yılı 2 gün sonra.
+ * TODO(Aşama 1): User.joinedAt (boşsa createdAt).
+ */
+export function joinDates(now: Date): Record<string, string> {
+  const at = (years: number, days: number) => {
+    const d = new Date(now.getFullYear() - years, now.getMonth(), now.getDate() + days, 9);
+    return d.toISOString();
+  };
+  return {
+    "u-owner": at(9, 63),
+    "u-mgr": at(3, 2),
+    "u-ahmet": at(2, -118),
+    "u-elif": at(4, 141),
+    "u-burak": at(1, -57),
+    "u-zeynep": at(2, 88),
+    "u-can": at(5, -32),
+    "u-selin": at(1, 170),
+  };
+}
+
 export function buildMockData(now: Date) {
   const t = now.getTime();
   const rnd = seeded(20270101);
@@ -447,7 +469,7 @@ export function buildMockData(now: Date) {
   ];
 
   const base = { now: iso(t), branches, users, projects, tasks, reports, notifications };
-  return { ...base, ...buildExtras(base, t, sod) };
+  return { ...base, ...buildExtras(base, t, sod), joined: joinDates(now) };
 }
 
 export type MockData = ReturnType<typeof buildMockData>;

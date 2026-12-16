@@ -24,11 +24,14 @@ export function ClientMember({ id, base }: { id: string; base: BoardData }) {
     <MemberView
       data={{
         now: base.now,
+        likes: 0,
         user,
         users: base.users,
         limited: false,
-        show: { iz: true, projects: true, thanks: true, phone: true },
+        show: { iz: true, projects: true, thanks: true, phone: true, birthday: false, anniversary: false },
         bio: "",
+        tags: [],
+        celebrations: [],
         prefs: null,
         projects: base.projects.filter((p) => p.memberIds.includes(id)),
         heat: emptyHeat(base.now),

@@ -34,6 +34,7 @@ import { MiniBars, rise, StatTile, TaskSplit } from "./tiles";
 import { doneSentence } from "@/features/projects/progress";
 import { UpcomingCard } from "./upcoming-card";
 import { WaitingLine } from "./waiting-line";
+import { CelebrationLine } from "./celebration-line";
 
 /**
  * Çalışanın Genel bakışı — "Bugünüm".
@@ -65,6 +66,7 @@ export function PersonalDashboard({ data }: { data: DashboardData }) {
             {greeting(new Date(data.now))},{" "}
             <span className="font-serif font-normal italic">{firstName(viewer.name)}</span>
           </h1>
+          <CelebrationLine items={data.celebrations} viewerId={viewer.id} className="mt-2" />
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {me.streak > 0 && (

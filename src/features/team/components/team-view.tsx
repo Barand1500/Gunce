@@ -1,9 +1,9 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUpRight, Flame, Footprints, Search, Sparkles, UserPlus, Users, X } from "lucide-react";
+import { ArrowUpRight, CalendarHeart, Flame, Footprints, Heart, Search, Sparkles, UserPlus, Users, X } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useShell } from "@/components/shell/shell-context";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,7 @@ import { FocusBadge, FocusTag } from "@/features/focus/components";
 import { Card } from "@/components/ui/card";
 import type { TeamData } from "@/server/repo";
 import { cn } from "@/lib/utils";
+import { firstName } from "@/lib/format";
 import { LEVEL_BG, levelOf } from "./heatmap";
 
 const DOT = { ONLINE: "bg-success", IDLE: "bg-warning", OFFLINE: "bg-muted-foreground/40" } as const;
@@ -52,13 +53,15 @@ export function TeamView({ data }: { data: TeamData }) {
   const toast = useWorkspace((s) => s.toast);
   const canManage = viewer.role !== "EMPLOYEE";
   const knownBranches = useSettings((s) => s.branches);
-  const [q, setQ] = useState("");
+  // Profildeki "Bana sorabilirsin" etiketinden gelinirse arama dolu açılır
+  const searchParams = useSearchParams();
+  const [q, setQ] = useState(() => searchParams.get("q") ?? "");
   const [branch, setBranch] = useState("");
 
   // Sunucudaki ekip + bu tarayıcıda eklenenler (düzenlemeler uygulanmış, çıkarılanlar hariç)
   const everyone = [
     ...data.members,
-    ...added.map((u) => ({ user: u, stats: true, days: emptyDays(data.now, 84), streak: 0, total: 0, isNew: true })),
+    ...added.map((u) => ({ user: u, stats: true, days: emptyDays(data.now, 84), streak: 0, total: 0, likes: 0, isNew: true })),
   ]
     .filter((m) => !removed.includes(m.user.id))
     .map((m) => ({ ...m, user: { ...m.user, ...patches[m.user.id] } }));
@@ -78,7 +81,18 @@ export function TeamView({ data }: { data: TeamData }) {
   // Özet çipleri seçili şubeyi sayar; arama yalnızca kartları süzer
   const members = activeBranch ? everyone.filter((m) => m.user.branchId === activeBranch) : everyone;
   const needle = foldTr(q.trim());
-  const shown = needle ? members.filter((m) => foldTr(`${m.user.name} ${m.user.title}`).includes(needle)) : members;
+  const tagsOf = (m: (typeof members)[number]) => ("tags" in m ? m.tags : []);
+  const shown = needle
+    ? members.filter((m) => foldTr(`${m.user.name} ${m.user.title} ${tagsOf(m).join(" ")}`).includes(needle))
+    : members;
+  // Bu hafta yaklaşan kutlamalar (yalnızca açanlar; sunucu süzer)
+  const upcoming = members
+    .flatMap((m) =>
+      ("celebrations" in m ? m.celebrations : [])
+        .filter((c) => c.inDays > 0)
+        .map((c) => ({ ...c, id: m.user.id, name: firstName(m.user.name) })),
+    )
+    .sort((a, b) => a.inDays - b.inDays);
 
   const online = data.presence.filter(
     (p) => p.status !== "OFFLINE" && members.some((m) => m.user.id === p.userId),
@@ -134,6 +148,19 @@ export function TeamView({ data }: { data: TeamData }) {
             En uzun seri: <b className="font-semibold">{top.user.name.split(" ")[0]}</b> · {top.streak} gün
           </Chip>
         )}
+        {upcoming.length > 0 && (
+          <Chip icon={CalendarHeart}>
+            Bu hafta{" "}
+            {upcoming.slice(0, 2).map((c, i) => (
+              <span key={c.id + c.kind}>
+                {i > 0 && ", "}
+                {c.kind === "birthday" ? "🎂" : "🎉"} <b className="font-semibold text-foreground">{c.name}</b>{" "}
+                {c.inDays === 1 ? "yarın" : `${c.inDays} gün sonra`}
+              </span>
+            ))}
+            {upcoming.length > 2 && ` +${upcoming.length - 2}`}
+          </Chip>
+        )}
         {canManage && (
           <Button size="sm" onClick={() => setAdding(true)} className="ml-auto rounded-full">
             <UserPlus className="size-4" />
@@ -147,7 +174,7 @@ export function TeamView({ data }: { data: TeamData }) {
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Ad ya da unvan ara…"
+            placeholder="Ad, unvan ya da uzmanlık ara…"
             aria-label="Ekipte ara"
             className="h-9 w-full rounded-full border border-border bg-card pr-9 pl-10 text-sm outline-none focus:ring-2 focus:ring-ring/40"
           />
@@ -207,6 +234,11 @@ export function TeamView({ data }: { data: TeamData }) {
           const p = data.presence.find((x) => x.userId === m.user.id);
           const me = m.user.id === viewer.id;
           const bio = "bio" in m ? m.bio : "";
+          // Aranan etiket öne alınır ve vurgulanır; kartta en çok üçü, gerisi "+N"
+          const tags = tagsOf(m)
+            .map((t) => ({ t, hit: !!needle && foldTr(t).includes(needle) }))
+            .sort((a, b) => Number(b.hit) - Number(a.hit));
+          const today = ("celebrations" in m ? m.celebrations : []).filter((c) => c.inDays === 0);
           return (
             <motion.div
               key={m.user.id}
@@ -233,6 +265,15 @@ export function TeamView({ data }: { data: TeamData }) {
                     <div className="min-w-0 flex-1">
                       <p className="flex items-center gap-1.5 truncate font-medium">
                         <span className="truncate">{m.user.name}</span>
+                        {today.map((c) => (
+                          <span
+                            key={c.kind}
+                            title={c.kind === "birthday" ? "Bugün doğum günü" : `Bugün Günce'deki ${c.years}. yılı`}
+                            className="shrink-0 text-sm leading-none"
+                          >
+                            {c.kind === "birthday" ? "🎂" : "🎉"}
+                          </span>
+                        ))}
                         {me && (
                           <span className="shrink-0 rounded-full bg-muted px-1.5 py-px text-[10px] font-medium text-muted-foreground">
                             sen
@@ -258,9 +299,37 @@ export function TeamView({ data }: { data: TeamData }) {
                         {m.streak}
                       </span>
                     )}
+                    {m.likes > 0 && (
+                      <span
+                        className="flex shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground"
+                        title="Raporlarına gelen beğeni"
+                      >
+                        <Heart className="size-3.5" />
+                        {m.likes}
+                      </span>
+                    )}
                   </div>
 
                   {bio && <p className="line-clamp-2 text-sm text-foreground/75">{bio}</p>}
+
+                  {tags.length > 0 && (
+                    <div className="-mt-1 flex flex-wrap gap-1" title="Bana sorabilirsin">
+                      {tags.slice(0, 3).map(({ t, hit }) => (
+                        <span
+                          key={t}
+                          className={cn(
+                            "max-w-full truncate rounded-full px-2 py-0.5 text-[11px] font-medium transition-colors",
+                            hit ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
+                          )}
+                        >
+                          {t}
+                        </span>
+                      ))}
+                      {tags.length > 3 && (
+                        <span className="px-1 py-0.5 text-[11px] text-muted-foreground">+{tags.length - 3}</span>
+                      )}
+                    </div>
+                  )}
 
                   {/* Alt satır: son 4 haftanın izi (paylaşıldıysa) ya da durum */}
                   <div className="mt-auto">

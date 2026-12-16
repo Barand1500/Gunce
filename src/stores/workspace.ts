@@ -26,7 +26,8 @@ type Toast = {
 /** Ekranda aynı anda en fazla bu kadar bildirim durur; fazlası en eskiden düşer */
 const MAX_TOASTS = 3;
 
-type ReportPatch = { status?: ReportStatus; comments?: Comment[]; reacted?: boolean };
+/** Beğeniler artık sunucuda (features/likes); eski kayıtlardaki `reacted` yok sayılır */
+type ReportPatch = { status?: ReportStatus; comments?: Comment[] };
 
 type State = {
   composerOpen: boolean;
@@ -51,7 +52,6 @@ type State = {
   addReport: (r: DailyReport) => void;
   setReportStatus: (id: string, status: ReportStatus) => void;
   addComment: (id: string, c: Comment) => void;
-  toggleReaction: (id: string) => void;
   moveTask: (id: string, status: TaskStatus) => void;
   addTask: (t: Task) => void;
   updateTask: (id: string, patch: Partial<Task>) => void;
@@ -142,13 +142,6 @@ export const useWorkspace = create<State>()(
           },
         }));
       },
-      toggleReaction: (id) =>
-        set((s) => ({
-          reportPatches: {
-            ...s.reportPatches,
-            [id]: { ...s.reportPatches[id], reacted: !s.reportPatches[id]?.reacted },
-          },
-        })),
       moveTask: (id, status) => {
         const prev = prevTask(get(), id);
         // Bitiş anı: aşamanın "ne zaman tamamlandı" bilgisi görevlerin bitiş tarihinden gelir
@@ -314,13 +307,11 @@ export function useMergedReports(server: DailyReport[]) {
   const all = [...added, ...server].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   return all.map((r) => {
     const p = patches[r.id];
-    if (!p) return { ...r, reacted: false };
+    if (!p) return r;
     return {
       ...r,
       status: p.status ?? r.status,
       comments: [...r.comments, ...(p.comments ?? [])],
-      reactions: r.reactions + (p.reacted ? 1 : 0),
-      reacted: !!p.reacted,
     };
   });
 }

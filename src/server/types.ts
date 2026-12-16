@@ -157,6 +157,8 @@ export type DailyReport = {
   attachments: Attachment[];
   comments: Comment[];
   reactions: number;
+  /** Beğenenler (sunucu ekler; reactions = likedBy.length). Akışta kalp ve "kim beğendi" için. */
+  likedBy?: string[];
 };
 
 export type NotificationType = "COMMENT" | "APPROVED" | "CHANGES" | "TASK" | "REMINDER" | "THANKS" | "SECURITY" | "REQUEST" | "CALENDAR" | "EXPENSE" | "HANDBOOK" | "LEAVE";

@@ -51,6 +51,8 @@ model User {
   avatar   String? @db.VarChar(40)
   phone    String? @db.VarChar(20)
   isActive Boolean @default(true)
+  /// Ekibe katılış (iş yıldönümü); boşsa createdAt
+  joinedAt DateTime?
 
   // Better Auth "admin" eklentisi (bakış modu / hesap dondurma)
   banned     Boolean?  @default(false)
@@ -399,7 +401,25 @@ model ProfileSetting {
   showProjects Boolean  @default(true)
   showThanks   Boolean  @default(true)
   showPhone    Boolean  @default(false)
+  /// "Bana sorabilirsin" uzmanlık etiketleri (en fazla 5, dizi)
+  tags            Json?
+  /// Doğum günü "AA-GG" — yıl ASLA tutulmaz
+  birthday        String?  @db.Char(5)
+  showBirthday    Boolean  @default(false)
+  showAnniversary Boolean  @default(false)
   updatedAt    DateTime @updatedAt
 
   @@map("profile_setting")
+}
+
+/// Rapor beğenisi: bir kişi bir raporu bir kez beğenir (yazar kendi raporunu beğenemez — eylem denetler).
+/// Raporlar henüz tabloya taşınmadı (Aşama 4); reportId o zaman DailyReport'a bağlanacak.
+model ReportLike {
+  reportId  String   @db.VarChar(64)
+  userId    String   @db.VarChar(36)
+  createdAt DateTime @default(now())
+
+  @@id([reportId, userId])
+  @@index([userId])
+  @@map("report_like")
 }
