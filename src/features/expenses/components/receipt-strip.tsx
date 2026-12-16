@@ -104,7 +104,7 @@ export function ReceiptStrip({
                     <Camera className="size-3" /> fiş eksik
                   </span>
                 )}
-                <Money kurus={e.amount} className="ml-auto text-base font-bold" />
+                <Money kurus={e.amount} thermal className="ml-auto text-base font-bold" />
               </div>
             </div>
           </div>

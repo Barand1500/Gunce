@@ -126,6 +126,22 @@ export function parseAmount(raw: string): number | null {
 /** Tutar ekranda yazılırken: 123456 → "1.234,56" */
 export const amountInput = (kurus: number) => NUM.format(kurus / 100);
 
+/**
+ * Yazılırken biçimlenen tutar: "1223123" → "1.223.123", "1234,5" → "1.234,5". Ondalık ayırıcı virgül
+ * (en fazla 2 hane); yazılan noktalar binlik sayılıp atılır, binlikleri alan kendisi koyar.
+ */
+export function typingAmount(raw: string): string {
+  const s = raw.replace(/[^\d,]/g, "");
+  const comma = s.indexOf(",");
+  const int = (comma < 0 ? s : s.slice(0, comma)).replace(/^0+(?=\d)/, "").slice(0, 9);
+  const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  if (comma < 0) return grouped;
+  return `${grouped || "0"},${s
+    .slice(comma + 1)
+    .replace(/,/g, "")
+    .slice(0, 2)}`;
+}
+
 /** Kart numarası kuralı: yalnızca 4 hane */
 export const LAST4 = /^\d{4}$/;
 

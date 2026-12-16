@@ -21,6 +21,39 @@ type Props<T extends string> = {
   tone?: "default" | "danger";
 };
 
+/**
+ * Liste aşağıya sığmıyorsa yukarı açılsın. Sınır yalnızca ekran değil: kaydırılan ya da kesen en yakın kap
+ * (ör. alttan açılan pencere) da listeyi keserdi, o yüzden ikisinin kesişimi ölçülür.
+ */
+function opensUp(el: HTMLElement | null, count: number): boolean {
+  if (!el) return false;
+  const r = el.getBoundingClientRect();
+  let top = 0;
+  let bottom = window.innerHeight;
+  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+    const s = getComputedStyle(p);
+    if (/(auto|scroll|hidden|clip)/.test(s.overflowY)) {
+      const b = p.getBoundingClientRect();
+      top = Math.max(top, b.top);
+      bottom = Math.min(bottom, b.bottom);
+      break;
+    }
+  }
+  const need = Math.min(count * 42 + 14, 288) + 8;
+  const below = bottom - r.bottom;
+  const above = r.top - top;
+  return below < need && above > below;
+}
+
+/** Klavyeyle seçilen satır uzun listede görünür kalsın; yalnızca liste kayar, sayfa ya da pencere değil */
+function keepInList(li: HTMLLIElement | null) {
+  const ul = li?.parentElement;
+  if (!li || !ul) return;
+  if (li.offsetTop < ul.scrollTop) ul.scrollTop = li.offsetTop - 6;
+  else if (li.offsetTop + li.offsetHeight > ul.scrollTop + ul.clientHeight)
+    ul.scrollTop = li.offsetTop + li.offsetHeight - ul.clientHeight + 6;
+}
+
 /** Tasarıma uyan açılır seçim kutusu (listbox). Ok tuşları, Enter, Esc, dışarı tıklama. */
 export function Select<T extends string>({ value, onChange, options, label, className, tone = "default" }: Props<T>) {
   const id = useId();
@@ -53,8 +86,19 @@ export function Select<T extends string>({ value, onChange, options, label, clas
     };
   }, [open]);
 
+  const [up, setUp] = useState(false);
+  const [right, setRight] = useState(false);
   const show = () => {
-    setHi(Math.max(0, options.findIndex((o) => o.value === value)));
+    setHi(
+      Math.max(
+        0,
+        options.findIndex((o) => o.value === value),
+      ),
+    );
+    setUp(opensUp(trigger.current, options.length));
+    // Liste uzun seçenekte kutudan geniş olabilir: sağ yarıdaki kutuda sağa yaslanır, ekrandan taşmaz
+    const r = trigger.current?.getBoundingClientRect();
+    setRight(!!r && r.left + r.width / 2 > window.innerWidth / 2);
     setOpen(true);
   };
   const pick = (i: number) => {
@@ -93,7 +137,7 @@ export function Select<T extends string>({ value, onChange, options, label, clas
   };
 
   return (
-    <div ref={root} className={cn("relative", className)}>
+    <div ref={root} className={cn("relative", open && "z-50", className)}>
       <button
         ref={trigger}
         type="button"
@@ -111,7 +155,12 @@ export function Select<T extends string>({ value, onChange, options, label, clas
       >
         <span className="min-w-0 flex-1 truncate">{current?.label}</span>
         {current?.hint && <span className="shrink-0 font-mono text-xs text-muted-foreground">{current.hint}</span>}
-        <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform duration-200", open && "rotate-180")} />
+        <ChevronDown
+          className={cn(
+            "size-4 shrink-0 text-muted-foreground transition-transform duration-200",
+            open && "rotate-180",
+          )}
+        />
       </button>
 
       <AnimatePresence>
@@ -123,11 +172,15 @@ export function Select<T extends string>({ value, onChange, options, label, clas
             tabIndex={-1}
             aria-activedescendant={`${id}-opt-${hi}`}
             onKeyDown={onListKey}
-            initial={{ opacity: 0, y: -4, scale: 0.98 }}
+            initial={{ opacity: 0, y: up ? 4 : -4, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -4, scale: 0.98 }}
+            exit={{ opacity: 0, y: up ? 4 : -4, scale: 0.98 }}
             transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-            className="absolute inset-x-0 top-[calc(100%+0.375rem)] z-40 origin-top overflow-hidden rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-soft outline-none"
+            className={cn(
+              right ? "right-0" : "left-0",
+              "shadow-soft absolute z-40 max-h-72 w-max max-w-[min(22rem,calc(100vw-2rem))] min-w-full overflow-y-auto overscroll-contain rounded-xl border border-border bg-popover p-1.5 text-popover-foreground outline-none",
+              up ? "bottom-[calc(100%+0.375rem)] origin-bottom" : "top-[calc(100%+0.375rem)] origin-top",
+            )}
           >
             {options.map((o, i) => {
               const sel = o.value === value;
@@ -137,6 +190,7 @@ export function Select<T extends string>({ value, onChange, options, label, clas
                   id={`${id}-opt-${i}`}
                   role="option"
                   aria-selected={sel}
+                  ref={hi === i ? keepInList : undefined}
                   onPointerMove={() => setHi(i)}
                   onClick={() => pick(i)}
                   className={cn(
@@ -145,7 +199,12 @@ export function Select<T extends string>({ value, onChange, options, label, clas
                     sel && "font-medium",
                   )}
                 >
-                  <span className={cn("grid size-4 shrink-0 place-items-center", tone === "danger" ? "text-destructive" : "text-primary")}>
+                  <span
+                    className={cn(
+                      "grid size-4 shrink-0 place-items-center",
+                      tone === "danger" ? "text-destructive" : "text-primary",
+                    )}
+                  >
                     {sel && <Check className="size-4" />}
                   </span>
                   <span className="min-w-0 flex-1 truncate">{o.label}</span>

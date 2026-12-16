@@ -3,20 +3,69 @@
 import { createContext, useContext } from "react";
 import { Wifi } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { formatTRY, formatTRY0, type CardColor, type CompanyCard, type ExpenseStatus } from "../types";
+import { formatTRY, formatTRY0, typingAmount, type CardColor, type CompanyCard, type ExpenseStatus } from "../types";
 
 /* ─── Tutarları gizle (yanında biri varken: cüzdandaki göz) ─── */
 
 export const HideMoney = createContext(false);
 
-/** Tutar: gizliyse "₺ •••" */
-export function Money({ kurus, round, className }: { kurus: number; round?: boolean; className?: string }) {
+/**
+ * Tutar: gizliyse "₺ •••". `thermal`: fişlerdeki monospace yazı tipinde ₺ yok, tarayıcı başka bir yazı tipinden
+ * kalın ve iri bir yedek çiziyordu; simge düz yazı tipinde, biraz küçük ve hafif yazılır.
+ */
+export function Money({
+  kurus,
+  round,
+  thermal,
+  className,
+}: {
+  kurus: number;
+  round?: boolean;
+  thermal?: boolean;
+  className?: string;
+}) {
   const hidden = useContext(HideMoney);
+  const text = hidden ? "₺ •••" : round ? formatTRY0(kurus) : formatTRY(kurus);
   return (
     <span className={cn("tabular-nums", className)} aria-label={hidden ? "Tutar gizli" : undefined}>
-      {hidden ? "₺ •••" : round ? formatTRY0(kurus) : formatTRY(kurus)}
+      {thermal && text.startsWith("₺") ? (
+        <>
+          <span className="mr-[0.12em] font-sans text-[0.82em] font-medium opacity-75">₺</span>
+          {text.slice(1)}
+        </>
+      ) : (
+        text
+      )}
     </span>
   );
+}
+
+/**
+ * Tutar alanının onChange'i: yazarken binlikleri koyar ("1.223.123"), elle basılan nokta ondalık virgüle döner,
+ * imleç yazılan rakamın hemen ardında kalır (biçim değişse de sona zıplamaz).
+ */
+export function typeAmount(e: React.ChangeEvent<HTMLInputElement>, set: (v: string) => void) {
+  const el = e.target;
+  let raw = el.value;
+  const at = el.selectionStart ?? raw.length;
+  if ((e.nativeEvent as InputEvent).data === "." && !raw.includes(",")) {
+    raw = raw.slice(0, at - 1) + "," + raw.slice(at);
+  }
+  // İmleçten önceki anlamlı karakter (rakam ya da virgül) sayısı biçimden sonra da aynı kalmalı
+  const before = raw.slice(0, at).replace(/[^\d,]/g, "").length;
+  const next = typingAmount(raw);
+  set(next);
+  let caret = before === 0 ? 0 : next.length;
+  for (let i = 0, seen = 0; i < next.length && before > 0; i++) {
+    if (/[\d,]/.test(next[i])) seen++;
+    if (seen === before) {
+      caret = i + 1;
+      break;
+    }
+  }
+  requestAnimationFrame(() => {
+    if (document.activeElement === el) el.setSelectionRange(caret, caret);
+  });
 }
 
 /* ─── Kart rengi ─── */

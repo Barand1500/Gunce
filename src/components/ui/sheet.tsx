@@ -17,12 +17,15 @@ export function Sheet({
   open,
   onClose,
   title,
+  actions,
   children,
   className,
 }: {
   open: boolean;
   onClose: () => void;
   title?: string;
+  /** Başlıkta kapat düğmesinin solunda duran simge düğmeleri (ör. düzenle, sil) */
+  actions?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
 }) {
@@ -60,7 +63,7 @@ export function Sheet({
             aria-modal
             aria-label={title}
             className={cn(
-              "relative flex max-h-[92dvh] w-full flex-col overflow-hidden border border-border bg-card shadow-soft",
+              "shadow-soft relative flex max-h-[92dvh] w-full flex-col overflow-hidden border border-border bg-card",
               "rounded-t-[1.75rem] pb-[env(safe-area-inset-bottom)] lg:max-w-xl lg:rounded-2xl lg:pb-0",
               className,
             )}
@@ -86,14 +89,17 @@ export function Sheet({
             </div>
             {title && (
               <div className="flex shrink-0 items-center justify-between px-5 pt-2 pb-3 lg:pt-5">
-                <h2 className="font-display text-xl font-semibold tracking-tight">{title}</h2>
-                <button
-                  onClick={onClose}
-                  aria-label="Kapat"
-                  className="grid size-9 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                >
-                  <X className="size-[18px]" />
-                </button>
+                <h2 className="min-w-0 truncate font-display text-xl font-semibold tracking-tight">{title}</h2>
+                <div className="flex shrink-0 items-center gap-1">
+                  {actions}
+                  <button
+                    onClick={onClose}
+                    aria-label="Kapat"
+                    className="grid size-9 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  >
+                    <X className="size-[18px]" />
+                  </button>
+                </div>
               </div>
             )}
             <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>

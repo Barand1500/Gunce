@@ -161,7 +161,7 @@ export function Envelope({
         return (
           <p key={id || "cep"} className="flex justify-between gap-2">
             <span className="truncate">{id ? (c ? `${c.name} ••${c.last4}` : "Kart") : "Cepten"}</span>
-            <Money kurus={sum} />
+            <Money kurus={sum} thermal />
           </p>
         );
       })}
@@ -170,13 +170,13 @@ export function Envelope({
       {byCat.map(([id, sum]) => (
         <p key={id} className="flex justify-between gap-2">
           <span className="truncate">{cat(id)?.label ?? id}</span>
-          <Money kurus={sum} />
+          <Money kurus={sum} thermal />
         </p>
       ))}
       <div className="my-2 border-t-[3px] border-double border-thermal-ink/60" />
       <p className="flex justify-between text-[13px] font-bold">
         <span>TOPLAM</span>
-        <Money kurus={total} />
+        <Money kurus={total} thermal />
       </p>
       <p className="mt-1 opacity-75">
         {counted.length} harcama{missing ? ` · ${missing} fiş eksik` : ""}

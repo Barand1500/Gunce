@@ -121,6 +121,9 @@ export function ExpensesView({
   }, [expenses, card, person, cat, missingOnly, q, categories]);
 
   const openExpense = (e: ExpenseView) => setSheet({ mode: "edit", expense: e, editable: editable(e) });
+  /** Açık fişe karar verilince fiş yerinde kalır, damgası yenisiyle değişir */
+  const refreshSheet = (n: ExpenseView) =>
+    setSheet((s) => (s?.mode === "edit" && s.expense.id === n.id ? { ...s, expense: n, editable: editable(n) } : s));
   const decidable = (e: ExpenseView) => canDecide(e, v, ctxPeople);
 
   const goMonth = (m: string) => router.push(`/harcamalar?ay=${m}`);
@@ -154,7 +157,7 @@ export function ExpensesView({
     if (isNew) {
       setFresh(e.id);
       playPrint(0.8);
-    }
+    } else refreshSheet(e);
     toast(isNew ? (e.kind === "POCKET" ? "Masraf onaya gönderildi" : "Harcama eklendi") : "Kaydedildi", "success");
     if (monthOf(e.date) !== data.month) toast(`${monthLabel(monthOf(e.date))} ayına eklendi`, "info");
     router.refresh();
@@ -180,6 +183,7 @@ export function ExpensesView({
     const n = r.expense;
     setQueue((l) => (decision === "APPROVED" ? l.map((x) => (x.id === n.id ? n : x)) : l.filter((x) => x.id !== n.id)));
     setExpenses((l) => l.map((x) => (x.id === n.id ? n : x)));
+    refreshSheet(n);
     audit(
       decision === "APPROVED" ? "expense.approve" : "expense.reject",
       { type: "expense", id: n.id, name: n.merchant },
@@ -199,6 +203,7 @@ export function ExpensesView({
     if (!r.ok) return fail(r.error);
     setQueue((l) => l.filter((x) => x.id !== e.id));
     setExpenses((l) => l.map((x) => (x.id === e.id ? r.expense : x)));
+    refreshSheet(r.expense);
     audit("expense.paid", { type: "expense", id: e.id, name: e.merchant }, [
       `${data.names[e.userId] ?? ""} · ${formatTRY(e.amount)}`,
     ]);
@@ -257,6 +262,8 @@ export function ExpensesView({
   };
 
   /* ─── Parçalar ─── */
+  // Karar verebildiğim, onay bekleyen masraflar: başlıktan Ödenecekler'e kestirme
+  const waitingMe = ro ? 0 : queue.filter((e) => e.status === "SUBMITTED" && decidable(e)).length;
   const header = (
     <motion.header
       initial={{ opacity: 0, y: 8 }}
@@ -285,6 +292,23 @@ export function ExpensesView({
                   <>
                     {" "}
                     · <span className="text-destructive">{missing} fiş eksik</span>
+                  </>
+                )}
+                {waitingMe > 0 && (
+                  <>
+                    {" "}
+                    ·{" "}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        document
+                          .getElementById("odenecek-baslik")
+                          ?.scrollIntoView({ behavior: "smooth", block: "start" })
+                      }
+                      className="font-medium text-primary underline-offset-4 hover:underline"
+                    >
+                      {waitingMe} onay bekliyor
+                    </button>
                   </>
                 )}
                 {closed && <> · mühürlendi</>}
@@ -466,23 +490,27 @@ export function ExpensesView({
     .reduce((s, e) => s + e.amount, 0);
   const listBlock = (
     <section aria-labelledby="fis-baslik" className="space-y-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="fis-baslik" className="font-display text-xl font-semibold tracking-tight">
-          Fişler
-          <span className="ml-2 text-sm font-normal text-muted-foreground">
-            {list.length} kayıt · <Money kurus={total} round />
-          </span>
-        </h2>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <label className="relative flex h-10 min-w-[12rem] flex-1 items-center">
+      {/* Tek satır, boşluksuz: başlık + toplam, aradaki tüm yeri arama doldurur, süzgeçler eşit genişlikte.
+          Sığmayınca süzgeçler alt satıra iner ve o satırı da kendileri doldurur (grow oranı aramada çok yüksek). */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5">
+        <div className="mr-1 flex shrink-0 items-baseline gap-3">
+          <h2 id="fis-baslik" className="font-display text-xl font-semibold tracking-tight">
+            Fişler
+          </h2>
+          {/* Süzgece uyan fişlerin toplamı: sonuçla birlikte değişir */}
+          <p className="flex items-baseline gap-1.5" aria-live="polite">
+            <Money kurus={total} round className="font-display text-xl leading-none font-semibold tracking-tight" />
+            <span className="text-sm text-muted-foreground">· {list.length} fiş</span>
+          </p>
+        </div>
+        <label className="relative flex h-11 min-w-[15rem] grow-[100] basis-60 items-center">
           <Search className="pointer-events-none absolute left-3.5 size-4 text-muted-foreground" />
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Nereden, not, kişi…"
             aria-label="Harcamalarda ara"
-            className="h-10 w-full rounded-full border border-border bg-card pr-9 pl-10 text-sm outline-none focus:ring-2 focus:ring-ring/40"
+            className="h-11 w-full rounded-full border border-border bg-card pr-9 pl-10 text-sm outline-none focus:ring-2 focus:ring-ring/40"
           />
           {q && (
             <button
@@ -495,47 +523,49 @@ export function ExpensesView({
             </button>
           )}
         </label>
-        {people.length > 1 && (
-          <Select
-            value={person}
-            onChange={setPerson}
-            label="Kişi"
-            className="w-40"
-            options={[{ value: "", label: "Herkes" }, ...people.map((p) => ({ value: p.id, label: p.name }))]}
-          />
-        )}
-        <Select
-          value={cat}
-          onChange={setCat}
-          label="Kategori"
-          className="w-40"
-          options={[
-            { value: "", label: "Tüm kategoriler" },
-            ...categories.map((c) => ({ value: c.id, label: `${c.emoji} ${c.label}` })),
-          ]}
-        />
-        <button
-          type="button"
-          onClick={() => setMissingOnly((m) => !m)}
-          aria-pressed={missingOnly}
-          className={cn(
-            "flex h-10 items-center gap-1.5 rounded-full border px-3.5 text-sm transition-colors",
-            missingOnly
-              ? "border-destructive/60 bg-destructive/10 text-destructive"
-              : "border-border text-muted-foreground hover:text-foreground",
+        <div className="flex grow flex-wrap items-center gap-2">
+          {people.length > 1 && (
+            <Select
+              value={person}
+              onChange={setPerson}
+              label="Kişi"
+              className="min-w-40 flex-1 basis-40"
+              options={[{ value: "", label: "Herkes" }, ...people.map((p) => ({ value: p.id, label: p.name }))]}
+            />
           )}
-        >
-          <Camera className="size-3.5" /> Fiş eksik
-        </button>
-        {selected && (
+          <Select
+            value={cat}
+            onChange={setCat}
+            label="Kategori"
+            className="min-w-40 flex-1 basis-40"
+            options={[
+              { value: "", label: "Tüm kategoriler" },
+              ...categories.map((c) => ({ value: c.id, label: `${c.emoji} ${c.label}` })),
+            ]}
+          />
           <button
             type="button"
-            onClick={() => setCard(null)}
-            className="flex h-10 items-center gap-1.5 rounded-full bg-foreground px-3.5 text-sm text-background"
+            onClick={() => setMissingOnly((m) => !m)}
+            aria-pressed={missingOnly}
+            className={cn(
+              "flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full border px-4 text-sm transition-colors max-sm:grow",
+              missingOnly
+                ? "border-destructive/60 bg-destructive/10 text-destructive"
+                : "border-border text-muted-foreground hover:text-foreground",
+            )}
           >
-            <CreditCard className="size-3.5" /> {selected.name} <X className="size-3.5" />
+            <Camera className="size-3.5" /> Fiş eksik
           </button>
-        )}
+          {selected && (
+            <button
+              type="button"
+              onClick={() => setCard(null)}
+              className="flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-foreground px-4 text-sm text-background"
+            >
+              <CreditCard className="size-3.5" /> {selected.name} <X className="size-3.5" />
+            </button>
+          )}
+        </div>
       </div>
       {list.length ? (
         <ul className="grid grid-cols-1 gap-x-5 gap-y-6 pt-2 sm:grid-cols-2 2xl:grid-cols-3">
@@ -627,8 +657,12 @@ export function ExpensesView({
         today={data.today}
         closedMonths={data.closedMonths}
         isOwner={isOwner}
+        readOnly={ro}
+        canDecide={decidable}
         onSave={onSave}
         onDelete={onDelete}
+        onDecide={onDecide}
+        onPaid={onPaid}
         onAddCategory={onAddCategory}
       />
       <CardEditor

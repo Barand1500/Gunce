@@ -8,7 +8,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { amountInput, CARD_COLORS, LAST4, parseAmount, type CardColor, type CompanyCard } from "../types";
-import { CardFace, cardTone } from "./bits";
+import { CardFace, cardTone, typeAmount } from "./bits";
 
 /**
  * Şirket kartı ekle / düzenle (yalnızca patron). Kart numarasından YALNIZCA son 4 hane alınır:
@@ -55,7 +55,7 @@ function Body({
   const [last4, setLast4] = useState(card?.last4 ?? "");
   const [color, setColor] = useState<CardColor>(card?.color ?? "chart-1");
   const [holderId, setHolderId] = useState(card?.holderId ?? people[0]?.id ?? "");
-  const [limit, setLimit] = useState(card?.monthlyLimit ? amountInput(card.monthlyLimit) : "");
+  const [limit, setLimit] = useState(card?.monthlyLimit ? amountInput(card.monthlyLimit).replace(/,00$/, "") : "");
   const [active, setActive] = useState(card?.active ?? true);
   const [warn, setWarn] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -169,12 +169,26 @@ function Body({
         </div>
         <div>
           <Label>Aylık limit (isteğe bağlı)</Label>
-          <TextInput
-            value={limit}
-            onChange={(e) => setLimit(e.target.value.replace(/[^\d.,]/g, ""))}
-            inputMode="decimal"
-            placeholder="Limitsiz"
-          />
+          <label className="relative block">
+            <span
+              aria-hidden
+              className={cn(
+                "pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-sm transition-colors",
+                limit ? "text-foreground" : "text-muted-foreground/60",
+              )}
+            >
+              ₺
+            </span>
+            <TextInput
+              value={limit}
+              onChange={(e) => typeAmount(e, setLimit)}
+              inputMode="decimal"
+              autoComplete="off"
+              placeholder="Limitsiz"
+              aria-label="Aylık limit"
+              className="pl-8 tabular-nums"
+            />
+          </label>
         </div>
       </div>
       {card && <Switch checked={active} onChange={setActive} label="Kart etkin (pasif kartla harcama girilemez)" />}
