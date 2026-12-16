@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { Check, Heart, MessageCircle, RotateCcw, Send } from "lucide-react";
+import { Check, MessageCircle, RotateCcw, Send } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import type { Attachment, Project, User } from "@/server/types";
 import { useWorkspace, type MergedReport } from "@/stores/workspace";
 import { ease } from "@/theme/motion";
+import { LikeButton } from "@/features/likes/components/like-button";
 import { AttachmentPreview } from "./attachment-preview";
 
 const STATUS = {
@@ -36,7 +37,7 @@ export function ReportCard({
   index?: number;
 }) {
   const author = users.find((u) => u.id === r.userId)!;
-  const { setReportStatus, toggleReaction, addComment, toast } = useWorkspace();
+  const { setReportStatus, addComment, toast } = useWorkspace();
   const [showComments, setShowComments] = useState(r.comments.length > 0 && r.status !== "APPROVED");
   const [comment, setComment] = useState("");
   const [lightbox, setLightbox] = useState<Attachment | null>(null);
@@ -139,24 +140,7 @@ export function ReportCard({
 
         {/* Eylemler */}
         <div className="mt-4 flex flex-wrap items-center gap-1.5">
-          <motion.button
-            whileTap={{ scale: 0.9 }}
-            onClick={() => toggleReaction(r.id)}
-            className={cn(
-              "flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-medium transition-colors",
-              r.reacted ? "bg-primary/12 text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground",
-            )}
-          >
-            <motion.span
-              key={String(r.reacted)}
-              initial={{ scale: r.reacted ? 0.4 : 1 }}
-              animate={{ scale: 1 }}
-              transition={{ type: "spring", stiffness: 500, damping: 12 }}
-            >
-              <Heart className={cn("size-4", r.reacted && "fill-current")} />
-            </motion.span>
-            {r.reactions > 0 && <span className="font-mono text-xs tabular-nums">{r.reactions}</span>}
-          </motion.button>
+          <LikeButton reportId={r.id} likedBy={r.likedBy ?? []} authorId={r.userId} viewerId={viewer.id} users={users} />
           <button
             onClick={() => setShowComments((v) => !v)}
             className="flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
