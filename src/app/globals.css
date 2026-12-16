@@ -33,6 +33,17 @@
   --color-paper-line: var(--paper-line);
   --color-paper-margin: var(--paper-margin);
   --color-paper-edge: var(--paper-edge);
+  --color-wallet: var(--wallet);
+  --color-wallet-deep: var(--wallet-deep);
+  --color-wallet-stitch: var(--wallet-stitch);
+  --color-wallet-ink: var(--wallet-ink);
+  --color-thermal: var(--thermal);
+  --color-thermal-ink: var(--thermal-ink);
+  --color-printer: var(--printer);
+  --color-printer-deep: var(--printer-deep);
+  --color-printer-slot: var(--printer-slot);
+  --color-plastic-ink: var(--plastic-ink);
+  --color-plastic-shade: var(--plastic-shade);
   --color-desk: var(--desk);
   --color-desk-edge: var(--desk-edge);
   --color-sticky-1: var(--sticky-1);

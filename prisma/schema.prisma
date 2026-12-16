@@ -208,3 +208,76 @@ model CalendarEvent {
   @@index([remindAt])
   @@map("calendar_event")
 }
+
+// ─── Harcamalar ─────────────────────────────────────────────
+// Şirket kartları, kartla harcamalar ve kendi cebinden masraflar. Tutarlar KURUŞ (tam sayı).
+// Kart numarası TUTULMAZ: yalnızca son 4 hane (SKT/CVV de yok).
+
+model CompanyCard {
+  id           String   @id @db.VarChar(36)
+  name         String   @db.VarChar(60)
+  last4        String   @db.Char(4)
+  color        String   @db.VarChar(16)
+  holderId     String   @db.VarChar(36)
+  branchId     String   @db.VarChar(36)
+  monthlyLimit Int?
+  active       Boolean  @default(true)
+  limitAlerts  Json?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([holderId])
+  @@index([branchId])
+  @@map("company_card")
+}
+
+model Expense {
+  id           String    @id @db.VarChar(36)
+  kind         String    @db.VarChar(8)
+  cardId       String?   @db.VarChar(36)
+  userId       String    @db.VarChar(36)
+  createdById  String    @db.VarChar(36)
+  amount       Int
+  date         String    @db.VarChar(10)
+  merchant     String    @db.VarChar(120)
+  category     String    @db.VarChar(32)
+  note         String?   @db.Text
+  receiptId    String?   @db.VarChar(36)
+  status       String    @db.VarChar(12)
+  decidedById  String?   @db.VarChar(36)
+  decidedAt    DateTime?
+  decisionNote String?   @db.VarChar(300)
+  paidById     String?   @db.VarChar(36)
+  paidAt       DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([date])
+  @@index([userId, date])
+  @@index([cardId, date])
+  @@index([kind, status])
+  @@map("expense")
+}
+
+/// Fiş fotoğrafı (JPEG/PNG, en fazla ~2 MB). Yalnızca yetki denetimli uçtan sunulur.
+model ExpenseReceipt {
+  id          String   @id @db.VarChar(36)
+  mime        String   @db.VarChar(32)
+  size        Int
+  data        Bytes    @db.MediumBlob
+  createdById String   @db.VarChar(36)
+  createdAt   DateTime @default(now())
+
+  @@map("expense_receipt")
+}
+
+/// Ay sonu zarfı: kapanan ay kilitlenir, yalnızca patron yeniden açar
+model ExpenseMonth {
+  month        String    @id @db.VarChar(7)
+  closedAt     DateTime?
+  closedById   String?   @db.VarChar(36)
+  reopenedAt   DateTime?
+  reopenedById String?   @db.VarChar(36)
+
+  @@map("expense_month")
+}

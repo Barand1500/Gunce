@@ -1,10 +1,12 @@
 import {
   CalendarClock,
+  CreditCard,
   File,
   FileText,
   Folder,
   FolderKanban,
   ListChecks,
+  Receipt,
   Rocket,
   Settings,
   Users,
@@ -52,10 +54,21 @@ export const VERB: Record<AuditAction, string> = {
   "release.delete": "sürüm notunu sildi",
   "release.restore": "sürüm notunu geri getirdi",
   "release.share": "sürüm notunu sohbete gönderdi",
+  "expense.create": "harcama ekledi",
+  "expense.update": "harcamayı düzenledi",
+  "expense.delete": "harcamayı sildi",
+  "expense.approve": "masrafı onayladı",
+  "expense.reject": "masrafı geri çevirdi",
+  "expense.paid": "masrafı ödendi olarak işaretledi",
+  "card.create": "şirket kartı ekledi",
+  "card.update": "şirket kartını güncelledi",
+  "expense.monthClose": "ayın zarfını kapattı",
+  "expense.monthReopen": "ayın zarfını yeniden açtı",
 };
 
 /** Filtre grupları (klasör, dosya grubuna girer) */
-export type AuditGroup = "task" | "project" | "member" | "report" | "schedule" | "file" | "settings" | "meet";
+export type AuditGroup =
+  "task" | "project" | "member" | "report" | "schedule" | "file" | "settings" | "meet" | "expense";
 export const GROUP_OF: Record<AuditEntityType, AuditGroup> = {
   task: "task",
   project: "project",
@@ -67,6 +80,8 @@ export const GROUP_OF: Record<AuditEntityType, AuditGroup> = {
   settings: "settings",
   meet: "meet",
   release: "project",
+  expense: "expense",
+  card: "expense",
 };
 export const GROUPS: { id: AuditGroup; label: string }[] = [
   { id: "task", label: "Görev" },
@@ -77,6 +92,7 @@ export const GROUPS: { id: AuditGroup; label: string }[] = [
   { id: "file", label: "Dosya" },
   { id: "settings", label: "Ayar" },
   { id: "meet", label: "Toplantı" },
+  { id: "expense", label: "Harcama" },
 ];
 
 export const ICON: Record<AuditEntityType, LucideIcon> = {
@@ -90,13 +106,22 @@ export const ICON: Record<AuditEntityType, LucideIcon> = {
   settings: Settings,
   meet: Video,
   release: Rocket,
+  expense: Receipt,
+  card: CreditCard,
 };
 
 /** Silme/çıkarma kırmızı, onay yeşil, düzeltme sarı, diğerleri nötr */
 export function toneOf(a: AuditAction) {
   if (a.endsWith(".delete") || a === "member.remove") return "text-destructive bg-destructive/10";
-  if (a === "report.approve" || a.endsWith(".create") || a === "file.upload") return "text-success bg-success/10";
-  if (a === "report.changes") return "text-warning bg-warning/12";
+  if (
+    a === "report.approve" ||
+    a === "expense.approve" ||
+    a === "expense.paid" ||
+    a.endsWith(".create") ||
+    a === "file.upload"
+  )
+    return "text-success bg-success/10";
+  if (a === "report.changes" || a === "expense.reject") return "text-warning bg-warning/12";
   return "text-primary bg-primary/10";
 }
 

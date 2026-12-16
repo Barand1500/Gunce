@@ -7,6 +7,8 @@ import { securityNotifications } from "./auth/security";
 import { getCurrentUser, getSession, requireRole } from "./auth/session";
 import { branches as mockBranches, buildMockData, mockDecisions } from "./mock/data";
 import { getPayday, listEvents } from "@/features/calendar/server";
+import { scopedExpenses, toView } from "@/features/expenses/server";
+import { isMonth, localYmd, monthOf } from "@/features/expenses/types";
 import { hoursFor } from "@/features/quiet/server";
 import { heatFor } from "./mock/heat";
 import { canManageProject } from "./auth/permissions";
@@ -443,3 +445,36 @@ export async function getCalendar() {
 }
 
 export type CalendarData = Awaited<ReturnType<typeof getCalendar>>;
+
+/**
+ * Harcamalar: seçilen ayın, kişinin görebildiği harcamaları (sunucuda süzülür; fiş görselleri gelmez,
+ * yalnızca var/yok bilgisi), kartları, bekleyen masrafları ve ayın kapanış durumu.
+ */
+export async function getExpenses(month?: string) {
+  const d = await load();
+  const { viewer, scope } = d;
+  const today = localYmd(new Date(d.now));
+  const m = isMonth(month) && month <= monthOf(today) ? month : monthOf(today);
+  const s = await scopedExpenses(viewer, m);
+  return {
+    now: d.now,
+    today,
+    viewer: { id: viewer.id, name: viewer.name, role: viewer.role, branchId: viewer.branchId },
+    viewOnly: scope.viewOnly,
+    month: m,
+    /** Ad rehberi (kayıtlardaki kişi adları için; ekip listesinde zaten herkese açık) */
+    names: Object.fromEntries(s.people.map((p) => [p.id, p.name])),
+    /** Kişi filtresi ve kart sahibi seçimi: yalnızca görebildiği kişiler */
+    people: s.filterPeople.map(({ id, name, branchId }) => ({ id, name, branchId })),
+    branches: mockBranches.filter((b) => b.isActive).map(({ id, name }) => ({ id, name })),
+    cards: s.cards,
+    cardSpent: s.cardSpent,
+    expenses: s.expenses.map(toView),
+    queue: s.queue.map(toView),
+    close: s.close,
+    closedMonths: s.closedMonths,
+    categories: s.categories,
+  };
+}
+
+export type ExpensesData = Awaited<ReturnType<typeof getExpenses>>;

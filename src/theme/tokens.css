@@ -109,6 +109,17 @@
   --paper-line: #e8dcc8; /* çizgiler */
   --paper-margin: #e7a593; /* kırmızı kenar çizgisi */
   --paper-edge: #e6d9c4;
+  --wallet: #b98b5f; /* Harcamalar: cüzdan derisi (açıkta sıcak kraft) */
+  --wallet-deep: #93673f;
+  --wallet-stitch: #f6e2c3;
+  --wallet-ink: #fff6e8;
+  --thermal: #fbf8f1; /* termal fiş kâğıdı: hafif kirli beyaz, her temada açık */
+  --thermal-ink: #3b3531;
+  --printer: #e7dfd2; /* fiş yazıcısı gövdesi */
+  --printer-deep: #c9bead;
+  --printer-slot: #2b231e;
+  --plastic-ink: #fff8f2; /* şirket kartı üstündeki yazı */
+  --plastic-shade: #1d1511; /* şirket kartının gölgeli ucu */
   --av-skin-1: #f9dcc6;
   --av-skin-2: #eec09a;
   --av-skin-3: #cf9467;
@@ -243,6 +254,17 @@
   --paper-line: #39302a;
   --paper-margin: #8a4b3c;
   --paper-edge: #3a312a;
+  --wallet: #2c221c; /* koyuda karanlık deri */
+  --wallet-deep: #1b1410;
+  --wallet-stitch: #6f5848;
+  --wallet-ink: #eadbc8;
+  --thermal: #ebe5d8;
+  --thermal-ink: #39322d;
+  --printer: #2b2521;
+  --printer-deep: #1a1512;
+  --printer-slot: #0c0907;
+  --plastic-ink: #fff8f2;
+  --plastic-shade: #0f0b09;
   --av-skin-1: #f4d3bb;
   --av-skin-2: #e4b48c;
   --av-skin-3: #c4885c;

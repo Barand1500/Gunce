@@ -159,7 +159,7 @@ export type DailyReport = {
   reactions: number;
 };
 
-export type NotificationType = "COMMENT" | "APPROVED" | "CHANGES" | "TASK" | "REMINDER" | "THANKS" | "SECURITY" | "REQUEST" | "CALENDAR";
+export type NotificationType = "COMMENT" | "APPROVED" | "CHANGES" | "TASK" | "REMINDER" | "THANKS" | "SECURITY" | "REQUEST" | "CALENDAR" | "EXPENSE";
 export type Notification = {
   id: string;
   type: NotificationType;
@@ -195,7 +195,8 @@ export type ScreenKey =
   | "ayarlar"
   | "hesabim"
   | "masam"
-  | "takvim";
+  | "takvim"
+  | "harcamalar";
 export type PresenceStatus = "ONLINE" | "IDLE" | "OFFLINE";
 export type Presence = {
   userId: string;

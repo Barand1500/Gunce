@@ -24,6 +24,7 @@ export const DETAILS: Record<ScreenKey, string[]> = {
   masam: ["Kendi masasında 🔒"],
   // Takvimin içeriği de görünmez (kişisel notlar özel)
   takvim: ["Takvime bakıyor"],
+  harcamalar: ["Harcamalara bakıyor"],
 };
 
 /** "… şu an Mola odasında" */
@@ -45,6 +46,7 @@ export const AT: Record<ScreenKey, string> = {
   hesabim: "Hesabında",
   masam: "Kendi masasında",
   takvim: "Takvimde",
+  harcamalar: "Harcamalarda",
 };
 
 const ROAM: ScreenKey[] = ["panel", "akis", "gorevler", "projeler", "cizelge", "sohbet", "dosyalar", "mola", "toplanti"];

@@ -12,6 +12,7 @@ import {
   Smile,
   Sparkles,
   Video,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 import type { ModuleId } from "@/lib/modules";
@@ -35,6 +36,7 @@ export const MODULES: ModuleMeta[] = [
   { id: "cizelge", label: "Çizelge", icon: CalendarRange, group: "work", line: "Kim, ne zaman, neyle meşgul.", also: "Paneldeki ve kenardaki \"sıradaki\" bağlantıları görevlere gider." },
   { id: "onay", label: "Hızlı onay", icon: Layers, group: "work", line: "Raporları sağa kaydırıp onaylamak.", also: "Raporlar yine Akış'ta onaylanır." },
   { id: "dosyalar", label: "Dosyalar", icon: FolderOpen, group: "work", line: "Raporlardan ve projelerden gelen her şey, tek yerde.", also: "Sohbet ekleri kalıcı kaydedilemez, süresi dolunca silinir." },
+  { id: "harcamalar", label: "Harcamalar", icon: Wallet, group: "work", line: "Şirket kartları, cepten yapılan masraflar ve ay sonu zarfı.", also: "Masraf ve kart limiti bildirimleri de durur." },
   { id: "surumler", label: "Sürüm notları", icon: Rocket, group: "work", line: "Biten işler, müşterinin anlayacağı dille." },
   { id: "toplanti", label: "Toplantı", icon: Video, group: "together", line: "Ekran paylaşımı, sesli ve görüntülü görüşme.", also: "Sohbetteki sesli görüşme düğmesi de kalkar." },
   { id: "canli", label: "Canlı takip", icon: RadioTower, group: "together", line: "Şu an kim, hangi ekranda.", also: "Kenardaki çevrimiçi kutusu sohbete götürür." },
