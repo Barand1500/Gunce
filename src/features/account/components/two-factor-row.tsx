@@ -1,13 +1,12 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { Check, Eye, EyeOff, MailCheck } from "lucide-react";
+import { Check, Eye, EyeOff, FlaskConical, MailCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useViewOnly } from "@/components/shell/view-as";
 import { Button } from "@/components/ui/button";
 import { OtpInput } from "@/components/ui/otp-input";
-import { DevCodeHint } from "@/features/auth/components/dev-code-hint";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { audit } from "@/stores/audit";
@@ -162,67 +161,82 @@ export function TwoFactorRow({ state, user }: { state: TwoFactorState; user: { i
             transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
             className="overflow-hidden"
           >
-            <div className="max-w-sm space-y-4 pt-5">
-              <p className="text-sm">
-                {stage === "sending" ? (
-                  <span className="text-muted-foreground">Kod gönderiliyor…</span>
-                ) : (
-                  <>
-                    <span className="block text-muted-foreground">Kodu şu adrese gönderdik:</span>
-                    <span className="block truncate font-medium">{email}</span>
-                  </>
-                )}
-              </p>
-              <DevCodeHint
-                code={devCode}
-                onFill={(c) => {
-                  setCode(c);
-                  void confirm(c);
-                }}
-              />
-              <div key={shake}>
-                <OtpInput
-                  value={code}
-                  onChange={(v) => {
-                    setCode(v);
-                    if (error) setError("");
-                  }}
-                  onComplete={(v) => void confirm(v)}
-                  error={!!error && shake > 0}
-                  disabled={busy || stage !== "code"}
-                />
+            {/* Açıklama sütununun hizasında: solda kod kutuları, sağda nereye gittiği; altta tek satır eylemler */}
+            <div className="pt-5 pb-1 md:pl-[17rem]">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-7">
+                <div key={shake} className="w-full max-w-[17.5rem] shrink-0">
+                  <OtpInput
+                    value={code}
+                    onChange={(v) => {
+                      setCode(v);
+                      if (error) setError("");
+                    }}
+                    onComplete={(v) => void confirm(v)}
+                    error={!!error && shake > 0}
+                    disabled={busy || stage !== "code"}
+                  />
+                </div>
+                <div className="min-w-0 space-y-1.5 text-sm">
+                  {stage === "sending" ? (
+                    <p className="text-muted-foreground">Kod gönderiliyor…</p>
+                  ) : (
+                    <p className="text-muted-foreground">
+                      6 haneli kodu <span className="font-medium break-all text-foreground">{email}</span> adresine gönderdik.
+                    </p>
+                  )}
+                  {devCode && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCode(devCode);
+                        void confirm(devCode);
+                      }}
+                      className="inline-flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
+                    >
+                      <FlaskConical className="size-3.5 text-primary" />
+                      Deneme modu: kod
+                      <span className="font-mono font-semibold tracking-widest text-foreground">{devCode}</span>
+                      <span className="font-medium text-primary">· Doldur</span>
+                    </button>
+                  )}
+                  {error && <p className="font-medium text-destructive">{error}</p>}
+                </div>
               </div>
-              {error && <p className="-mt-1 text-sm font-medium text-destructive">{error}</p>}
-              <label className="flex cursor-pointer items-center gap-2.5 text-sm">
-                <input
-                  type="checkbox"
-                  checked={trust}
-                  onChange={(e) => setTrust(e.target.checked)}
-                  className="size-4 shrink-0 accent-primary"
-                />
-                Bu cihazda 30 gün sorma
-              </label>
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-3 pb-1">
+
+              <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
                 <Button size="sm" className="rounded-full px-5" disabled={busy || code.length !== 6} onClick={() => void confirm()}>
                   {busy ? "Doğrulanıyor…" : "Doğrula ve aç"}
                 </Button>
-                {left > 0 ? (
-                  <span className="text-sm text-muted-foreground tabular-nums">Yeni kod {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}</span>
-                ) : (
-                  <button type="button" onClick={() => void send()} className="text-sm font-medium text-primary hover:underline">
-                    Tekrar gönder
+                <label className="flex cursor-pointer items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground">
+                  <input
+                    type="checkbox"
+                    checked={trust}
+                    onChange={(e) => setTrust(e.target.checked)}
+                    className="size-4 shrink-0 accent-primary"
+                  />
+                  Bu cihazda 30 gün sorma
+                </label>
+                <span className="flex items-center gap-4 sm:ml-auto">
+                  {left > 0 ? (
+                    <span className="text-sm text-muted-foreground tabular-nums">
+                      Yeni kod {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}
+                    </span>
+                  ) : (
+                    <button type="button" onClick={() => void send()} className="text-sm font-medium text-primary hover:underline">
+                      Tekrar gönder
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      reset();
+                      setStage("idle");
+                    }}
+                    className="text-sm text-muted-foreground hover:text-foreground"
+                  >
+                    Vazgeç
                   </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    reset();
-                    setStage("idle");
-                  }}
-                  className="text-sm text-muted-foreground hover:text-foreground"
-                >
-                  Vazgeç
-                </button>
+                </span>
               </div>
             </div>
           </motion.div>
@@ -238,7 +252,7 @@ export function TwoFactorRow({ state, user }: { state: TwoFactorState; user: { i
             transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
             className="overflow-hidden"
           >
-            <div className="max-w-sm space-y-4 pt-5">
+            <div className="max-w-sm space-y-4 pt-5 md:ml-[17rem]">
               <p className="text-sm text-muted-foreground">Kapatmak için şifreni yaz. Girişte yalnızca şifren sorulur.</p>
               <label className="block">
                 <span className="mb-1.5 block text-xs font-medium text-muted-foreground">Şifre</span>
@@ -295,7 +309,7 @@ export function TwoFactorRow({ state, user }: { state: TwoFactorState; user: { i
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
-            className="flex items-center gap-4 pt-5"
+            className="flex items-center gap-4 pt-5 md:pl-[17rem]"
           >
             <motion.span
               className="grid size-11 shrink-0 place-items-center rounded-full bg-success text-card"
