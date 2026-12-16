@@ -56,6 +56,14 @@ export function firstName(name: string) {
   return name.split(" ")[0];
 }
 
+/** Özel ada yönelme eki: Ahmet'e, Can'a, Emre'ye, Murat'a, Zeynep'e, Selin'e */
+export function dative(name: string) {
+  const vowels = name.toLocaleLowerCase("tr").match(/[aeıioöuü]/g);
+  const back = "aıou".includes(vowels?.at(-1) ?? "e");
+  const endsVowel = /[aeıioöuü]$/i.test(name);
+  return `${name}'${endsVowel ? "y" : ""}${back ? "a" : "e"}`;
+}
+
 /** İstanbul saatine göre günün saati, ondalıklı (10:30 → 10.5) */
 export function clockHours(iso: string) {
   const parts = new Intl.DateTimeFormat("en-GB", { timeZone: TIME_ZONE, hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(

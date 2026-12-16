@@ -16,11 +16,13 @@ import { saveEvent } from "../actions";
 import { addDays, addDaysYmd, dativeOf, isYmd, longDay, MONTHS, parseYmd, startOfWeek, ymd } from "../dates";
 import { buildItems, deskItems, itemsOn, matches } from "../layers";
 import { nextPayday } from "../payday";
+import { holidayLookup } from "../holidays";
 import { useCalView, useLayers, type CalView } from "../prefs";
 import { NOTE_COLORS, type CalEvent, type CalItem, type LayerId } from "../types";
 import { Agenda } from "./agenda";
 import { ItemRow, LayerChips } from "./bits";
 import { DayCard, DayDetail, type DayOpen } from "./day-card";
+import { CalendarFeedButton } from "./feed-sheet";
 import { MiniMonth } from "./mini-month";
 import { TimeGrid } from "./time-grid";
 import { TodayPanel } from "./today-panel";
@@ -67,7 +69,9 @@ export function CalendarView({ data, initialDay }: { data: CalendarData; initial
   const deskOn = useModule("masam") && !data.viewOnly;
   const todos = useDesk((s) => s.todos);
   const deskReady = useDesk((s) => s.ready);
-  const hideLayers: LayerId[] = deskOn ? [] : ["desk"];
+  // İzinler modülü kapalıysa "Kim yok" katmanı da yok
+  const awayOn = useModule("izinler");
+  const hideLayers: LayerId[] = [...(deskOn ? [] : (["desk"] as const)), ...(awayOn ? [] : (["away"] as const))];
 
   const ty = new Date(data.now).getFullYear();
   const all = useMemo(
@@ -96,7 +100,7 @@ export function CalendarView({ data, initialDay }: { data: CalendarData; initial
   const pinned = visible
     .filter((i) => i.layer === "personal" && i.day > today && i.day <= addDaysYmd(today, 30))
     .sort((a, b) => a.day.localeCompare(b.day));
-  const payday = isOn("payday") ? nextPayday(data.payday, today) : null;
+  const payday = isOn("payday") ? nextPayday(data.payday, today, holidayLookup(data.holidays)) : null;
 
   /* ─── Gezinme ─── */
   const goMonth = (delta: number) => {
@@ -223,6 +227,7 @@ export function CalendarView({ data, initialDay }: { data: CalendarData; initial
           )}
         </label>
         {desktop && <Segmented value={view} onChange={setView} options={VIEW_OPTIONS} className="w-[19rem]" />}
+        <CalendarFeedButton disabled={data.viewOnly} />
       </div>
     </motion.header>
   );

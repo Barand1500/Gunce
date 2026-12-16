@@ -1,6 +1,7 @@
 "use client";
 
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { Camera, CreditCard, ImageIcon, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { shortDay, type Category, type CompanyCard, type ExpenseView } from "../types";

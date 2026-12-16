@@ -7,6 +7,7 @@ import { securityNotifications } from "./auth/security";
 import { getCurrentUser, getSession, requireRole } from "./auth/session";
 import { branches as mockBranches, buildMockData, mockDecisions } from "./mock/data";
 import { getPayday, listEvents } from "@/features/calendar/server";
+import { getHolidays } from "@/features/calendar/holiday-source";
 import { activePeople, scopedExpenses, toView } from "@/features/expenses/server";
 import { changedUnits as hbChangedUnits } from "@/features/handbook/markup";
 import { canManage as hbCanManage, reportPeople as hbReportPeople } from "@/features/handbook/rules";
@@ -27,7 +28,13 @@ import { hoursFor } from "@/features/quiet/server";
 import { heatFor } from "./mock/heat";
 import { canManageProject } from "./auth/permissions";
 import { withProgress } from "@/features/projects/progress";
-import { branchOfProject, buildScope, notificationsFor } from "./scope";
+import { waitingSummary } from "./waiting";
+import { awayToday } from "@/features/leave/server";
+import { workloadOf } from "@/features/tasks/workload";
+import { awayBetween, holidays as leaveHolidays, scopedLeaves } from "@/features/leave/server";
+import { reviewDesk } from "@/features/review/server";
+import { getModules } from "./modules";
+import { branchOfProject, buildScope, notificationsFor, teamOf } from "./scope";
 import type { Role, User } from "./types";
 
 /**
@@ -107,7 +114,7 @@ export async function getShellData() {
       scope.level === "self"
         ? []
         : d.users
-            .filter((u) => u.branchId === "nev" && scope.people.has(u.id) && u.id !== viewer.id && !reportedToday(u.id))
+            .filter((u) => scope.team.some((t) => t.id === u.id) && scope.people.has(u.id) && u.id !== viewer.id && !reportedToday(u.id))
             .map(({ id, name, title }) => ({ id, name, title })),
     viewerReportedToday: reportedToday(viewer.id),
     unread: notifications.filter((n) => !n.read).length,
@@ -124,19 +131,29 @@ export async function getShellData() {
   };
 }
 
-export async function getDashboard() {
+export async function getDashboard(opts: { branch?: string } = {}) {
   const d = await load();
   const { scope, viewer } = d;
   const now = new Date(d.now);
   const t = now.getTime();
   const sod = new Date(now).setHours(0, 0, 0, 0);
   const personal = scope.level === "self";
-  // Patron: yazılım ekibi · müdür: kendi şubesi · çalışan: yalnızca kendisi
-  const team = personal
-    ? [viewer]
-    : d.users.filter((u) => u.branchId === (scope.level === "all" ? "nev" : viewer.branchId));
-  const tasks = scope.tasks;
-  const reports = scope.reports;
+  const modules = await getModules();
+  // Patron şube seçebilir (?sube=); seçmezse tüm şubeler. Müdür ve çalışan için şube sabit.
+  const branchList = mockBranches.filter((b) => b.isActive).map(({ id, name }) => ({ id, name }));
+  const branch = scope.level === "all" && branchList.some((b) => b.id === opts.branch) ? opts.branch! : null;
+  // Patron: tüm şubelerin ekibi (ya da seçtiği şube) · müdür: kendi şubesi · çalışan: yalnızca kendisi
+  const team = personal ? [viewer] : teamOf(scope.level, viewer, d.users, branch);
+  const teamIds = new Set(team.map((u) => u.id));
+  const inTeam = (ids: string[]) => ids.some((id) => teamIds.has(id));
+  const projectsInView = branch
+    ? scope.projects.filter((p) => branchOfProject(p, d.users) === branch)
+    : scope.projects;
+  const projectIdsInView = new Set(projectsInView.map((p) => p.id));
+  const tasks = branch
+    ? scope.tasks.filter((x) => projectIdsInView.has(x.projectId) || inTeam(x.assigneeIds ?? [x.assigneeId]))
+    : scope.tasks;
+  const reports = branch ? scope.reports.filter((r) => teamIds.has(r.userId)) : scope.reports;
 
   const todayReports = reports.filter((r) => Date.parse(r.createdAt) >= sod);
   const reportedIds = new Set(todayReports.map((r) => r.userId));
@@ -152,8 +169,16 @@ export async function getDashboard() {
     };
   });
 
+  // Bugün izinde olanlar (onaylı; kapsamındaki kişiler, seçili şube): rapor beklenmez, asistan sormaz
+  const away = modules.izinler
+    ? (await awayToday({ id: viewer.id, role: viewer.role, branchId: viewer.branchId }, localYmd(now)))
+        .filter((a) => a.userId !== viewer.id && (personal || teamIds.has(a.userId)))
+        .map((a) => ({ userId: a.userId, part: a.part }))
+    : [];
+  const awayIds = new Set(away.map((a) => a.userId));
+
   const open = tasks.filter((x) => x.status !== "DONE");
-  const active = scope.projects
+  const active = projectsInView
     .filter((p) => p.status === "ACTIVE")
     .map((p) => withProgress(p, scope.tasksOfProject(p.id), d.now));
 
@@ -165,7 +190,8 @@ export async function getDashboard() {
     viewer,
     users: d.users,
     stats: {
-      reportedToday: reportedIds.size,
+      // Yalnızca ekipteki kişiler sayılır (patronun kendi raporu "5/7"yi bozmasın)
+      reportedToday: team.filter((u) => reportedIds.has(u.id)).length,
       teamSize: team.length,
       openTasks: open.length,
       byStatus: {
@@ -182,20 +208,29 @@ export async function getDashboard() {
       : team.map((u) => ({ user: u, reportedAt: todayReports.find((x) => x.userId === u.id)?.createdAt ?? null })),
     weekly,
     // Asistan notları ekip geneli: çalışana gönderilmez
+    // Panelde "Seni bekleyenler" satırı ve Bugünkü rapor kartıyla tekrar eden notlar (rapor oranı,
+    // incelemedeki görevler) asistandan çıkar
     insights: personal
       ? []
       : computeInsights({
           now,
-          team,
-          projects: scope.projects.map((p) => withProgress(p, scope.tasksOfProject(p.id), d.now)),
+          team: team.filter((u) => !awayIds.has(u.id)),
+          projects: projectsInView.map((p) => withProgress(p, scope.tasksOfProject(p.id), d.now)),
           tasks,
-          projectTasks: scope.projects.flatMap((p) => scope.tasksOfProject(p.id)),
+          projectTasks: projectsInView.flatMap((p) => scope.tasksOfProject(p.id)),
           reports,
-        }),
+        }).filter((x) => x.id !== "rate" && x.id !== "review"),
     projects: active,
-    latestReports: personal ? scope.feed.slice(0, 4) : reports.slice(0, 4),
+    latestReports: personal ? scope.feed.slice(0, 5) : reports.slice(0, 5),
     /** Hızlı onayda bekleyen rapor sayısı (yalnızca patron/müdür, kendi kapsamı) */
     pendingReview: personal ? 0 : reports.filter((r) => r.status === "SUBMITTED" && r.userId !== viewer.id).length,
+    /** Seni bekleyenler: onay, imza, düzeltme… (bkz. src/server/waiting.ts) */
+    waiting: await waitingSummary({ viewer, scope, modules, now: d.now }),
+    /** Bugün izinde olanlar (onaylı; kapsamındaki kişiler, seçili şube) */
+    away,
+    /** Patron için şube seçimi */
+    branches: scope.level === "all" ? branchList : [],
+    branch,
     /** Yaklaşan / geciken işler (7 gün) */
     upcoming: open
       .filter((x) => x.dueDate && Date.parse(x.dueDate) - t < 7 * DAY)
@@ -226,6 +261,8 @@ export async function getFeed() {
     // Akıştaki etiketler için yalnızca görülebilen projeler
     projects: scope.projects,
     reports: scope.feed,
+    /** Yan paneldeki ekip: patron tüm şubeler · müdür ve çalışan kendi şubesi */
+    team: scope.team.map((u) => u.id),
     viewer: d.viewer,
   };
 }
@@ -261,6 +298,11 @@ export async function getProject(id: string) {
     reports: scope.feed.filter((r) => r.projectIds.includes(id)).slice(0, 12),
     /** Karar defteri: bu projeye mühürlenmiş kararlar (proje görülebiliyorsa) */
     decisions: mockDecisions(new Date(d.now)).filter((x) => x.projectId === id),
+    /** Görev atarken kişilerin açık iş yükü: yalnızca patron/müdür, yalnızca kapsamındaki kişiler */
+    load:
+      scope.level === "self"
+        ? undefined
+        : Object.fromEntries(Object.entries(workloadOf(scope.tasks, d.now)).filter(([uid]) => scope.people.has(uid))),
   };
 }
 
@@ -302,6 +344,8 @@ export async function getLive() {
     users: d.users.filter((u) => inScope(u.id)),
     presence: d.presence.filter((p) => inScope(p.userId)),
     activity: d.activity.filter((a) => inScope(a.userId)),
+    /** Ekip kartları ve çizelge: patron tüm şubeler · müdür kendi şubesi */
+    team: scope.team.filter((u) => inScope(u.id)).map((u) => u.id),
     schedule: scope.schedule,
     projects: scope.projects,
   };
@@ -353,8 +397,47 @@ export async function getReview() {
     users: d.users,
     projects: scope.projects,
     reports: scope.reports.filter((r) => r.status === "SUBMITTED" && r.userId !== viewer.id).reverse(),
+    /** Onay masası: görev teslimleri, cepten harcamalar, izin dilekçeleri (bkz. features/review/server.ts) */
+    ...(await reviewDesk(viewer, scope, await getModules())),
   };
 }
+
+/**
+ * İzinler: kişinin dilekçeleri, karar bekleyenler, gün kumbaraları ve "kim yok" (sunucuda süzülür:
+ * çalışana başkasının izin türü ya da notu gitmez).
+ */
+export async function getLeaves() {
+  const d = await load();
+  const { viewer, scope } = d;
+  const today = localYmd(new Date(d.now));
+  const year = Number(today.slice(0, 4));
+  const [s, hol] = await Promise.all([scopedLeaves(viewer, year), leaveHolidays()]);
+  const byId = new Map(d.users.map((u) => [u.id, u]));
+  return {
+    now: d.now,
+    today,
+    year,
+    viewer: { id: viewer.id, name: viewer.name, role: viewer.role, branchId: viewer.branchId },
+    viewOnly: scope.viewOnly,
+    holidays: hol,
+    people: s.people.map((p) => {
+      const u = byId.get(p.id);
+      return { id: p.id, name: p.name, role: p.role, branchId: p.branchId, title: u?.title ?? "", avatar: u?.avatar };
+    }),
+    leaves: s.leaves,
+    pending: s.pending,
+    piggies: s.piggies,
+    away: s.away,
+    /** Dilekçede hitap: bakanın dilekçesine karar verecek kişi (şube müdürü, yoksa patron) */
+    approverName: s.approverName,
+    /** Karar verenlerin adları (başka şubeden patron olabilir) */
+    names: Object.fromEntries(
+      [...new Set(s.leaves.flatMap((l) => (l.decidedById ? [l.decidedById] : [])))].map((id) => [id, byId.get(id)?.name ?? ""]),
+    ) as Record<string, string>,
+  };
+}
+
+export type LeavesData = Awaited<ReturnType<typeof getLeaves>>;
 
 function startOfDay(iso: string) {
   return new Date(iso).setHours(0, 0, 0, 0);
@@ -368,7 +451,10 @@ export async function getTeam() {
   const d = await load();
   const { scope } = d;
   const sod = startOfDay(d.now);
-  const team = d.users.filter((u) => u.branchId === "nev");
+  // Kişi rehberi şirketin tamamı (ad, unvan, avatar herkese açık); kendi şubesi önce. Performans izi kapsamla süzülür.
+  const team = [...d.users].sort(
+    (a, b) => Number(b.branchId === d.viewer.branchId) - Number(a.branchId === d.viewer.branchId),
+  );
   return {
     now: d.now,
     presence: scope.presence,
@@ -429,7 +515,7 @@ export async function getCalendar() {
   const d = await load();
   const { scope, viewer } = d;
   const viewOnly = scope.viewOnly;
-  const [events, payday] = await Promise.all([listEvents(viewer, { viewOnly }), getPayday()]);
+  const [events, payday, holidays] = await Promise.all([listEvents(viewer, { viewOnly }), getPayday(), getHolidays(d.now)]);
   const mine = (t: { assigneeId: string; assigneeIds?: string[] }) => t.assigneeId === viewer.id || !!t.assigneeIds?.includes(viewer.id);
   const myProjects = scope.projects.filter((p) => p.status !== "DONE" && (p.memberIds.includes(viewer.id) || scope.level !== "self"));
   return {
@@ -455,6 +541,19 @@ export async function getCalendar() {
       .filter((b) => b.userId === viewer.id && b.kind === "MEETING")
       .map(({ id, title, start, end }) => ({ id, title, start, end })),
     payday,
+    /** Resmî tatiller (ücretsiz kaynak + elle doğrulanmış yıllar; bkz. features/calendar/holiday-source.ts) */
+    holidays,
+    /**
+     * Kim yok (İzinler modülü): onaylı izinler yalnızca "izinde" olarak (tür ve not asla gelmez);
+     * karar verebilene bekleyenler de soluk. Bugünden 3 ay geri, 12 ay ileri.
+     */
+    away: (await getModules()).izinler
+      ? await awayBetween(
+          viewer,
+          localYmd(new Date(Date.parse(d.now) - 92 * DAY)),
+          localYmd(new Date(Date.parse(d.now) + 366 * DAY)),
+        )
+      : [],
   };
 }
 
@@ -604,3 +703,52 @@ export async function getHandbook() {
 
 export type HandbookData = Awaited<ReturnType<typeof getHandbook>>;
 export type HandbookPageView = HandbookData["pages"][number];
+
+/**
+ * Toplantı lobisi: bugünkü toplantıların, davetlileriyle (tek dokunuşla başlatılır).
+ * Takvimde görülebilen toplantı davetleri + kişinin çizelgesindeki toplantı blokları. Bir bloğun
+ * katılanları, aynı saatte aynı adlı toplantı bloğu olanlardır (yalnızca o toplantıdaki kişiler görünür).
+ */
+export async function getMeetAgenda() {
+  const d = await load();
+  const { viewer, scope } = d;
+  const today = localYmd(new Date(d.now));
+  const everyone = d.users.map((u) => u.id);
+  const events = await listEvents(viewer, { viewOnly: scope.viewOnly });
+  const fromCalendar = events
+    .filter((e) => e.kind === "MEETING" && !e.allDay && localYmd(new Date(e.start)) === today)
+    .map((e) => ({
+      id: e.id,
+      title: e.title,
+      start: e.start,
+      end: e.end ?? e.start,
+      people:
+        e.audience === "ALL"
+          ? everyone
+          : e.audience === "BRANCH"
+            ? d.users.filter((u) => u.branchId === e.branchId).map((u) => u.id)
+            : [e.createdById, ...(e.peopleIds ?? [])],
+    }));
+  const fromSchedule = d.schedule
+    .filter((b) => b.userId === viewer.id && b.kind === "MEETING" && localYmd(new Date(b.start)) === today)
+    .map((b) => ({
+      id: b.id,
+      title: b.title,
+      start: b.start,
+      end: b.end,
+      people: d.schedule.filter((x) => x.kind === "MEETING" && x.title === b.title && x.start === b.start).map((x) => x.userId),
+    }));
+  const seen = new Set<string>();
+  const meetings = [...fromCalendar, ...fromSchedule]
+    .filter((m) => {
+      const k = `${m.title}|${m.start}`;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    })
+    .map((m) => ({ ...m, people: [...new Set(m.people)].filter((id) => everyone.includes(id)) }))
+    .sort((a, b) => a.start.localeCompare(b.start));
+  return { now: d.now, meetings };
+}
+
+export type MeetAgenda = Awaited<ReturnType<typeof getMeetAgenda>>;

@@ -1,6 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { Hand, Timer, Zap } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
@@ -9,6 +10,7 @@ type Phase = "idle" | "wait" | "go" | "early" | "done";
 
 /** Refleks: yeşile döndüğü an dokun. Sonuç milisaniye; düşük olan iyi. */
 export function Reflex({ best, onResult, teamBest }: { best: number | null; onResult: (ms: number) => void; teamBest: number | null }) {
+  const reduce = useReducedMotion();
   const [phase, setPhase] = useState<Phase>("idle");
   const [ms, setMs] = useState<number | null>(null);
   const startAt = useRef(0);
@@ -90,7 +92,7 @@ export function Reflex({ best, onResult, teamBest }: { best: number | null; onRe
           v.className,
         )}
       >
-        {phase === "go" && (
+        {phase === "go" && !reduce && (
           <motion.span
             aria-hidden
             className="absolute inset-0 rounded-[inherit] border-4 border-white/50"

@@ -16,10 +16,11 @@ import { quietFor } from "@/features/quiet/model";
 import { deliverQueued } from "@/features/quiet/runner";
 import { useModules } from "@/components/shell/shell-context";
 import { Avatar, AvatarStack } from "@/components/ui/avatar";
+import { Sheet } from "@/components/ui/sheet";
 import { FileTypeIcon } from "@/components/ui/file-icon";
 import { useFiles } from "@/features/files/store";
 import { useNow } from "@/hooks/use-now";
-import { dayKey, dayLabel, firstName, formatTime } from "@/lib/format";
+import { dative, dayKey, dayLabel, firstName, formatTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { getEngine } from "@/features/meet/engine";
 import { useMeetStore } from "@/features/meet/store";
@@ -99,6 +100,8 @@ export function ThreadPane({
     for (const d of decisions) if (d.messageId && d.threadId === thread.id) m.set(d.messageId, d);
     return m;
   }, [decisions, thread.id]);
+  const threadDecisions = useMemo(() => [...decisionOf.values()].sort((a, b) => b.decidedAt.localeCompare(a.decidedAt)), [decisionOf]);
+  const [ledger, setLedger] = useState(false);
   const markDecision = useDecisionStore((s) => s.mark);
   const unmarkDecision = useDecisionStore((s) => s.unmark);
   const restoreDecision = useDecisionStore((s) => s.restore);
@@ -138,19 +141,26 @@ export function ThreadPane({
 
   /* ─── Karar defterinden dönüş: mesaja kay, kısaca parlat ─── */
   const [glow, setGlow] = useState<string | null>(null);
+  const [jump, setJump] = useState<{ id: string; n: number } | null>(focusId ? { id: focusId, n: 0 } : null);
+  // Aynı konuşmada başka bir karara dönülürse yeniden kay
+  const [seenFocus, setSeenFocus] = useState(focusId);
+  if (focusId !== seenFocus) {
+    setSeenFocus(focusId);
+    if (focusId) setJump({ id: focusId, n: (jump?.n ?? 0) + 1 });
+  }
   useEffect(() => {
-    if (!focusId) return;
+    if (!jump) return;
     const t = window.setTimeout(() => {
-      const el = scrollRef.current?.querySelector(`[data-mid="${CSS.escape(focusId)}"]`);
+      const el = scrollRef.current?.querySelector(`[data-mid="${CSS.escape(jump.id)}"]`);
       el?.scrollIntoView({ block: "center", behavior: "smooth" });
-      setGlow(focusId);
+      setGlow(jump.id);
     }, 350);
     const off = window.setTimeout(() => setGlow(null), 3200);
     return () => {
       window.clearTimeout(t);
       window.clearTimeout(off);
     };
-  }, [focusId]);
+  }, [jump]);
 
   // Dosyalar'a kaydederken mevcut kayıtların üstüne yazılmasın
   useEffect(() => {
@@ -205,6 +215,26 @@ export function ThreadPane({
     router.push("/toplanti");
   };
   const firstPaint = useRef(true);
+
+  /**
+   * Yapışkan gün etiketi: kaydırırken üstte kalır, kaydırma durunca solar; mesajın üstünü kapatmaz.
+   * Durum DOM'a doğrudan yazılır (her kaydırmada yeniden çizim yok).
+   */
+  const idle = useRef<number | undefined>(undefined);
+  const onScroll = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    el.querySelectorAll<HTMLElement>("[data-day-mark]").forEach((mark) => {
+      const label = mark.nextElementSibling as HTMLElement | null;
+      if (!label) return;
+      const stuck = label.getBoundingClientRect().top - mark.getBoundingClientRect().top > 16;
+      label.dataset.stuck = stuck ? "1" : "0";
+    });
+    el.dataset.scrolling = "1";
+    window.clearTimeout(idle.current);
+    idle.current = window.setTimeout(() => (el.dataset.scrolling = "0"), 1100);
+  };
+  useEffect(() => () => window.clearTimeout(idle.current), []);
   const userOf = (id: string) => data.users.find((u) => u.id === id);
   const last = messages.at(-1);
 
@@ -330,7 +360,7 @@ export function ThreadPane({
               {typer
                 ? `${thread.kind === "GROUP" ? firstName(typer.name) + " " : ""}yazıyor…`
                 : other
-                  ? statusLine(presence, data.now)
+                  ? statusLine(presence, data.now, data.viewer.role !== "EMPLOYEE")
                   : `${thread.memberIds.length} üye · ${online} çevrimiçi`}
             </motion.p>
           </AnimatePresence>
@@ -339,6 +369,18 @@ export function ThreadPane({
           <div className="hidden sm:block">
             <AvatarStack names={thread.memberIds.map((id) => userOf(id)?.name ?? "")} max={5} size="sm" />
           </div>
+        )}
+        {/* Bu sohbette mühürlenen kararlar */}
+        {threadDecisions.length > 0 && (
+          <button
+            onClick={() => setLedger(true)}
+            title="Bu sohbetteki kararlar"
+            aria-label={`Bu sohbetteki kararlar (${threadDecisions.length})`}
+            className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border px-3 text-xs font-medium text-muted-foreground tabular-nums transition-colors hover:border-[var(--seal)]/40 hover:text-foreground"
+          >
+            <Stamp className="size-4 text-[var(--seal)]" />
+            {threadDecisions.length}
+          </button>
         )}
         {/* Toplantı modülü kapalıysa (Ayarlar › Modüller) sesli görüşme yok */}
         {modules?.toplanti !== false && (
@@ -359,10 +401,16 @@ export function ThreadPane({
       {/* Mesajlar */}
       <div
         ref={scrollRef}
-        className="min-h-0 flex-1 overflow-y-auto px-3 py-4 lg:px-6"
+        onScroll={onScroll}
+        className="group/scroll min-h-0 flex-1 overflow-y-auto px-3 py-4 lg:px-6"
         style={{ backgroundImage: "radial-gradient(color-mix(in srgb, var(--foreground) 7%, transparent) 1px, transparent 1.2px)", backgroundSize: "22px 22px" }}
       >
         <div className="flex flex-col gap-0.5">
+          {messages.length === 0 && queued.length === 0 && (
+            <p className="mx-auto mt-[30%] max-w-64 text-center text-sm text-muted-foreground">
+              Henüz mesaj yok. İlk merhabayı sen yaz 👋
+            </p>
+          )}
           {/* Her gün kendi kutusunda: yapışkan tarih etiketi yalnızca o günün mesajları boyunca durur,
               böylece etiketler üst üste binmez */}
           {dayGroups(messages).map((g) => (
@@ -375,8 +423,12 @@ export function ThreadPane({
             const later = messages.slice(i + 1).some((x) => x.authorId !== viewerId);
             return (
               <Fragment key={m.id}>
+                {newDay && <span data-day-mark aria-hidden className="block h-0" />}
                 {newDay && (
-                  <div className="sticky top-0 z-10 my-3 flex justify-center">
+                  <div
+                    data-stuck="0"
+                    className="pointer-events-none sticky top-0 z-10 my-3 flex justify-center transition-opacity duration-300 data-[stuck=1]:opacity-0 group-data-[scrolling=1]/scroll:data-[stuck=1]:opacity-100"
+                  >
                     <span className="rounded-full border border-border bg-card/90 px-3 py-1 text-[11px] font-medium text-muted-foreground shadow-soft backdrop-blur-md" suppressHydrationWarning>
                       {dayLabel(m.createdAt, data.now)}
                     </span>
@@ -464,8 +516,45 @@ export function ThreadPane({
         onSend={onSend}
         quiet={quiet}
         inject={inject}
-        placeholder={other ? `${firstName(other.name)} kişisine yaz…` : "Gruba yaz…"}
+        placeholder={other ? `${dative(firstName(other.name))} yaz…` : "Gruba yaz…"}
       />
+
+      <Sheet open={ledger} onClose={() => setLedger(false)} title="Bu sohbetteki kararlar" className="lg:max-w-md">
+        <ol className="space-y-1 px-3 pb-5">
+          {threadDecisions.map((d) => {
+            const name = projectName(d.projectId);
+            return (
+              <li key={d.id} className="flex gap-3 rounded-2xl px-2 py-2.5">
+                <WaxSeal className="mt-0.5 size-7" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm leading-snug font-medium text-pretty">{d.text}</p>
+                  <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground" suppressHydrationWarning>
+                    <span>{firstName(userOf(d.authorId)?.name ?? "Biri")} karar verdi</span>
+                    <span>· {dayLabel(d.decidedAt, data.now)}</span>
+                    {name && (
+                      <Link href={`/projeler/${d.projectId}`} className="text-foreground/80 underline-offset-2 hover:text-primary hover:underline">
+                        · {name}
+                      </Link>
+                    )}
+                  </p>
+                  {d.messageId && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLedger(false);
+                        setJump({ id: d.messageId!, n: (jump?.n ?? 0) + 1 });
+                      }}
+                      className="mt-1.5 text-xs font-medium text-primary hover:underline"
+                    >
+                      Mesaja git
+                    </button>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      </Sheet>
 
       <MarkDecisionSheet
         open={!!marking}

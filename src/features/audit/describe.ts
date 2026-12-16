@@ -10,6 +10,7 @@ import {
   Receipt,
   Rocket,
   Settings,
+  TreePalm,
   Users,
   Video,
   type LucideIcon,
@@ -36,6 +37,8 @@ export const VERB: Record<AuditAction, string> = {
   "member.restore": "kişiyi ekibe geri aldı",
   "member.view": "bakış modunu açtı",
   "member.viewEnd": "bakış modunu kapattı",
+  "member.twoFactorOn": "iki adımlı girişi açtı",
+  "member.twoFactorOff": "iki adımlı girişi kapattı",
   "report.create": "rapor gönderdi",
   "report.approve": "raporu onayladı",
   "report.changes": "rapordan düzeltme istedi",
@@ -75,11 +78,16 @@ export const VERB: Record<AuditAction, string> = {
   "handbook.review": "sayfayı gözden geçirdi",
   "handbook.decision": "bir kararı el kitabına ekledi",
   "handbook.route": "yeni gelen rotasını düzenledi",
+  "leave.request": "izin dilekçesi verdi",
+  "leave.cancel": "izin dilekçesini geri çekti",
+  "leave.approve": "izni onayladı",
+  "leave.reject": "izni geri çevirdi",
+  "leave.allowance": "yıllık izin hakkını değiştirdi",
 };
 
 /** Filtre grupları (klasör, dosya grubuna girer) */
 export type AuditGroup =
-  "task" | "project" | "member" | "report" | "schedule" | "file" | "settings" | "meet" | "expense" | "handbook";
+  "task" | "project" | "member" | "report" | "schedule" | "file" | "settings" | "meet" | "expense" | "handbook" | "leave";
 export const GROUP_OF: Record<AuditEntityType, AuditGroup> = {
   task: "task",
   project: "project",
@@ -94,6 +102,7 @@ export const GROUP_OF: Record<AuditEntityType, AuditGroup> = {
   expense: "expense",
   card: "expense",
   handbook: "handbook",
+  leave: "leave",
 };
 export const GROUPS: { id: AuditGroup; label: string }[] = [
   { id: "task", label: "Görev" },
@@ -106,6 +115,7 @@ export const GROUPS: { id: AuditGroup; label: string }[] = [
   { id: "meet", label: "Toplantı" },
   { id: "expense", label: "Harcama" },
   { id: "handbook", label: "El kitabı" },
+  { id: "leave", label: "İzin" },
 ];
 
 export const ICON: Record<AuditEntityType, LucideIcon> = {
@@ -122,6 +132,7 @@ export const ICON: Record<AuditEntityType, LucideIcon> = {
   expense: Receipt,
   card: CreditCard,
   handbook: BookOpen,
+  leave: TreePalm,
 };
 
 /** Silme/çıkarma kırmızı, onay yeşil, düzeltme sarı, diğerleri nötr */
@@ -131,11 +142,12 @@ export function toneOf(a: AuditAction) {
     a === "report.approve" ||
     a === "expense.approve" ||
     a === "expense.paid" ||
+    a === "leave.approve" ||
     a.endsWith(".create") ||
     a === "file.upload"
   )
     return "text-success bg-success/10";
-  if (a === "report.changes" || a === "expense.reject") return "text-warning bg-warning/12";
+  if (a === "report.changes" || a === "expense.reject" || a === "leave.reject") return "text-warning bg-warning/12";
   return "text-primary bg-primary/10";
 }
 

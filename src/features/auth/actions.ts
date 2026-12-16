@@ -8,6 +8,18 @@ import { createInviteCode, redeemInvite } from "@/server/auth/invites";
 import { clear, hit, waitMinutes } from "@/server/auth/limiter";
 import { canInvite } from "@/server/auth/permissions";
 import { noteLogin } from "@/server/auth/security";
+import {
+  cancelLoginChallenge,
+  checkLoginCode,
+  devTwoFactorCode,
+  isTrustedDevice,
+  pendingLogin,
+  resendLoginCode,
+  startLoginChallenge,
+  trustThisDevice,
+  twoFactorSince,
+  withSecondFactor,
+} from "@/server/auth/two-factor";
 import { getSession, viewOnlyBlock } from "@/server/auth/session";
 import {
   acceptInviteSchema,
@@ -57,6 +69,32 @@ export async function loginWithPassword(input: unknown): Promise<ActionResult> {
   if (block) return block;
   await authReady();
   if (await isInactive(email)) return { ok: false, error: BAD_LOGIN };
+
+  // İki adımlı giriş açıksa: şifre burada doğrulanır, oturum ikinci adımdan sonra açılır
+  const ctx = await auth.$context;
+  const found = await ctx.internalAdapter.findUserByEmail(email.toLowerCase());
+  const since = twoFactorSince(found?.user as Record<string, unknown> | undefined);
+  if (found && since) {
+    const acc = (await ctx.internalAdapter.findAccounts(found.user.id)).find((a) => a.providerId === "credential");
+    const valid = !!acc?.password && (await ctx.password.verify({ hash: acc.password, password }));
+    if (!valid) return { ok: false, error: BAD_LOGIN };
+    clear(`login:${email.toLowerCase()}:${await ip()}`);
+    // "Bu cihazda 30 gün sorma" izni geçerliyse kod istenmez
+    if (await isTrustedDevice(found.user.id, since)) {
+      try {
+        const res = await withSecondFactor(found.user.id, async () =>
+          auth.api.signInEmail({ body: { email, password, rememberMe: remember }, headers: await headers() }),
+        );
+        await noteLogin(res.user.id);
+        return { ok: true };
+      } catch {
+        return { ok: false, error: BAD_LOGIN };
+      }
+    }
+    await startLoginChallenge({ id: found.user.id, email: found.user.email }, remember);
+    return { ok: true, twoFactor: { email: found.user.email }, devCode: devTwoFactorCode(found.user.email) };
+  }
+
   try {
     const res = await auth.api.signInEmail({ body: { email, password, rememberMe: remember }, headers: await headers() });
     clear(`login:${email.toLowerCase()}:${await ip()}`);
@@ -65,6 +103,82 @@ export async function loginWithPassword(input: unknown): Promise<ActionResult> {
   } catch {
     return { ok: false, error: BAD_LOGIN };
   }
+}
+
+/* ── İki adımlı giriş: ikinci adım (e-postaya gelen kod) ─────────── */
+
+const twoFactorSchema = z.object({ code: z.string().regex(/^\d{6}$/, "6 haneli kodu gir"), trust: z.boolean().default(false) });
+
+/** Bekleyen giriş (kod ekranı açılınca: hangi e-postaya gittiği) */
+export async function pendingTwoFactor(): Promise<{ email: string; resendIn: number; devCode?: string } | null> {
+  await authReady();
+  const p = await pendingLogin();
+  if (!p) return null;
+  return {
+    email: p.email,
+    resendIn: Math.max(0, Math.ceil((p.sentAt + 60_000 - Date.now()) / 1000)),
+    devCode: devTwoFactorCode(p.email),
+  };
+}
+
+export async function verifyTwoFactor(input: unknown): Promise<ActionResult & { restart?: boolean }> {
+  const parsed = twoFactorSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, fieldErrors: toFieldErrors(parsed.error) };
+  const block = await limited("2fa", "giris", 10);
+  if (block) return block;
+  await authReady();
+  const res = await checkLoginCode(parsed.data.code);
+  if (!res.ok) {
+    if (res.reason === "wrong")
+      return { ok: false, error: res.left === 1 ? "Kod hatalı. Son bir hakkın kaldı." : "Kod hatalı, tekrar dene." };
+    return {
+      ok: false,
+      restart: true,
+      error:
+        res.reason === "locked"
+          ? "Çok fazla hatalı deneme. Güvenliğin için baştan giriş yap."
+          : res.reason === "expired"
+            ? "Kodun süresi doldu. Baştan giriş yap, yenisini gönderelim."
+            : "Bu giriş artık geçerli değil. Baştan giriş yap.",
+    };
+  }
+  const { userId, email } = res.data;
+  if (await isInactive(email)) return { ok: false, restart: true, error: BAD_LOGIN };
+  try {
+    // Şifre ve kod doğrulandı: oturumu Better Auth açar (tek kullanımlık iç kodla, dışarı hiç çıkmaz)
+    const otp = await auth.api.createVerificationOTP({ body: { email, type: "sign-in" } });
+    await withSecondFactor(userId, async () =>
+      auth.api.signInEmailOTP({ body: { email, otp }, headers: await headers() }),
+    );
+    if (parsed.data.trust) {
+      const ctx = await auth.$context;
+      const since = twoFactorSince((await ctx.internalAdapter.findUserById(userId)) as Record<string, unknown> | null);
+      if (since) await trustThisDevice(userId, since);
+    }
+    await noteLogin(userId);
+    return { ok: true };
+  } catch {
+    return { ok: false, restart: true, error: "Giriş yapılamadı. Baştan dene." };
+  }
+}
+
+export async function resendTwoFactor(): Promise<ActionResult & { wait?: number; restart?: boolean }> {
+  const block = await limited("2fa-send", "giris", 5);
+  if (block) return block;
+  await authReady();
+  const r = await resendLoginCode();
+  if (r.ok) {
+    const p = await pendingLogin();
+    return { ok: true, devCode: p ? devTwoFactorCode(p.email) : undefined };
+  }
+  if (r.gone) return { ok: false, restart: true, error: "Bu giriş artık geçerli değil. Baştan giriş yap." };
+  return { ok: false, wait: r.wait, error: `Yeni kod için ${r.wait} saniye bekle.` };
+}
+
+export async function cancelTwoFactor(): Promise<ActionResult> {
+  await authReady();
+  await cancelLoginChallenge();
+  return { ok: true };
 }
 
 /* ── E-posta kodu ile giriş ──────────────────────────────────────── */
@@ -92,6 +206,18 @@ export async function verifyLoginCode(input: unknown): Promise<ActionResult> {
   if (block) return block;
   await authReady();
   if (await isInactive(email)) return { ok: false, error: BAD_CODE };
+  // İki adımlı hesap: e-posta kodu tek başına yetmez. Kod doğruysa (kişi e-postasının sahibi) nedeni söylenir.
+  const ctx = await auth.$context;
+  const found = await ctx.internalAdapter.findUserByEmail(email.toLowerCase());
+  if (found && twoFactorSince(found.user as Record<string, unknown>)) {
+    try {
+      await auth.api.checkVerificationOTP({ body: { email, type: "sign-in", otp: code } });
+    } catch {
+      return { ok: false, error: BAD_CODE };
+    }
+    await ctx.internalAdapter.deleteVerificationByIdentifier(`sign-in-otp-${email.toLowerCase()}`);
+    return { ok: false, error: "Bu hesapta iki adımlı giriş açık: şifrenle gir, sonra e-postana gelen kodu yaz." };
+  }
   try {
     const res = await auth.api.signInEmailOTP({ body: { email, otp: code }, headers: await headers() });
     await noteLogin(res.user.id);
@@ -220,7 +346,10 @@ export async function quickLogin(userId: string): Promise<ActionResult> {
   // Biri demo şifresini değiştirdiyse bile hızlı giriş çalışsın
   await ctx.internalAdapter.updatePassword(found.id, await ctx.password.hash(DEMO_PASSWORD));
   try {
-    await auth.api.signInEmail({ body: { email: found.email, password: DEMO_PASSWORD, rememberMe: true }, headers: await headers() });
+    // Demo hızlı giriş iki adımlı girişten muaf (yalnızca yerelde, veritabanı yokken)
+    await withSecondFactor(found.id, async () =>
+      auth.api.signInEmail({ body: { email: found.email, password: DEMO_PASSWORD, rememberMe: true }, headers: await headers() }),
+    );
     await noteLogin(found.id);
     return { ok: true };
   } catch {

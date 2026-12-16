@@ -52,6 +52,16 @@ export function branchOfProject(p: Project, users: User[]) {
   return [...count.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
 }
 
+/**
+ * "Ekip" — rapor yazan, panelde sayılan kişiler. Hiçbir şube adı koda gömülü değil:
+ *  • Patron: tüm şubeler (ya da seçtiği şube); patronlar ekibe sayılmaz (kendine rapor vermez)
+ *  • Müdür ve çalışan: kendi şubesi
+ */
+export function teamOf(level: ScopeLevel, viewer: User, users: User[], branch?: string | null): User[] {
+  if (level === "all") return users.filter((u) => u.role !== "OWNER" && (!branch || u.branchId === branch));
+  return users.filter((u) => u.branchId === viewer.branchId);
+}
+
 export type Scope = ReturnType<typeof buildScope>;
 
 export function buildScope(viewer: User, d: Data, opts: { viewOnly?: boolean } = {}) {
@@ -133,11 +143,10 @@ export function buildScope(viewer: User, d: Data, opts: { viewOnly?: boolean } =
     /** Ortak akış */
     feed: d.reports.filter((r) => feedPeople.has(r.userId)).map(feedReport),
     schedule: d.schedule.filter((b) => visibleUserIdsForSchedule.has(b.userId)),
-    /** Çizelge satırları: patron yazılım ekibi (Nevşehir) · müdür şubesi · çalışan yalnızca kendisi */
-    scheduleUsers:
-      level === "self"
-        ? d.users.filter((u) => u.id === me)
-        : d.users.filter((u) => u.branchId === (level === "all" ? "nev" : viewer.branchId)),
+    /** Ekip: patron tüm şubeler · müdür ve çalışan kendi şubesi (bkz. teamOf) */
+    team: teamOf(level, viewer, d.users),
+    /** Çizelge satırları: patron tüm şubelerin ekibi · müdür şubesi · çalışan yalnızca kendisi */
+    scheduleUsers: level === "self" ? d.users.filter((u) => u.id === me) : teamOf(level, viewer, d.users),
     files: d.files.filter((f) => {
       if (level === "all" || f.userId === me) return true;
       if (f.projectId && projectIds.has(f.projectId)) return true;

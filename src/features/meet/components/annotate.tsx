@@ -14,7 +14,26 @@ import { StreamVideo } from "./parts";
  * Koordinatlar görüntü karesine göre 0–1 arası normalize edilir; böylece farklı ekran boyutlarında
  * herkesin lazer imleci ve çizimi aynı noktaya düşer.
  */
-export function ScreenStage({ stream, sharerName, self }: { stream: MediaStream; sharerName: string; self: boolean }) {
+/** "Ahmet ekranını paylaşıyor" */
+export const shareLabel = (sharerName: string, self: boolean) => (self ? "Ekranını paylaşıyorsun" : `${sharerName} ekranını paylaşıyor`);
+
+/**
+ * Paylaşılan ekran. fit: kutuya sığar, ortalanır (masaüstü) · width: genişliği doldurur, yüksekliği
+ * görüntünün oranından gelir (telefon: üstte/altta boşluk kalmaz). label: etiket karenin üstünde mi.
+ */
+export function ScreenStage({
+  stream,
+  sharerName,
+  self,
+  fill = "fit",
+  label = true,
+}: {
+  stream: MediaStream;
+  sharerName: string;
+  self: boolean;
+  fill?: "fit" | "width";
+  label?: boolean;
+}) {
   const boxRef = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ w: 0, h: 0 });
   const [aspect, setAspect] = useState(16 / 9);
@@ -46,15 +65,25 @@ export function ScreenStage({ stream, sharerName, self }: { stream: MediaStream;
     w = h * aspect;
   }
 
+  if (fill === "width")
+    return (
+      <div className="relative w-full overflow-hidden rounded-2xl bg-black ring-1 ring-[var(--meet-line)]" style={{ aspectRatio: aspect }}>
+        <StreamVideo stream={stream} fit="contain" />
+        <AnnotateLayer />
+      </div>
+    );
+
   return (
     <div ref={boxRef} className="relative grid size-full place-items-center">
       {w > 0 && (
         <div className="relative overflow-hidden rounded-2xl bg-black shadow-[0_30px_80px_-20px_rgb(0_0_0/0.8)] ring-1 ring-[var(--meet-line)]" style={{ width: w, height: h }}>
           <StreamVideo stream={stream} fit="contain" />
           <AnnotateLayer />
-          <span className="pointer-events-none absolute top-3 left-3 rounded-full bg-black/55 px-3 py-1 text-xs font-medium text-[var(--meet-ink)] backdrop-blur">
-            {self ? "Ekranını paylaşıyorsun" : `${sharerName} ekranını paylaşıyor`}
-          </span>
+          {label && (
+            <span className="pointer-events-none absolute top-3 left-3 rounded-full bg-black/55 px-3 py-1 text-xs font-medium text-[var(--meet-ink)] backdrop-blur">
+              {shareLabel(sharerName, self)}
+            </span>
+          )}
         </div>
       )}
     </div>

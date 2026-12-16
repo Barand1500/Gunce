@@ -13,11 +13,14 @@ export function PasswordForm({
   onEmailChange,
   onForgot,
   onSuccess,
+  onTwoFactor,
 }: {
   email: string;
   onEmailChange: (v: string) => void;
   onForgot: () => void;
   onSuccess: () => void;
+  /** Şifre doğru, iki adımlı giriş açık: kod ekranına geç */
+  onTwoFactor?: (email: string, devCode?: string) => void;
 }) {
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(true);
@@ -34,7 +37,12 @@ export function PasswordForm({
         setState("loading");
         startTransition(async () => {
           const res = await loginWithPassword({ email, password, remember });
-          if (res.ok) {
+          if (res.ok && res.twoFactor) {
+            setErrors({});
+            setPassword("");
+            setState("idle");
+            onTwoFactor?.(res.twoFactor.email, res.devCode);
+          } else if (res.ok) {
             setErrors({});
             setState("success");
             setTimeout(onSuccess, 650);

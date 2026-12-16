@@ -23,7 +23,8 @@ export type AuditEntityType =
   | "release"
   | "expense"
   | "card"
-  | "handbook";
+  | "handbook"
+  | "leave";
 
 export type AuditAction =
   | "task.create"
@@ -43,6 +44,8 @@ export type AuditAction =
   | "member.restore"
   | "member.view"
   | "member.viewEnd"
+  | "member.twoFactorOn"
+  | "member.twoFactorOff"
   | "report.create"
   | "report.approve"
   | "report.changes"
@@ -82,6 +85,11 @@ export type AuditAction =
   | "handbook.review"
   | "handbook.decision"
   | "handbook.route"
+  | "leave.request"
+  | "leave.cancel"
+  | "leave.approve"
+  | "leave.reject"
+  | "leave.allowance"
 
 export type AuditEntry = {
   id: string;

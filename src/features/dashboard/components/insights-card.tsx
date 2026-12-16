@@ -3,7 +3,6 @@
 import { motion } from "motion/react";
 import { Activity, AlarmClock, ChevronRight, Eye, Flag, PauseCircle, Sparkles, Trophy, UserX } from "lucide-react";
 import Link from "next/link";
-import { Aurora } from "@/components/motion/aurora";
 import { cn } from "@/lib/utils";
 import type { Insight } from "@/server/types";
 import { ease } from "@/theme/motion";
@@ -32,21 +31,31 @@ export function InsightsCard({ insights }: { insights: Insight[] }) {
       className="grain relative flex h-full flex-col overflow-hidden rounded-2xl p-5 text-brand-foreground shadow-soft lg:p-6"
       style={{ background: "linear-gradient(150deg, var(--sunset-4), var(--sunset-2) 60%, var(--sunset-1))" }}
     >
-      <Aurora intensity={0.7} />
+      {/* Durgun gün batımı ışıkları: bir kez boyanır, sürekli animasyon yok */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div className="absolute -top-1/4 -left-1/4 h-[70%] w-[70%] rounded-full opacity-40 blur-[90px]" style={{ background: "var(--sunset-1)" }} />
+        <div className="absolute -bottom-1/3 left-1/5 h-[70%] w-[70%] rounded-full opacity-40 blur-[110px]" style={{ background: "var(--sunset-4)" }} />
+      </div>
       <div className="relative flex items-center gap-2">
         <motion.span
           className="grid size-8 place-items-center rounded-full bg-white/15 backdrop-blur"
+          initial={{ rotate: 0 }}
           animate={{ rotate: [0, 12, -8, 0] }}
-          transition={{ duration: 2.4, repeat: Infinity, repeatDelay: 4 }}
+          transition={{ duration: 1.2, delay: 0.6 }}
         >
           <Sparkles className="size-4" />
         </motion.span>
         <p className="font-display text-lg font-semibold tracking-tight">Asistan</p>
-        <span className="ml-auto rounded-full bg-white/15 px-2.5 py-0.5 font-mono text-[10px] tracking-wider uppercase">
+        <span className="ml-auto rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-medium tabular-nums">
           {insights.length} not
         </span>
       </div>
 
+      {insights.length === 0 && (
+        <p className="relative mt-6 flex-1 text-[0.9rem] leading-snug opacity-85">
+          Şu an dikkat isteyen bir şey yok. Bir şey çıkarsa ilk burada söylerim.
+        </p>
+      )}
       <ul className="relative mt-4 flex-1 space-y-1">
         {insights.map((it, i) => {
           const Icon = ICONS[it.icon] ?? Sparkles;

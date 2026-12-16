@@ -24,6 +24,8 @@ export type BlockDraft = {
   end: string;
   projectId?: string;
   taskId?: string;
+  /** Bloğu başkası (patron/müdür) eklediyse onun kimliği */
+  addedBy?: string;
 };
 
 type Props = {
@@ -37,6 +39,9 @@ type Props = {
   work: WorkHours;
   /** Patron / şube müdürü: başkasına ve birden çok kişiye blok ekleyebilir */
   manager: boolean;
+  /** Rehberden ad ("kim ekledi" için) */
+  nameOf?: (id: string) => string;
+  viewerId?: string;
 };
 
 /** Çizelge bloğu ekleme/düzenleme penceresi. */
@@ -60,6 +65,8 @@ function Body({
   blocks,
   work,
   manager,
+  nameOf,
+  viewerId,
 }: Props & { draft: BlockDraft }) {
   const [d, setD] = useState<BlockDraft>(draft);
   const [confirmDel, setConfirmDel] = useState(false);
@@ -137,6 +144,17 @@ function Body({
             <p className="mt-1 text-[11px] text-muted-foreground">Toplantı seçersen birden çok kişi ekleyebilirsin.</p>
           )}
         </div>
+      )}
+
+      {/* Başkasının eklediği plan: kim bıraktı */}
+      {d.id && d.addedBy && d.addedBy !== owner && nameOf && (
+        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Avatar name={nameOf(d.addedBy)} size="xs" />
+          <span>
+            Bu planı <span className="font-medium text-foreground">{nameOf(d.addedBy)}</span>{" "}
+            {owner === viewerId ? "senin için ekledi." : "ekledi."}
+          </span>
+        </p>
       )}
 
       {/* Tür */}

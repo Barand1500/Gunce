@@ -125,11 +125,14 @@ export function PeoplePicker({
   value,
   onChange,
   multiple,
+  aside,
 }: {
   people: Person[];
   value: string[];
   onChange: (ids: string[]) => void;
   multiple?: boolean;
+  /** Satırın sağında küçük bir ek (ör. görev atarken kişinin iş yükü) */
+  aside?: (id: string) => React.ReactNode;
 }) {
   const [q, setQ] = useState("");
   const list = people.filter((p) => p.name.toLocaleLowerCase("tr").includes(q.toLocaleLowerCase("tr")));
@@ -177,10 +180,11 @@ export function PeoplePicker({
                   </span>
                 )}
               </span>
-              <span className="min-w-0 leading-tight">
+              <span className="min-w-0 flex-1 leading-tight">
                 <span className={cn("block truncate text-sm", active && "font-medium")}>{p.name}</span>
                 {p.title && <span className="block truncate text-[11px] text-muted-foreground">{p.title}</span>}
               </span>
+              {aside?.(p.id)}
             </button>
           );
         })}

@@ -64,7 +64,10 @@ export function WeeklyChart({ data }: { data: Day[] }) {
                       transition={{ duration: 0.9, delay: 0.15 + i * 0.06, ease: ease.out }}
                     />
                     {(isToday && hover === null) || active ? (
-                      <span className="absolute font-mono text-xs font-semibold tabular-nums" style={{ bottom: `calc(${h}% + 6px)` }}>
+                      <span
+                        className="absolute font-mono text-xs font-semibold tabular-nums"
+                        style={{ bottom: `calc(${h}% + 6px)` }}
+                      >
                         {d.reports}
                       </span>
                     ) : null}
@@ -85,10 +88,12 @@ export function WeeklyChart({ data }: { data: Day[] }) {
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0 }}
                         transition={{ duration: 0.15 }}
-                        className="pointer-events-none absolute left-1/2 z-10 w-max -translate-x-1/2 rounded-xl border border-border bg-popover px-3 py-2 text-xs shadow-soft"
+                        className="shadow-soft pointer-events-none absolute left-1/2 z-10 w-max -translate-x-1/2 rounded-xl border border-border bg-popover px-3 py-2 text-xs"
                         style={{ bottom: `calc(${h}% + 2.4rem)` }}
                       >
-                        <p className="font-medium">{formatDate(d.date, { day: "numeric", month: "long", weekday: "long" })}</p>
+                        <p className="font-medium">
+                          {formatDate(d.date, { day: "numeric", month: "long", weekday: "long" })}
+                        </p>
                         <p className="mt-1 text-muted-foreground">
                           <span className="font-mono font-semibold text-foreground">{d.reports}</span> rapor ·{" "}
                           <span className="font-mono font-semibold text-foreground">{d.tasksDone}</span> görev kapandı
@@ -103,18 +108,21 @@ export function WeeklyChart({ data }: { data: Day[] }) {
         </div>
       </div>
 
-      <table className="sr-only">
-        <caption>Son 7 gün rapor sayısı</caption>
-        <tbody>
-          {data.map((d) => (
-            <tr key={d.date}>
-              <th>{formatDate(d.date, { day: "numeric", month: "long" })}</th>
-              <td>{d.reports} rapor</td>
-              <td>{d.tasksDone} görev</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {/* sr-only kapsayıcıda: Firefox tablonun başlığını (caption) tablonun kırpmasının dışına çizer */}
+      <div className="sr-only">
+        <table>
+          <caption>Son 7 gün rapor sayısı</caption>
+          <tbody>
+            {data.map((d) => (
+              <tr key={d.date}>
+                <th>{formatDate(d.date, { day: "numeric", month: "long" })}</th>
+                <td>{d.reports} rapor</td>
+                <td>{d.tasksDone} görev</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

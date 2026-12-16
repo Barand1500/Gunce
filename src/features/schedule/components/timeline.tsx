@@ -1,11 +1,11 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { ChevronLeft, ChevronRight, Clock, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Clock, Plus, UserPlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { ColorDot } from "@/components/ui/badge";
-import { clockHours, formatDuration, formatTime } from "@/lib/format";
+import { clockHours, firstName, formatDuration, formatTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Project, ScheduleBlock, User } from "@/server/types";
 import { DAY_END, DAY_START, KINDS } from "../kinds";
@@ -21,6 +21,8 @@ import { hhmm, snap, type Span } from "../time";
 
 /** Saat ekseninin iki yanındaki boşluk: ilk/son saat etiketi kesilmesin */
 const PAD = 28;
+/** "Şimdi 14:23" etiketinin yarı genişliği + saat etiketinin yarısı + nefes payı (px) */
+const NOW_CLEAR = 60;
 const STRIPES =
   "repeating-linear-gradient(135deg, color-mix(in srgb, var(--muted-foreground) 9%, transparent) 0 5px, transparent 5px 11px)";
 
@@ -40,6 +42,7 @@ export function Timeline({
   canEdit,
   onCreate,
   onChange,
+  nameOf,
 }: {
   users: User[];
   blocks: ScheduleBlock[];
@@ -59,6 +62,8 @@ export function Timeline({
   onCreate?: (userId: string, h: number) => void;
   /** Blok taşındı/uzatıldı (saat cinsinden yeni başlangıç-bitiş) */
   onChange?: (b: ScheduleBlock, s: number, e: number) => void;
+  /** Rehberden ad: bloğu başkası eklediyse "Emre ekledi" yazmak için */
+  nameOf?: (id: string) => string;
 }) {
   const from = span?.from ?? DAY_START;
   const to = span?.to ?? DAY_END;
@@ -69,6 +74,11 @@ export function Timeline({
   const rowH = compact ? 54 : 68;
   const leftW = compact ? 176 : 220;
   const projectOf = (id?: string) => projects.find((p) => p.id === id);
+  /** Bloğu kişinin kendisi değil başkası eklediyse kısa adı */
+  const adder = (b: ScheduleBlock) =>
+    b.addedBy && b.addedBy !== b.userId
+      ? firstName(nameOf?.(b.addedBy) || users.find((u) => u.id === b.addedBy)?.name || "")
+      : "";
   const width = (to - from) * hourWidth;
   const { scroller, m, dragging, scrollBy, scrollerProps, thumbProps } = useTimelineScroll(nowX, leftW, showNow);
 
@@ -137,12 +147,16 @@ export function Timeline({
               <div className="relative flex-1">
                 {hours.map((h) => {
                   const off = span && (h < span.ws || h > span.we);
+                  // "Şimdi" etiketi bu saatin üstüne biniyorsa saat etiketi çekilir (etiket zaten saati söylüyor)
+                  const covered = showNow && Math.abs((h - from) * hourWidth - nowX) < NOW_CLEAR;
                   return (
                     <span
                       key={h}
+                      aria-hidden={covered || undefined}
                       className={cn(
-                        "absolute top-1/2 -translate-x-1/2 -translate-y-1/2 font-mono text-[11px]",
+                        "absolute top-1/2 -translate-x-1/2 -translate-y-1/2 font-mono text-[11px] transition-opacity",
                         off ? "text-muted-foreground/50" : "text-muted-foreground",
+                        covered && "opacity-0",
                       )}
                       style={{ left: (h - from) * hourWidth + PAD }}
                     >
@@ -272,7 +286,7 @@ export function Timeline({
                             initial={animateIn ? { opacity: 0, scaleX: 0.6 } : false}
                             animate={{ opacity: past && !pv ? 0.55 : 1, scaleX: 1 }}
                             transition={{ delay: 0.03 * ui + 0.02 * bi, type: "spring", stiffness: 260, damping: 26 }}
-                            title={`${b.title} · ${formatTime(b.start)}–${formatTime(b.end)}`}
+                            title={`${b.title} · ${formatTime(b.start)}–${formatTime(b.end)}${adder(b) ? ` · ${adder(b)} ekledi` : ""}`}
                             className={cn(
                               "group/b hover:shadow-soft absolute origin-left overflow-hidden rounded-lg border-l-[3px] text-left transition-shadow",
                               !stacked && "top-1.5 bottom-1.5",
@@ -317,6 +331,14 @@ export function Timeline({
                                     <span className="font-mono">
                                       {pv ? `${hhmm(s)}–${hhmm(e)}` : formatTime(b.start)}
                                     </span>
+                                    {adder(b) && !pv && (
+                                      // Dar blokta da sığsın: simge + ad ("ekledi" üzerine gelince)
+                                      <span className="flex shrink-0 items-center gap-0.5">
+                                        <UserPlus className="size-3" aria-hidden />
+                                        {adder(b)}
+                                        <span className="sr-only"> ekledi</span>
+                                      </span>
+                                    )}
                                     {p && !compact && !pv && (
                                       <>
                                         <ColorDot color={p.color} className="size-1.5" />
@@ -356,7 +378,7 @@ export function Timeline({
             </div>
             {showNow && (
               <span
-                className="shadow-soft absolute top-2 z-30 -translate-x-1/2 rounded-md bg-primary px-1.5 py-0.5 font-mono text-[10px] font-semibold text-primary-foreground"
+                className="shadow-soft absolute top-[22px] z-30 -translate-x-1/2 -translate-y-1/2 rounded-md bg-primary px-1.5 py-0.5 font-mono text-[10px] font-semibold text-primary-foreground"
                 style={{ left: leftW + PAD + nowX }}
                 suppressHydrationWarning
               >

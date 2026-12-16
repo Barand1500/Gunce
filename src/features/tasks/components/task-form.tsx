@@ -22,6 +22,8 @@ import { formatDate } from "@/lib/format";
 import { PRIORITY, TASK_COLUMNS } from "../constants";
 import { WEEKDAYS, firstOccurrence, recurrenceLabel } from "../recurrence";
 import { PriorityBars } from "./task-card";
+import type { Load } from "../workload";
+import { LoadMeter } from "./load-meter";
 
 export type TaskDraft = Pick<
   Task,
@@ -51,6 +53,7 @@ export function TaskForm({
   onSubmit,
   onCancel,
   now,
+  load,
 }: {
   initial: Partial<TaskDraft>;
   /** Bugün (sunucu saati) — tekrarın ilk gününü hesaplamak için */
@@ -61,6 +64,8 @@ export function TaskForm({
   submitLabel: string;
   onSubmit: (d: TaskDraft) => void;
   onCancel: () => void;
+  /** Kişilerin açık iş yükü (yalnızca patron/müdür için verilir) */
+  load?: Record<string, Load>;
 }) {
   const open = projects.filter((p) => p.status !== "DONE");
   const [title, setTitle] = useState(initial.title ?? "");
@@ -263,11 +268,14 @@ export function TaskForm({
       </div>
 
       <div>
-        <Label className={tried && errors.assignee ? "text-destructive" : undefined}>
-          {tried && errors.assignee
-            ? "Kime atanacak? En az bir kişi seç"
-            : `Atananlar${assignees.length > 1 ? ` · ${assignees.length} kişi, ortak görev` : ""}`}
-        </Label>
+        <div className="flex items-baseline justify-between gap-3">
+          <Label className={tried && errors.assignee ? "text-destructive" : undefined}>
+            {tried && errors.assignee
+              ? "Kime atanacak? En az bir kişi seç"
+              : `Atananlar${assignees.length > 1 ? ` · ${assignees.length} kişi, ortak görev` : ""}`}
+          </Label>
+          {load && <span className="mb-1.5 shrink-0 text-[11px] text-muted-foreground">sağda: açık iş yükü</span>}
+        </div>
         {assignees.length > 0 && (
           <div className="mb-2 flex flex-wrap gap-1.5">
             {assignees.map((id, i) => {
@@ -311,7 +319,14 @@ export function TaskForm({
             })}
           </div>
         )}
-        <PeoplePicker people={people} value={assignees} onChange={setAssignees} multiple />
+        <PeoplePicker
+          people={people}
+          value={assignees}
+          onChange={setAssignees}
+          multiple
+          aside={load ? (id) => <LoadMeter load={load[id]} /> : undefined}
+        />
+        {load && <BusyHint load={load} people={people} lead={assignees[0]} />}
       </div>
 
       <div>
@@ -355,5 +370,27 @@ export function TaskForm({
         <Button type="submit">{submitLabel}</Button>
       </div>
     </form>
+  );
+}
+
+/** Sorumlu çok yüklüyse sessiz bir not: en hafif kişiyi de söyler (karar yine atayanın) */
+function BusyHint({ load, people, lead }: { load: Record<string, Load>; people: Pick<User, "id" | "name">[]; lead?: string }) {
+  const l = lead ? load[lead] : undefined;
+  if (!lead || !l || l.open < 4) return null;
+  const first = (id: string) => people.find((p) => p.id === id)?.name.split(" ")[0] ?? "";
+  const lightest = people
+    .filter((p) => p.id !== lead)
+    .map((p) => ({ id: p.id, open: load[p.id]?.open ?? 0 }))
+    .sort((a, b) => a.open - b.open)[0];
+  return (
+    <p className="mt-2 text-xs text-muted-foreground">
+      <span className="font-medium text-foreground">{first(lead)}</span> şu an {l.open} açık işle uğraşıyor
+      {l.overdue > 0 && <> ({l.overdue} gecikmiş)</>}.
+      {lightest && lightest.open < l.open - 2 && (
+        <>
+          {" "}En hafifi <span className="font-medium text-foreground">{first(lightest.id)}</span>, {lightest.open} işle.
+        </>
+      )}
+    </p>
   );
 }

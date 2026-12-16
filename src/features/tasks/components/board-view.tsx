@@ -34,6 +34,7 @@ import { TaskForm, type TaskDraft } from "./task-form";
 import { Attachments, Checklist, Comments } from "./task-extras";
 import { AuditMini } from "@/features/audit/components/audit-mini";
 import { recurrenceLabel, upcomingOf, useRecurrence } from "../recurrence";
+import { workloadOf } from "../workload";
 import { GuniEmpty } from "@/features/guni/empty";
 import { ThanksNudge, ThanksTarget } from "@/features/thanks/components";
 
@@ -73,6 +74,9 @@ function AddTask({ onAdd }: { onAdd: () => void }) {
     </button>
   );
 }
+
+/** Tamamlandı sütununda bir seferde gösterilen kart */
+const DONE_STEP = 8;
 
 /** Boş sütunda Güni'nin hâli */
 const EMPTY_COL: Record<TaskStatus, { mood: "relax" | "sleep" | "search" | "think"; title: string; text: string }> = {
@@ -146,6 +150,7 @@ export function BoardView({ data }: { data: BoardData }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [projectFilter, setProjectFilter] = useState<string | null>(null);
   const [personFilter, setPersonFilter] = useState<string | null>(null);
+  const [doneLimit, setDoneLimit] = useState(DONE_STEP);
   /** Yeni görev formu: hangi sütundan açıldı */
   const [creating, setCreating] = useState<TaskStatus | null>(null);
   const [editing, setEditing] = useState(false);
@@ -164,6 +169,8 @@ export function BoardView({ data }: { data: BoardData }) {
   // Sunucu zaten kapsamı süzer; bu tarayıcıda başkasının eklediği görevler de çalışana görünmesin
   const merged = viewer.role === "EMPLOYEE" ? allMerged.filter((t) => isAssigned(t, viewer.id)) : allMerged;
   const workDays = useSettings((st) => st.work.days);
+  // Atarken kimde ne kadar iş var: yalnızca patron/müdür (çalışan başkasının işini görmez)
+  const load = viewer.role === "EMPLOYEE" ? undefined : workloadOf(merged, data.now);
   // Vadesi gelen tekrarlayan işlerin yeni örneklerini aç
   useRecurrence(merged, data.now);
 
@@ -294,9 +301,15 @@ export function BoardView({ data }: { data: BoardData }) {
       >
         <div className="-mx-4 mt-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-4 lg:mx-0 lg:px-0">
           {TASK_COLUMNS.map((col) => {
-            const list = tasks.filter((t) => t.status === col.id);
+            const all = tasks.filter((t) => t.status === col.id);
+            // Tamamlandı sütunu sonsuza uzamasın: en son bitenler üstte, gerisi "Daha fazla" ile açılır
+            const done = col.id === "DONE";
+            const list = done
+              ? [...all].sort((a, b) => (b.doneAt ?? "~").localeCompare(a.doneAt ?? "~")).slice(0, doneLimit)
+              : all;
+            const hidden = all.length - list.length;
             return (
-              <Column key={col.id} id={col.id} count={list.length} onAdd={() => setCreating(col.id)}>
+              <Column key={col.id} id={col.id} count={all.length} onAdd={() => setCreating(col.id)}>
                 <AnimatePresence initial={false}>
                   {list.map((t) => (
                     <DraggableTask key={t.id} task={t} onOpen={() => openTask(t.id)}>
@@ -304,6 +317,29 @@ export function BoardView({ data }: { data: BoardData }) {
                     </DraggableTask>
                   ))}
                 </AnimatePresence>
+                {done && (hidden > 0 || doneLimit > DONE_STEP) && (
+                  <div className="flex items-center gap-3 px-1 pt-0.5 text-xs">
+                    <span aria-hidden className="h-px flex-1 bg-border" />
+                    {hidden > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => setDoneLimit((n) => n + DONE_STEP)}
+                        className="font-medium text-muted-foreground transition-colors hover:text-foreground"
+                      >
+                        Daha fazla göster · {hidden}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setDoneLimit(DONE_STEP)}
+                        className="font-medium text-muted-foreground transition-colors hover:text-foreground"
+                      >
+                        Kısalt
+                      </button>
+                    )}
+                    <span aria-hidden className="h-px flex-1 bg-border" />
+                  </div>
+                )}
               </Column>
             );
           })}
@@ -329,6 +365,7 @@ export function BoardView({ data }: { data: BoardData }) {
             initial={opened}
             projects={projects}
             people={people}
+            load={load}
             submitLabel="Kaydet"
             onCancel={() => setEditing(false)}
             onSubmit={(d) => {
@@ -557,6 +594,7 @@ export function BoardView({ data }: { data: BoardData }) {
             }}
             projects={projects}
             people={people}
+            load={load}
             submitLabel="Görevi ekle"
             onCancel={() => setCreating(null)}
             onSubmit={create}

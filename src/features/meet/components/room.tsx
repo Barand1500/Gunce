@@ -8,7 +8,8 @@ import { AvatarStack } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { getEngine } from "../engine";
 import { useMeetStore, useStickyRoom } from "../store";
-import { AnnotateTools, ScreenStage } from "./annotate";
+import { useIsDesktop } from "@/hooks/use-media";
+import { AnnotateTools, ScreenStage, shareLabel } from "./annotate";
 import { Controls } from "./controls";
 import { InviteDialog } from "./invite-dialog";
 import { Elapsed, QualityBars, Tile, useParticipantMedia } from "./parts";
@@ -139,7 +140,34 @@ function Stage() {
   const mySid = useMeetStore((s) => s.sid);
   const sharer = room.participants.find((p) => p.sharing);
   const { screen } = useParticipantMedia(sharer ?? room.participants[0]);
+  const desktop = useIsDesktop();
   const n = room.participants.length;
+
+  if (sharer && screen && !desktop) {
+    // Telefon: etiket ve çizim araçları karenin üstünde bir satırda, ekran genişliği doldurur,
+    // kalan yerde kişiler iki sütun (paylaşılan ekranın başlığı örtülmez, boşluk kalmaz)
+    const first = sharer.name.split(" ")[0];
+    return (
+      <div className="flex size-full flex-col gap-2">
+        <div className="flex shrink-0 items-center justify-between gap-2">
+          <span className="truncate rounded-full bg-black/45 px-3 py-1.5 text-xs font-medium backdrop-blur">
+            {shareLabel(first, sharer.sid === mySid)}
+          </span>
+          <AnnotateTools />
+        </div>
+        <div className="shrink-0">
+          <ScreenStage stream={screen} sharerName={first} self={sharer.sid === mySid} fill="width" label={false} />
+        </div>
+        <div className="grid min-h-0 flex-1 auto-rows-[minmax(7.5rem,1fr)] grid-cols-2 gap-2 overflow-y-auto [scrollbar-width:none]">
+          <AnimatePresence>
+            {room.participants.map((p) => (
+              <Tile key={p.sid} p={p} hostSid={room.hostSid} compact />
+            ))}
+          </AnimatePresence>
+        </div>
+      </div>
+    );
+  }
 
   if (sharer && screen) {
     return (

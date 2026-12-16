@@ -1,6 +1,7 @@
 "use client";
 
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { useCompanyName } from "@/hooks/use-company-name";
 import { cn } from "@/lib/utils";
 import { DesktopHero, MobileHero } from "./auth-hero";
 
@@ -9,6 +10,7 @@ import { DesktopHero, MobileHero } from "./auth-hero";
  * masaüstünde solda gün batımı paneli, mobilde üstte marka alanı + alttan yükselen kart.
  */
 export function AuthFrame({ children, overlay }: { children: React.ReactNode; overlay?: React.ReactNode }) {
+  const company = useCompanyName();
   return (
     <div className="relative min-h-dvh lg:grid lg:grid-cols-[1.08fr_1fr] lg:gap-3 lg:p-3">
       <DesktopHero />
@@ -27,9 +29,8 @@ export function AuthFrame({ children, overlay }: { children: React.ReactNode; ov
 
         <div className="flex flex-1 items-start justify-center lg:items-center">{children}</div>
 
-        <p className="pt-8 text-center font-mono text-[11px] tracking-wider text-muted-foreground/70 uppercase">
-          GÜZEL Teknoloji
-        </p>
+        {/* Şirket adı Ayarlar'dan (boşsa yer tutsun ama görünmesin: kart zıplamasın) */}
+        <p className="min-h-[3.25rem] pt-8 text-center text-xs text-muted-foreground/70">{company}</p>
       </main>
 
       {overlay}

@@ -9,7 +9,7 @@ import { Progress } from "@/components/ui/progress";
 import { relativeTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { ProjectStatus, ProjectWithProgress, User } from "@/server/types";
-import { doneSentence } from "../progress";
+import { doneSentence, HEALTH_RULE, type Health } from "../progress";
 
 export const STATUS: Record<ProjectStatus, { label: string; tone: "primary" | "success" | "warning" | "neutral" }> = {
   PLANNING: { label: "Planlama", tone: "neutral" },
@@ -28,12 +28,15 @@ export function ProjectCard({
   now,
   index = 0,
   extra,
+  health,
 }: {
   project: ProjectWithProgress;
   users: User[];
   now: string;
   index?: number;
   extra?: React.ReactNode;
+  /** Sürüyor projede gidişat etiketi (Yolunda / Geride) */
+  health?: Health | null;
 }) {
   const members = p.memberIds.map((id) => users.find((u) => u.id === id)?.name ?? "");
   const left = daysLeft(p.dueDate, now);
@@ -87,8 +90,11 @@ export function ProjectCard({
           delay={0.2 + index * 0.05}
         />
         {/* Yüzde neye göre: her kartta aynı cümle */}
-        {p.taskTotal > 0 && (
-          <p className="relative mt-2 text-xs text-muted-foreground">{doneSentence(p.taskDone, p.taskTotal)}</p>
+        {(p.taskTotal > 0 || health) && (
+          <div className="relative mt-2 flex items-center justify-between gap-3 text-xs text-muted-foreground">
+            {p.taskTotal > 0 && <p>{doneSentence(p.taskDone, p.taskTotal)}</p>}
+            {health && <HealthTag health={health} />}
+          </div>
         )}
 
         <div className="relative mt-5 flex items-center justify-between gap-3">
@@ -112,5 +118,22 @@ export function ProjectCard({
         </p>
       </Link>
     </motion.div>
+  );
+}
+
+/** Sakin gidişat etiketi: nokta + tek kelime; nedeni üzerine gelince */
+export function HealthTag({ health, className }: { health: Health; className?: string }) {
+  return (
+    <span
+      title={`${health.reason}\n${HEALTH_RULE}`}
+      className={cn(
+        "flex shrink-0 items-center gap-1.5 font-medium",
+        health.kind === "ok" ? "text-success" : "text-warning",
+        className,
+      )}
+    >
+      <span className="size-1.5 rounded-full bg-current" />
+      {health.label}
+    </span>
   );
 }

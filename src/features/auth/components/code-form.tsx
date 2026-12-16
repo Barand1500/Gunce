@@ -158,7 +158,7 @@ export function CodeForm({
           <div className="text-center text-sm">
             {left > 0 ? (
               <span className="font-mono text-muted-foreground tabular-nums">
-                0:{String(left).padStart(2, "0")}
+                {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}
               </span>
             ) : (
               <button type="button" onClick={send} className="font-medium text-primary hover:underline">

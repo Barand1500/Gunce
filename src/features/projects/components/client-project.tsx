@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { BoardData } from "@/server/repo";
 import { useWorkspace, useWorkspaceHydrated } from "@/stores/workspace";
 import { useShell } from "@/components/shell/shell-context";
+import { workloadOf } from "@/features/tasks/workload";
 import { ProjectDetail } from "./project-detail";
 
 /**
@@ -30,6 +31,7 @@ export function ClientProject({ id, base }: { id: string; base: BoardData }) {
         tasks: base.tasks,
         reports: [],
         decisions: [],
+        load: viewer.role === "EMPLOYEE" ? undefined : workloadOf(base.tasks, base.now),
       }}
     />
   );

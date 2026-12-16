@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, CalendarDays, Check, ChevronDown, Pencil, Plus, RotateCcw, Users, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarDays, TriangleAlert, Check, ChevronDown, Pencil, Plus, RotateCcw, Users, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Confetti } from "@/components/motion/confetti";
@@ -29,12 +29,12 @@ import { AuditMini } from "@/features/audit/components/audit-mini";
 import { GuniEmpty } from "@/features/guni/empty";
 import { Mascot } from "@/features/tour/mascot";
 import { useShell } from "@/components/shell/shell-context";
-import { milestonesFromTemplate, projectProgress, type MilestoneProgress } from "../progress";
+import { milestonesFromTemplate, projectHealth, projectProgress, stageRisk, type MilestoneProgress } from "../progress";
 import { DecisionLog } from "@/features/decisions/components/decision-log";
 import { MilestoneEditor, MilestoneTemplates } from "./milestone-editor";
 import { MilestoneTimeline } from "./milestone-timeline";
 import { ProgressExplain } from "./progress-explain";
-import { daysLeft, STATUS } from "./project-card";
+import { daysLeft, HealthTag, STATUS } from "./project-card";
 
 export function ProjectDetail({ data }: { data: ProjectData }) {
   const { now } = data;
@@ -51,6 +51,8 @@ export function ProjectDetail({ data }: { data: ProjectData }) {
   const users = useMergedUsers(data.users, (u) => u);
   const tasks = useMergedTasks(data.tasks).filter((t) => t.projectId === p.id);
   const pr = projectProgress(p, tasks, now);
+  const health = projectHealth(p, pr, now);
+  const risk = p.status === "ACTIVE" ? stageRisk(pr, now) : null;
   const members = p.memberIds.map((id) => users.find((u) => u.id === id)).filter((u) => !!u);
   const left = daysLeft(p.dueDate, now);
   const delivered = p.status === "DONE";
@@ -198,6 +200,7 @@ export function ProjectDetail({ data }: { data: ProjectData }) {
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone={STATUS[p.status].tone}>{STATUS[p.status].label}</Badge>
+              {health && <HealthTag health={health} className="text-sm" />}
               {p.client && <span className="text-sm text-muted-foreground">{p.client}</span>}
             </div>
             <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight lg:text-5xl">{p.name}</h1>
@@ -213,6 +216,8 @@ export function ProjectDetail({ data }: { data: ProjectData }) {
               <span className={cn("font-medium", !delivered && left <= 10 ? "text-warning" : "text-muted-foreground")}>
                 {delivered ? "Teslim edildi" : left >= 0 ? `${left} gün kaldı` : `${-left} gün gecikti`}
               </span>
+              {/* Geride ise nedeni açıkça (telefonda üzerine gelme yok) */}
+              {health?.kind === "behind" && <span className="text-muted-foreground">{health.reason}</span>}
               <span className="flex items-center gap-2">
                 <Users className="size-4 text-muted-foreground" />
                 <span className="flex -space-x-2">
@@ -300,7 +305,34 @@ export function ProjectDetail({ data }: { data: ProjectData }) {
                 onDone={() => setEditing(false)}
               />
             ) : p.milestones.length > 0 ? (
+              <>
+              {risk && (
+                <div className="mb-3 flex flex-wrap items-start gap-x-3 gap-y-1 text-sm">
+                  <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" />
+                  <p className="min-w-0 flex-[1_1_16rem]">
+                    <span className="font-medium">“{risk.mp.milestone.title}”</span>{" "}
+                    <span className="text-muted-foreground">
+                      {risk.days < 0
+                        ? `aşamasının tarihi ${-risk.days} gün geçti`
+                        : risk.days === 0
+                          ? "aşamasının tarihi bugün"
+                          : `aşamasına ${risk.days} gün kaldı`}
+                      , {risk.mp.openCount} görevi hâlâ açık.
+                    </span>
+                  </p>
+                  {selected !== risk.mp.milestone.id && (
+                    <button
+                      type="button"
+                      onClick={() => setPicked(risk.mp.milestone.id)}
+                      className="ml-7 flex items-center gap-1 pt-0.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground sm:ml-0"
+                    >
+                      Açık görevlere bak <ArrowRight className="size-3.5" />
+                    </button>
+                  )}
+                </div>
+              )}
               <MilestoneTimeline pr={pr} now={now} stamped={stamped} selected={selected} onSelect={setPicked} />
+              </>
             ) : (
               <MilestoneTemplates onPick={applyTemplate} onCustom={() => setEditing(true)} />
             )}
@@ -433,6 +465,7 @@ export function ProjectDetail({ data }: { data: ProjectData }) {
             initial={{ projectId: p.id, milestoneId: adding.milestoneId, status: "TODO" }}
             projects={[p]}
             people={members.length ? members : users}
+            load={data.load}
             submitLabel="Görevi ekle"
             onCancel={() => setAdding(null)}
             onSubmit={create}

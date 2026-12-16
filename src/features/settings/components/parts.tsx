@@ -1,6 +1,7 @@
 "use client";
 
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { Check } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { create } from "zustand";

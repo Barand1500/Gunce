@@ -1,7 +1,8 @@
 "use client";
 
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
-import { animate, motion, useMotionValue, useReducedMotion, useTransform, type PanInfo } from "motion/react";
+import { animate, motion, useMotionValue, useTransform, type PanInfo } from "motion/react";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { addDays, MONTHS, MONTHS_SHORT, startOfWeek, WEEKDAYS_SHORT, ymd } from "../dates";

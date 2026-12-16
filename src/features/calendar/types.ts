@@ -48,7 +48,7 @@ export type CalEvent = {
 };
 
 /** Takvim katmanları (üstteki çipler) */
-export type LayerId = "personal" | "desk" | "company" | "meetings" | "tasks" | "payday" | "holidays";
+export type LayerId = "personal" | "desk" | "company" | "meetings" | "tasks" | "away" | "payday" | "holidays";
 
 export const LAYERS: { id: LayerId; label: string; color: string; hint: string }[] = [
   { id: "personal", label: "Notlarım", color: "var(--sticky-1)", hint: "Yalnızca sen görürsün" },
@@ -56,6 +56,7 @@ export const LAYERS: { id: LayerId; label: string; color: string; hint: string }
   { id: "company", label: "Şirket", color: "var(--chart-1)", hint: "Patronun ve müdürün ekledikleri" },
   { id: "meetings", label: "Toplantılar", color: "var(--info)", hint: "Davet edildiğin toplantılar" },
   { id: "tasks", label: "Görevler", color: "var(--chart-4)", hint: "Teslim günleri ve proje aşamaları" },
+  { id: "away", label: "Kim yok", color: "var(--chart-5)", hint: "İzinli arkadaşların · yalnızca \"izinde\" görünür" },
   { id: "payday", label: "Maaş", color: "var(--success)", hint: "Yalnızca gün; tutar asla görünmez" },
   { id: "holidays", label: "Tatiller", color: "var(--warning)", hint: "Resmî tatiller ve arifeler" },
 ];

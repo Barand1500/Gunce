@@ -99,4 +99,3 @@ export const ROLE_SCOPE: Record<Role, string> = {
   EMPLOYEE: "Kendi işini, ekibin akışını ve sohbeti görürsün.",
 };
 
-export const BRANCH_CITY: Record<string, string> = { nev: "Nevşehir", ant: "Antalya" };

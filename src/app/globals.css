@@ -145,6 +145,16 @@
   78% { opacity: 1; transform: translate(var(--x2), var(--y2)) scale(var(--s2)); }
   100% { opacity: 0; transform: translate(var(--x3), var(--y3)) scale(var(--s3)); }
 }
+/* Mola odası: çay bardağından yükselen buhar (yalnızca transform + opacity) */
+@keyframes steam-rise {
+  0% { opacity: 0; transform: translate3d(0, 6px, 0) scaleX(1); }
+  45% { opacity: 0.8; transform: translate3d(0, -2px, 0) scaleX(1.6); }
+  100% { opacity: 0; transform: translate3d(0, -10px, 0) scaleX(1); }
+}
+.mola-steam {
+  opacity: 0;
+  animation: steam-rise 2.2s ease-out infinite both;
+}
 /* Güni'nin gövdesi (motion'daki dizilerin aynısı) */
 @keyframes guni-hop {
   0%, 100% { transform: translateY(0); }

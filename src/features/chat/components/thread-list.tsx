@@ -2,7 +2,7 @@
 
 import { useShell } from "@/components/shell/shell-context";
 import { AnimatePresence, motion } from "motion/react";
-import { CheckCheck, MoreHorizontal, Pin, PinOff, Search, Users, UsersRound } from "lucide-react";
+import { CheckCheck, MoreHorizontal, Pin, PinOff, Search, SquarePen, Users } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { dayLabel, firstName, formatTime } from "@/lib/format";
@@ -14,8 +14,9 @@ import { MoonBadge } from "@/features/quiet/components";
 import { hoursOfUser } from "@/features/quiet/model";
 import { offShort, shift } from "@/features/quiet/hours";
 import { useNow } from "@/hooks/use-now";
-import { messagePreview, type ThreadInfo } from "../model";
+import { dmWith, ensureDm, messagePreview, type ThreadInfo } from "../model";
 import { GROUP_COLORS, useChat } from "../store";
+import { NewChatSheet } from "./new-chat";
 import { NewGroupSheet } from "./new-group";
 import { GuniEmpty } from "@/features/guni/empty";
 
@@ -77,6 +78,7 @@ export function ThreadList({
   const setPinned = useChat((s) => s.setPinned);
   const markRead = useChat((s) => s.markRead);
   const [groupOpen, setGroupOpen] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
   const [menu, setMenuId] = useState<string | null>(null);
   const [menuUp, setMenuUp] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
@@ -123,6 +125,16 @@ export function ThreadList({
     if (!n) return true;
     return norm(i.title).includes(n) || i.messages.some((m) => norm(m.body).includes(n));
   });
+  // Aramada adı geçen ama henüz konuşulmamış kişiler: tek dokunuşla yeni sohbet
+  const newPeople =
+    n && !viewOnly && filter === "all"
+      ? data.users.filter((u) => u.id !== viewerId && !dmWith(infos, u.id) && norm(u.name).includes(n)).slice(0, 5)
+      : [];
+  const startDm = (userId: string) => {
+    setChatOpen(false);
+    setQ("");
+    onSelect(ensureDm(infos, viewerId, userId));
+  };
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -138,16 +150,16 @@ export function ThreadList({
             )}
             {viewOnly && <span className="block pt-0.5">🔒 Özel sohbetler bakış modunda gizli</span>}
           </p>
-          {/* Bakış modunda grup kurulmaz */}
+          {/* Bakış modunda yeni konuşma açılmaz. Grup kurmak da buradan (sayfanın en üstünde) */}
           {!viewOnly && (
             <motion.button
               type="button"
               whileTap={{ scale: 0.94 }}
-              onClick={() => setGroupOpen(true)}
+              onClick={() => setChatOpen(true)}
               className="flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-border bg-background px-3 text-xs font-medium whitespace-nowrap transition-colors hover:border-primary/40 hover:bg-primary/8"
             >
-              <UsersRound className="size-3.5 text-primary" />
-              Yeni grup
+              <SquarePen className="size-3.5 text-primary" />
+              Yeni sohbet
             </motion.button>
           )}
         </div>
@@ -373,7 +385,27 @@ export function ThreadList({
             );
           })}
         </AnimatePresence>
-        {shown.length === 0 && (
+        {newPeople.length > 0 && (
+          <div className="mt-2 border-t border-border pt-3">
+            <p className="px-3 pb-1 text-xs font-medium text-muted-foreground">Yeni sohbet başlat</p>
+            {newPeople.map((u) => (
+              <button
+                key={u.id}
+                type="button"
+                onClick={() => startDm(u.id)}
+                className="flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors hover:bg-muted"
+              >
+                <Avatar name={u.name} size="lg" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium">{u.name}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{u.title}</span>
+                </span>
+                <SquarePen className="size-4 shrink-0 text-muted-foreground" />
+              </button>
+            ))}
+          </div>
+        )}
+        {shown.length === 0 && newPeople.length === 0 && (
           <GuniEmpty
             size="sm"
             mood="search"
@@ -383,6 +415,16 @@ export function ThreadList({
         )}
       </div>
 
+      <NewChatSheet
+        open={chatOpen}
+        onClose={() => setChatOpen(false)}
+        data={data}
+        onPick={startDm}
+        onGroup={() => {
+          setChatOpen(false);
+          setGroupOpen(true);
+        }}
+      />
       <NewGroupSheet open={groupOpen} onClose={() => setGroupOpen(false)} data={data} onCreated={onSelect} />
     </div>
   );

@@ -32,7 +32,7 @@ export function buildExtras(base: Base, t: number, sod: number) {
     { userId: "u-mgr", status: "ONLINE", screen: "gorevler", detail: "Sprint panosunu düzenliyor", since: iso(t - 14 * M) },
     { userId: "u-ahmet", status: "ONLINE", screen: "projeler", detail: "Kasa Pro v3 detayında", since: iso(t - 6 * M) },
     { userId: "u-elif", status: "ONLINE", screen: "sohbet", detail: "Emre ile yazışıyor", since: iso(t - 3 * M) },
-    { userId: "u-burak", status: "ONLINE", screen: "mola", detail: "Balon patlatıyor", since: iso(t - 4 * M) },
+    { userId: "u-burak", status: "ONLINE", screen: "mola", detail: "Patpat oynuyor", since: iso(t - 4 * M) },
     { userId: "u-zeynep", status: "ONLINE", screen: "dosyalar", detail: "Tasarım klasörüne dosya yüklüyor", since: iso(t - 9 * M) },
     { userId: "u-can", status: "IDLE", screen: "akis", detail: "Raporları okuyor", since: iso(t - 22 * M) },
     { userId: "u-selin", status: "OFFLINE", screen: "panel", detail: "Son görülme", since: iso(t - 95 * M) },
@@ -143,6 +143,8 @@ export function buildExtras(base: Base, t: number, sod: number) {
   B("u-ahmet", "FOCUS", "Bölünmüş ödeme", [10, 0], [12, 30], "kasa-pro");
   B("u-ahmet", "FOCUS", "Sipariş listesi düzeltmeleri", [13, 30], [16, 0], "bayi-portali");
   B("u-ahmet", "REVIEW", "PR inceleme", [16, 15], [17, 15]);
+  // Müdür, Ahmet'in gününe bir inceleme bloğu bırakmış: çizelgede "Emre ekledi" diye görünür
+  schedule[schedule.length - 1].addedBy = "u-mgr";
   B("u-elif", "FOCUS", "Cari ekstre PDF", [9, 0], [9, 30], "bayi-portali");
   B("u-elif", "FOCUS", "Cari ekstre PDF", [10, 0], [12, 30], "bayi-portali");
   B("u-elif", "SUPPORT", "Stok senkron destek", [13, 30], [14, 30], "stok-senkron");

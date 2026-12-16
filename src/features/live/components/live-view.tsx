@@ -123,7 +123,7 @@ export function LiveView({ data }: { data: LiveData }) {
     IDLE: presence.filter((p) => p.status === "IDLE").length,
     OFFLINE: presence.filter((p) => p.status === "OFFLINE").length,
   };
-  const team = useMemo(() => data.users.filter((u) => u.branchId === "nev"), [data.users]);
+  const team = useMemo(() => data.users.filter((u) => data.team.includes(u.id)), [data.users, data.team]);
   // Sıra sabit: kartlar her durum değişiminde yer değiştirmesin (takılmanın ana nedenlerinden biriydi)
   const people = presence.filter((p) => p.userId !== data.viewer.id);
   const highlight = events[0];

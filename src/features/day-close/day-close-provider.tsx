@@ -186,6 +186,17 @@ export function DayCloseEntry({ className }: { className?: string }) {
   );
 }
 
+/**
+ * Müdürün panelindeki "Seni bekleyenler" satırı için: bugünkü rapor henüz yazılmadıysa due = true
+ * ve open() pencereyi açar. Büyük "Günü kapat" bandı yalnızca çalışanın panelinde kalır.
+ */
+export function useDayCloseDue() {
+  const mounted = useMounted();
+  const setOpen = useDayClose((s) => s.setOpen);
+  const { me, reportedToday } = useDayDraft();
+  return { due: mounted && me.role !== "OWNER" && !reportedToday, open: () => setOpen(true) };
+}
+
 /* İstanbul saatine göre yardımcılar */
 function hourOf(iso: string) {
   const [h, m] = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })

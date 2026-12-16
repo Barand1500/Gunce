@@ -1,7 +1,8 @@
 "use client";
 
 import { ArrowUpRight, Bell, Lock, Users } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { shortDay } from "../dates";

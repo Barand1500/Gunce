@@ -1,6 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { Check, Circle, Grid3x3, Send, Sparkles, SquareDashed, UserPlus, Zap, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { useModule } from "@/components/shell/shell-context";
@@ -19,7 +20,7 @@ import { Leaderboard, type Row } from "./leaderboard";
 import { Reflex } from "./reflex";
 
 const GAMES: { id: GameKey; label: string; hint: string; icon: LucideIcon; emoji: string; tint: string }[] = [
-  { id: "balon", label: "Balon patlatma", hint: "Pıt pıt pıt…", icon: Sparkles, emoji: "🫧", tint: "from-chart-3/20" },
+  { id: "balon", label: "Patpat", hint: "Pıt pıt pıt…", icon: Sparkles, emoji: "🫧", tint: "from-chart-3/20" },
   { id: "xox", label: "XOX düellosu", hint: "Arkadaşınla ya da botla", icon: Grid3x3, emoji: "⭕", tint: "from-primary/20" },
   { id: "dortbagla", label: "Dört Bağla", hint: "Dördünü yan yana diz", icon: Circle, emoji: "🔴", tint: "from-chart-1/20" },
   { id: "kutu", label: "Nokta Kutu", hint: "Kutuları kap, bir daha oyna", icon: SquareDashed, emoji: "🟧", tint: "from-chart-4/20" },
@@ -32,18 +33,20 @@ const BOARD_TITLE: Record<DuelGame, string> = {
   kutu: "Nokta Kutu galibiyetleri",
 };
 
-/** Buharı tüten küçük çay bardağı — başlığın canlı öğesi. */
+/**
+ * Buharı tüten küçük çay bardağı — başlığın canlı öğesi.
+ * Yalnızca CSS (transform + opacity, bulanıklık yok): tarayıcı her karede JS ile stil yazmaz,
+ * boşta işlemciyi yormaz; "azaltılmış hareket" tercihinde durur (globals.css › .mola-steam).
+ */
 function SteamingTea() {
   return (
     <span aria-hidden className="relative inline-block">
       <span className="text-3xl">🍵</span>
       {[0, 1, 2].map((i) => (
-        <motion.span
+        <span
           key={i}
-          className="absolute -top-3 h-4 w-1 rounded-full bg-muted-foreground/30 blur-[1px]"
-          style={{ left: `${30 + i * 18}%` }}
-          animate={{ y: [6, -10], opacity: [0, 0.8, 0], scaleX: [1, 1.6, 1] }}
-          transition={{ duration: 2.2, repeat: Infinity, delay: i * 0.6, ease: "easeOut" }}
+          className="mola-steam absolute -top-3 h-4 w-1 rounded-full bg-muted-foreground/25"
+          style={{ left: `${30 + i * 18}%`, animationDelay: `${i * 0.6}s` }}
         />
       ))}
     </span>
@@ -52,6 +55,7 @@ function SteamingTea() {
 
 export function MolaView({ data }: { data: MolaData }) {
   const hub = useMolaHub();
+  const reduce = useReducedMotion();
   const guniOn = useModule("guni");
   const [game, setGame] = useState<GameKey>("balon");
   const [modes, setModes] = useState<Record<DuelGame, DuelMode>>({ xox: "bot", dortbagla: "bot", kutu: "bot" });
@@ -90,6 +94,20 @@ export function MolaView({ data }: { data: MolaData }) {
   ];
 
   const incoming = (hub.state?.invites ?? []).filter((i) => i.to.id === viewer.id);
+
+  /** Davet listesi için: odada → çevrimiçi → uzakta → çevrimdışı (kim hemen cevap verebilir belli olsun) */
+  const roomIds = new Set(inRoom.map((u) => u.id));
+  const reachOf = (id: string) => {
+    if (roomIds.has(id)) return 0;
+    const st = data.presence.find((p) => p.userId === id)?.status;
+    return st === "ONLINE" ? 1 : st === "IDLE" ? 2 : 3;
+  };
+  const REACH = [
+    { dot: "bg-success", label: "Odada · çağır" },
+    { dot: "bg-success", label: "Çevrimiçi · çağır" },
+    { dot: "bg-warning", label: "Uzakta · çağır" },
+    { dot: "bg-muted-foreground/40", label: "Çağır" },
+  ];
 
   const rowsFor = (g: GameKey, mine: number | null): Row[] => {
     const rows: Row[] = data.scores
@@ -189,7 +207,10 @@ export function MolaView({ data }: { data: MolaData }) {
             transition={{ type: "spring", stiffness: 380, damping: 28 }}
             className="shadow-soft mt-4 flex items-center gap-3 overflow-hidden rounded-2xl border border-primary/30 bg-card px-4 py-3"
           >
-            <motion.span animate={{ rotate: [0, -12, 12, -6, 0] }} transition={{ duration: 0.9, repeat: Infinity, repeatDelay: 2.4 }}>
+            <motion.span
+              animate={reduce ? undefined : { rotate: [0, -12, 12, -6, 0] }}
+              transition={reduce ? undefined : { duration: 0.9, repeat: Infinity, repeatDelay: 2.4 }}
+            >
               <Avatar name={inv.from.name} size="md" />
             </motion.span>
             <p className="min-w-0 flex-1 text-sm">
@@ -319,7 +340,7 @@ export function MolaView({ data }: { data: MolaData }) {
 
         {/* Sıralama */}
         <div className="space-y-4">
-          {game === "balon" && <Leaderboard title="Balon ustaları" rows={rowsFor("balon", myBalon)} unit="🫧" />}
+          {game === "balon" && <Leaderboard title="Patpat ustaları" rows={rowsFor("balon", myBalon)} unit="🫧" />}
           {isDuelGame(game) && (
             <Leaderboard title={BOARD_TITLE[game]} rows={rowsFor(game, null)} empty="İlk galibiyet senin olsun" />
           )}
@@ -348,9 +369,9 @@ export function MolaView({ data }: { data: MolaData }) {
           </div>
           <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
             {[...people]
-              .sort((a, b) => Number(liveIds.has(b.id)) - Number(liveIds.has(a.id)))
+              .sort((a, b) => reachOf(a.id) - reachOf(b.id))
               .map((u) => {
-                const online = liveIds.has(u.id);
+                const reach = REACH[reachOf(u.id)];
                 return (
                   <button
                     key={u.id}
@@ -362,14 +383,14 @@ export function MolaView({ data }: { data: MolaData }) {
                       <span
                         className={cn(
                           "absolute right-0 bottom-0 size-3 rounded-full ring-2 ring-card",
-                          online ? "bg-success" : "bg-muted-foreground/40",
+                          reach.dot,
                         )}
                       />
                     </span>
                     <span className="text-sm font-medium">{firstName(u.name)}</span>
                     <span className="flex items-center gap-1 text-xs text-muted-foreground transition-colors group-hover:text-primary">
                       <Send className="size-3" />
-                      {online ? "Odada · çağır" : "Çağır"}
+                      {reach.label}
                     </span>
                   </button>
                 );

@@ -1,13 +1,21 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { Check, Clock, Headphones, Loader2, Lock, Mic, MicOff, RotateCw, Settings2, Video, VideoOff, Wand2, X } from "lucide-react";
-import { useSearchParams } from "next/navigation";
+import { Check, Clock, Headphones, Loader2, Lock, Mic, MicOff, RotateCw, Settings2, Stamp, Video, VideoOff, Wand2, X } from "lucide-react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { useShell } from "@/components/shell/shell-context";
+import { useModules, useShell } from "@/components/shell/shell-context";
 import { Avatar, AvatarStack } from "@/components/ui/avatar";
-import { formatDuration } from "@/lib/format";
+import { projectColor } from "@/components/ui/badge";
+import { guessProject } from "@/features/decisions/components/mark-sheet";
+import { WaxSeal } from "@/features/decisions/components/wax-seal";
+import { useDecisionStore } from "@/features/decisions/store";
+import { useNow } from "@/hooks/use-now";
+import { formatDuration, formatTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import type { MeetAgenda } from "@/server/repo";
+import { useWorkspace } from "@/stores/workspace";
 import { getEngine } from "../engine";
 import { useMeetStore, type Summary } from "../store";
 import { DeviceMenu } from "./controls";
@@ -16,7 +24,7 @@ import { Elapsed, MicMeter, StreamVideo, useLevel } from "./parts";
 const STAGE_BG =
   "radial-gradient(70% 80% at 15% 115%, color-mix(in srgb, var(--meet-glow-1) 45%, transparent), transparent 60%), radial-gradient(55% 60% at 100% -10%, color-mix(in srgb, var(--meet-glow-2) 50%, transparent), transparent 60%), linear-gradient(180deg, var(--meet-bg-2), var(--meet-bg-1))";
 
-export function Lobby() {
+export function Lobby({ agenda }: { agenda: MeetAgenda }) {
   const { users } = useShell();
   const me = useMeetStore((s) => s.me);
   const rooms = useMeetStore((s) => s.rooms);
@@ -220,7 +228,103 @@ export function Lobby() {
           </div>
         </div>
       </section>
+
+      <TodayMeetings agenda={agenda} busy={busy} />
     </div>
+  );
+}
+
+/** "20 dk sonra", "1 sa 15 dk sonra" */
+function untilLabel(ms: number) {
+  const mins = Math.max(1, Math.round(ms / 60_000));
+  if (mins < 60) return `${mins} dk sonra`;
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return `${h} sa${m ? ` ${m} dk` : ""} sonra`;
+}
+
+/**
+ * Bugünkü toplantılar: takvimdeki davetler ve çizelgedeki toplantılar. Tek dokunuşla davetlileriyle
+ * başlar; aynı adla süren bir oda varsa katılınır.
+ */
+function TodayMeetings({ agenda, busy }: { agenda: MeetAgenda; busy: boolean }) {
+  const { users } = useShell();
+  const modules = useModules();
+  const me = useMeetStore((s) => s.me);
+  const rooms = useMeetStore((s) => s.rooms);
+  const now = Date.parse(useNow(agenda.now, 30_000));
+  const e = getEngine();
+  const nameOf = (id: string) => users.find((u) => u.id === id)?.name ?? "";
+
+  return (
+    <section className="rounded-[2rem] border border-border bg-card p-5 shadow-soft sm:p-6 lg:px-7">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="font-display text-xl font-semibold tracking-tight">Bugünkü toplantılar</h2>
+        {modules?.takvim !== false && (
+          <Link href="/takvim" className="text-xs font-medium text-muted-foreground transition-colors hover:text-foreground">
+            Takvimde aç
+          </Link>
+        )}
+      </div>
+
+      {agenda.meetings.length === 0 ? (
+        <p className="mt-2 text-sm text-muted-foreground">Bugün takviminde toplantı yok. Kafa rahat, iş başa 🎧</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-border">
+          {agenda.meetings.map((m) => {
+            const start = Date.parse(m.start);
+            const end = Date.parse(m.end);
+            const live = now >= start && now < end;
+            const past = now >= end && end > start;
+            const room = rooms.find((r) => r.title.trim().toLocaleLowerCase("tr") === m.title.trim().toLocaleLowerCase("tr"));
+            const guests = m.people.filter((id) => id !== me?.userId);
+            return (
+              <li key={m.id} className={cn("flex items-center gap-3 py-3 sm:gap-4", past && !room && "opacity-55")}>
+                <div className="w-14 shrink-0 tabular-nums" suppressHydrationWarning>
+                  <p className="font-display text-base font-semibold">{formatTime(m.start)}</p>
+                  <p className="text-[11px] text-muted-foreground">{formatTime(m.end)}</p>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">{m.title}</p>
+                  <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground" suppressHydrationWarning>
+                    <AvatarStack names={m.people.map(nameOf)} max={4} size="xs" />
+                    <span className="truncate">
+                      {room ? "şu an sürüyor" : live ? "şimdi" : past ? "bitti" : untilLabel(start - now)}
+                    </span>
+                  </div>
+                </div>
+                {room ? (
+                  <button
+                    onClick={() => void e.join(room.id)}
+                    disabled={busy}
+                    className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-foreground px-4 text-xs font-semibold text-background transition-transform hover:scale-[1.03] disabled:opacity-50"
+                  >
+                    <Video className="size-3.5" /> Katıl
+                  </button>
+                ) : (
+                  !past && (
+                    <button
+                      onClick={() => void e.create(m.title, guests)}
+                      disabled={busy}
+                      title={guests.length ? `Başlat ve ${guests.length} kişiyi çağır` : "Başlat"}
+                      className={cn(
+                        "flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-xs font-semibold transition-colors disabled:opacity-50",
+                        live
+                          ? "text-brand-foreground shadow-[0_8px_20px_-10px_var(--primary)]"
+                          : "border border-border hover:border-primary/40 hover:bg-primary/8",
+                      )}
+                      style={live ? { background: "linear-gradient(135deg, var(--sunset-1), var(--sunset-2))" } : undefined}
+                    >
+                      <Video className="size-3.5" /> Başlat
+                    </button>
+                  )
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -436,6 +540,132 @@ function SummaryCard({ summary }: { summary: Summary }) {
           <AvatarStack names={summary.people.map((p) => p.name)} max={6} size="sm" />
         </span>
       </div>
+      <SealDecision summary={summary} />
     </motion.section>
+  );
+}
+
+/**
+ * Toplantıda bir karar çıktıysa unutulmasın: projeye mühürlenir, projenin Kararlar çizelgesine düşer.
+ * Toplantı sohbetindeki satırlar tek dokunuşla metne alınabilir.
+ */
+function SealDecision({ summary }: { summary: Summary }) {
+  const { projects, viewer } = useShell();
+  const mark = useDecisionStore((s) => s.mark);
+  const toast = useWorkspace((s) => s.toast);
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const [projectId, setProjectId] = useState(() => guessProject(summary.title, projects) ?? projects[0]?.id);
+  const [sealed, setSealed] = useState(0);
+  // Saklananın üstüne yazılmasın: önce tarayıcıdaki kararlar okunur
+  useEffect(() => {
+    void useDecisionStore.persist.rehydrate();
+  }, []);
+  if (!projects.length || summary.reason === "kicked") return null;
+  const ok = text.trim().length >= 3 && !!projectId;
+
+  const seal = () => {
+    if (!ok) return;
+    const at = new Date().toISOString();
+    mark({
+      id: `karar-${Date.now().toString(36)}`,
+      projectId,
+      text: text.trim().slice(0, 400),
+      authorId: viewer.id,
+      markedBy: viewer.id,
+      decidedAt: new Date(summary.endedAt).toISOString(),
+      markedAt: at,
+    });
+    const name = projects.find((p) => p.id === projectId)?.name;
+    setText("");
+    setOpen(false);
+    setSealed((n) => n + 1);
+    toast(`Karar mühürlendi · ${name}`, "success", { label: "Projede gör", run: () => router.push(`/projeler/${projectId}`) });
+  };
+
+  if (!open)
+    return (
+      <div className="mt-5 flex flex-wrap items-center gap-3">
+        <button
+          onClick={() => setOpen(true)}
+          className="flex h-10 items-center gap-2 rounded-full bg-[var(--seal)] px-4 text-sm font-semibold text-[var(--seal-ink)] transition-transform hover:scale-[1.03] active:scale-95"
+        >
+          <Stamp className="size-4" /> {sealed ? "Bir karar daha mühürle" : "Çıkan kararı mühürle"}
+        </button>
+        {sealed > 0 && (
+          <span className="flex items-center gap-2 text-xs text-[var(--meet-muted)]">
+            <WaxSeal className="size-5" stamp /> {sealed} karar projeye düştü
+          </span>
+        )}
+      </div>
+    );
+
+  return (
+    <form
+      onSubmit={(ev) => {
+        ev.preventDefault();
+        seal();
+      }}
+      className="mt-5 space-y-3 border-t border-white/10 pt-4"
+    >
+      <label className="block">
+        <span className="text-sm font-medium">Ne kararlaştırıldı?</span>
+        <textarea
+          value={text}
+          onChange={(ev) => setText(ev.target.value)}
+          rows={2}
+          maxLength={400}
+          autoFocus
+          placeholder="Kısa ve net yaz; aylar sonra okuyan da anlasın."
+          className="mt-1.5 w-full resize-none rounded-2xl border border-white/15 bg-black/25 px-4 py-2.5 text-sm leading-relaxed text-[var(--meet-ink)] outline-none placeholder:text-[var(--meet-muted)] focus:border-white/35"
+        />
+      </label>
+      {summary.lines.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          <span className="self-center text-xs text-[var(--meet-muted)]">Sohbetten al:</span>
+          {summary.lines.map((l, i) => (
+            <button
+              key={i}
+              type="button"
+              onClick={() => setText(l.text)}
+              title={`${l.name}: ${l.text}`}
+              className="max-w-56 truncate rounded-full bg-white/10 px-3 py-1 text-xs transition-colors hover:bg-white/20"
+            >
+              {l.text}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="flex flex-wrap gap-1.5">
+        {projects.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            onClick={() => setProjectId(p.id)}
+            aria-pressed={projectId === p.id}
+            className={cn(
+              "flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors",
+              projectId === p.id ? "border-[var(--meet-ink)] bg-[var(--meet-ink)] text-[var(--meet-bg-1)]" : "border-white/15 text-[var(--meet-muted)] hover:text-[var(--meet-ink)]",
+            )}
+          >
+            <span className="size-2 rounded-full" style={{ background: projectColor(p) }} />
+            {p.name}
+          </button>
+        ))}
+      </div>
+      <div className="flex items-center justify-end gap-2">
+        <button type="button" onClick={() => setOpen(false)} className="h-10 rounded-full px-4 text-sm font-medium text-[var(--meet-muted)] hover:text-[var(--meet-ink)]">
+          Vazgeç
+        </button>
+        <button
+          type="submit"
+          disabled={!ok}
+          className="flex h-10 items-center gap-2 rounded-full bg-[var(--seal)] px-5 text-sm font-semibold text-[var(--seal-ink)] transition-opacity disabled:opacity-40"
+        >
+          <Stamp className="size-4" /> Mühürle
+        </button>
+      </div>
+    </form>
   );
 }

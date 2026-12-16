@@ -35,11 +35,16 @@ export function extOf(name: string) {
   return i > 0 ? name.slice(i + 1).toLowerCase() : "";
 }
 
-/** Dosya adı ve türünden çizim tipi. Görsel/video eklerde tür, uzantıdan önce gelir. */
+/**
+ * Dosya adı ve türünden çizim tipi. Uzantı açıkça görsel ya da videoysa o kazanır (.png hiçbir zaman VIDEO
+ * rozeti almaz); uzantısız ya da bilinmeyen uzantılı eklerde tür (kind) belirler.
+ */
 export function fileTypeOf(name: string, kind?: AttachmentKind): FileType {
+  const byExt = EXT[extOf(name)];
+  if (byExt === "image" || byExt === "video") return byExt;
   if (kind === "VIDEO") return "video";
   if (kind === "IMAGE") return "image";
-  return EXT[extOf(name)] ?? "text";
+  return byExt ?? "text";
 }
 
 /** Rozette görünen kısa ad: uzantı (çok uzunsa türün adı) */

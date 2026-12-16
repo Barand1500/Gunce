@@ -85,6 +85,13 @@ export function SessionEndedView() {
       }
       setPassword("");
       rememberEmail(email);
+      // İki adımlı giriş açık: kod adımı giriş ekranında
+      if (res.twoFactor) {
+        const back = new URLSearchParams(window.location.search).get("geri");
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- oturumsuz sayfa, tam geçiş
+        window.location.assign(`/giris?iki=1&e=${encodeURIComponent(email)}${back ? `&geri=${encodeURIComponent(back)}` : ""}`);
+        return;
+      }
       setAwake(true);
       setTimeout(() => window.location.assign(safeBack(new URLSearchParams(window.location.search).get("geri"))), 2900);
     });

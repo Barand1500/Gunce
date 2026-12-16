@@ -39,7 +39,7 @@ type State = {
   quickReplies: string[];
   /** threadId → sabit mi (sunucu değerini ezer) */
   pins: Record<string, boolean>;
-  /** Bu tarayıcıda oluşturulan gruplar */
+  /** Bu tarayıcıda oluşturulan gruplar ve başlatılan birebir sohbetler */
   groups: ChatThread[];
   /** Dosyalar'a kaydedilen (süresi dolmayacak) sohbet eklerinin kimlikleri */
   kept: string[];
@@ -95,7 +95,8 @@ export const useChat = create<State>()(
         }),
       removeQuickReply: (text) => set((s) => ({ quickReplies: s.quickReplies.filter((q) => q !== text) })),
       setPinned: (threadId, pinned) => set((s) => ({ pins: { ...s.pins, [threadId]: pinned } })),
-      addGroup: (t) => set((s) => ({ groups: [...s.groups, t] })),
+      // Aynı kimlik iki kez eklenmez (birebir sohbetin kimliği iki kişiden türer)
+      addGroup: (t) => set((s) => (s.groups.some((g) => g.id === t.id) ? s : { groups: [...s.groups, t] })),
     }),
     {
       name: "gunce-chat",

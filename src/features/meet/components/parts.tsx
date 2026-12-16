@@ -135,8 +135,8 @@ export function Tile({
         </div>
       }
 
-      {/* Üst rozetler */}
-      <div className="absolute top-2.5 left-2.5 flex gap-1.5">
+      {/* Üst rozetler (kamera görüntüsünün üstünde kalır) */}
+      <div className="absolute top-2.5 left-2.5 z-[2] flex gap-1.5">
         {p.hand && (
           <motion.span
             initial={{ scale: 0, rotate: -30 }}
@@ -158,8 +158,8 @@ export function Tile({
         )}
       </div>
 
-      {/* Ad etiketi */}
-      <div className="absolute inset-x-2.5 bottom-2.5 flex items-center gap-1.5">
+      {/* Ad etiketi (kamera görüntüsünün üstünde kalır) */}
+      <div className="absolute inset-x-2.5 bottom-2.5 z-[2] flex items-center gap-1.5">
         <span className="flex min-w-0 items-center gap-1.5 rounded-full bg-black/45 py-1 pr-2.5 pl-2 text-xs font-medium text-[var(--meet-ink)] backdrop-blur-md">
           {p.sid === hostSid && <Crown className="size-3.5 shrink-0 text-[var(--meet-speak)]" aria-label="Yönetici" />}
           <span className="truncate">{self ? `${first} (sen)` : compact ? first : p.name}</span>

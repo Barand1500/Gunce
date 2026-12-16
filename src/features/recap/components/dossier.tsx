@@ -1,17 +1,7 @@
 "use client";
 
-import {
-  AnimatePresence,
-  animate,
-  motion,
-  motionValue,
-  useMotionTemplate,
-  useMotionValue,
-  useReducedMotion,
-  useSpring,
-  useTransform,
-  type MotionValue,
-} from "motion/react";
+import { AnimatePresence, animate, motion, motionValue, useMotionTemplate, useMotionValue, useSpring, useTransform, type MotionValue } from "motion/react";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { Camera, Check, ChevronLeft, ChevronRight, Copy, Eraser, Highlighter, PenLine, Send, Trash2, Undo2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";

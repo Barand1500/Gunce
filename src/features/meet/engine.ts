@@ -292,6 +292,10 @@ class MeetEngine {
           reason,
           messages: this.counters.messages,
           reactions: this.counters.reactions,
+          lines: s.chat
+            .filter((l) => l.text.trim().length >= 3)
+            .slice(-4)
+            .map((l) => ({ name: l.name, text: l.text.trim().slice(0, 200) })),
         },
       });
     }

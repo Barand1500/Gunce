@@ -56,6 +56,12 @@ model User {
   banned     Boolean?  @default(false)
   banReason  String?   @db.VarChar(255)
   banExpires DateTime?
+
+  // İki adımlı giriş (e-posta kodu): açıldığı an; boşsa kapalı
+  twoFactorAt DateTime?
+  // Takvim aboneliği (.ics) bağlantı sürümü; boşsa kapalı
+  calFeed     Int?
+
   branchId String? @db.VarChar(36)
   branch   Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
 
@@ -359,4 +365,28 @@ model HandbookSignature {
   @@id([pageId, userId, epoch])
   @@index([userId])
   @@map("handbook_signature")
+}
+
+/// İzin dilekçesi. Yarım günler için gün sayısı yarım gün birimiyle tutulur (halfDays: 1 = yarım gün).
+/// Yıllık izin hakları setting tablosunda "leaveAllowances" anahtarında (kişi → yıllık gün).
+model LeaveRequest {
+  id           String    @id @db.VarChar(36)
+  userId       String    @db.VarChar(36)
+  kind         String    @db.VarChar(8)
+  start        String    @db.VarChar(10)
+  end          String    @db.VarChar(10)
+  part         String    @db.VarChar(4)
+  halfDays     Int
+  note         String?   @db.VarChar(300)
+  status       String    @db.VarChar(10)
+  decidedById  String?   @db.VarChar(36)
+  decidedAt    DateTime?
+  decisionNote String?   @db.VarChar(300)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([userId, start])
+  @@index([status])
+  @@index([start, end])
+  @@map("leave_request")
 }

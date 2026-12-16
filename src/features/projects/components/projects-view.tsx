@@ -2,7 +2,7 @@
 
 import { motion } from "motion/react";
 import { CheckCircle2, CircleDot, Plus } from "lucide-react";
-import { withProgress } from "../progress";
+import { partOf, projectHealth, projectProgress, withProgress } from "../progress";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -44,13 +44,38 @@ export function ProjectsView({ data }: { data: ProjectsData }) {
   const list = projects.filter((p) =>
     tab === "all" ? true : tab === "done" ? p.status === "DONE" : p.status !== "DONE",
   );
+  const healthOf = (p: (typeof projects)[number]) => projectHealth(p, projectProgress(p, allTasks, data.now), data.now);
+  const running = projects.filter((p) => p.status === "ACTIVE");
+  const behind = running.filter((p) => healthOf(p)?.kind === "behind").length;
+  const delivered = projects.filter((p) => p.status === "DONE").length;
 
   return (
     <div>
       <div className="flex flex-wrap items-center gap-3">
+        {/* Alt başlık seçili sekmeyi anlatır */}
         <p className="text-sm text-muted-foreground">
-          <span className="font-mono text-foreground">{projects.filter((p) => p.status === "ACTIVE").length}</span>{" "}
-          proje sürüyor
+          {tab === "done" ? (
+            <>
+              <span className="font-mono text-foreground">{delivered}</span> proje teslim edildi
+            </>
+          ) : tab === "all" ? (
+            <>
+              Toplam <span className="font-mono text-foreground">{projects.length}</span> proje ·{" "}
+              <span className="font-mono text-foreground">{running.length}</span> sürüyor ·{" "}
+              <span className="font-mono text-foreground">{delivered}</span> teslim edildi
+            </>
+          ) : (
+            <>
+              <span className="font-mono text-foreground">{running.length}</span> proje sürüyor
+              {behind > 0 && (
+                <span className="text-warning">
+                  {" "}
+                  · {behind}
+                  {partOf(behind)} geride
+                </span>
+              )}
+            </>
+          )}
         </p>
         <span className="hidden flex-1 sm:block" />
         {/* Sekmeler ve "Yeni proje" hep aynı satırda: mobilde düğme yuvarlak bir + olur */}
@@ -105,6 +130,7 @@ export function ProjectsView({ data }: { data: ProjectsData }) {
             users={users}
             now={data.now}
             index={i}
+            health={healthOf(p)}
             extra={
               <div className="relative mt-4 flex gap-4 text-xs text-muted-foreground">
                 <span className="flex items-center gap-1.5">

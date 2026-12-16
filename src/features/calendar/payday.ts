@@ -1,4 +1,4 @@
-import { holidayOn } from "./holidays";
+import { holidayOn, type Holiday } from "./holidays";
 import { ymd, weekdayIdx } from "./dates";
 
 /**
@@ -21,13 +21,19 @@ export function normalizePayday(v: unknown): Payday {
 }
 
 /** O ayın maaş günü ("YYYY-MM-DD"); hafta sonuna ya da resmî tatile denk gelirse önceki iş gününe çekilir. */
-export function paydayOf(p: Payday, year: number, month: number): string | null {
+export function paydayOf(
+  p: Payday,
+  year: number,
+  month: number,
+  /** Tatil araması (sunucudan gelen liste); verilmezse elle doğrulanmış liste */
+  on: (day: string) => Holiday | undefined = holidayOn,
+): string | null {
   if (!p.enabled) return null;
   const last = new Date(year, month + 1, 0).getDate();
   const d = new Date(year, month, p.day === "last" ? last : Math.min(p.day, last));
   for (let i = 0; i < 10; i++) {
     const key = ymd(d);
-    const h = holidayOn(key);
+    const h = on(key);
     if (weekdayIdx(d) < 5 && (!h || h.half)) return key;
     d.setDate(d.getDate() - 1);
   }
@@ -35,11 +41,11 @@ export function paydayOf(p: Payday, year: number, month: number): string | null 
 }
 
 /** Bugünden sonraki (ya da bugünkü) ilk maaş günü */
-export function nextPayday(p: Payday, today: string): string | null {
+export function nextPayday(p: Payday, today: string, on: (day: string) => Holiday | undefined = holidayOn): string | null {
   if (!p.enabled) return null;
   const [y, m] = today.split("-").map(Number);
   for (let i = 0; i < 3; i++) {
-    const key = paydayOf(p, y, m - 1 + i);
+    const key = paydayOf(p, y, m - 1 + i, on);
     if (key && key >= today) return key;
   }
   return null;

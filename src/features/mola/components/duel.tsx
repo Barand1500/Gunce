@@ -1,6 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { Bot, Flag, LogOut, RotateCcw, Send, Users, X } from "lucide-react";
 import { Confetti } from "@/components/motion/confetti";
 import { Avatar } from "@/components/ui/avatar";
@@ -213,6 +214,7 @@ function FriendSide({
   onGoto: (g: DuelGame) => void;
   onBot: () => void;
 }) {
+  const reduce = useReducedMotion();
   const st = hub.state;
   const match = st?.match ?? null;
 
@@ -328,8 +330,8 @@ function FriendSide({
               <Avatar name={inv.to.name} size="sm" />
               <motion.span
                 className="absolute -inset-1 rounded-full border-2 border-primary/50"
-                animate={{ scale: [1, 1.25], opacity: [0.8, 0] }}
-                transition={{ duration: 1.4, repeat: Infinity }}
+                animate={reduce ? { opacity: 0.6 } : { scale: [1, 1.25], opacity: [0.8, 0] }}
+                transition={reduce ? undefined : { duration: 1.4, repeat: Infinity }}
               />
             </span>
             <p className="min-w-0 flex-1 text-sm">
@@ -472,6 +474,7 @@ function StatusLine({
   win?: boolean;
   children?: React.ReactNode;
 }) {
+  const reduce = useReducedMotion();
   return (
     <div className="mt-4 flex min-h-10 flex-wrap items-center justify-center gap-3">
       <AnimatePresence mode="wait">
@@ -489,8 +492,8 @@ function StatusLine({
                 <motion.span
                   key={d}
                   className="size-1.5 rounded-full bg-muted-foreground"
-                  animate={{ y: [0, -4, 0] }}
-                  transition={{ duration: 0.6, repeat: Infinity, delay: d * 0.12 }}
+                  animate={reduce ? undefined : { y: [0, -4, 0] }}
+                  transition={reduce ? undefined : { duration: 0.6, repeat: Infinity, delay: d * 0.12 }}
                 />
               ))}
             </span>

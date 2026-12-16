@@ -1,7 +1,8 @@
 "use client";
 
 import { ArrowLeft, Lock, Plus, Users, X } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useMounted } from "@/components/brand/intro";

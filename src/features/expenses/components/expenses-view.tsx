@@ -23,7 +23,7 @@ import {
 } from "../actions";
 import { canDecide, canEditExpense, canUseCard } from "../rules";
 import { initSound, playPrint } from "../sound";
-import { formatTRY, isClosed, monthLabel, monthOf, shiftMonth, type ExpenseView } from "../types";
+import { counts, formatTRY, isClosed, monthLabel, monthOf, shiftMonth, type ExpenseView } from "../types";
 import { cardTone, HideMoney, LimitBar, Money } from "./bits";
 import { CardEditor } from "./card-editor";
 import { Envelope } from "./envelope";
@@ -485,21 +485,27 @@ export function ExpensesView({
     </section>
   );
 
-  const total = list
-    .filter((e) => e.status !== "REJECTED" && e.status !== "SUBMITTED")
-    .reduce((s, e) => s + e.amount, 0);
+  // Büyük tutar = zarfa giren (kartla + onaylanmış/ödenmiş); onay bekleyen ayrıca yazılır, geri çevrilen hiçbirine girmez
+  const total = list.filter(counts).reduce((s, e) => s + e.amount, 0);
+  const waitingSum = list.filter((e) => e.status === "SUBMITTED").reduce((s, e) => s + e.amount, 0);
   const listBlock = (
     <section aria-labelledby="fis-baslik" className="space-y-4">
       {/* Tek satır, boşluksuz: başlık + toplam, aradaki tüm yeri arama doldurur, süzgeçler eşit genişlikte.
           Sığmayınca süzgeçler alt satıra iner ve o satırı da kendileri doldurur (grow oranı aramada çok yüksek). */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5">
-        <div className="mr-1 flex shrink-0 items-baseline gap-3">
+        <div className="mr-1 flex max-w-full min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
           <h2 id="fis-baslik" className="font-display text-xl font-semibold tracking-tight">
             Fişler
           </h2>
-          {/* Süzgece uyan fişlerin toplamı: sonuçla birlikte değişir */}
-          <p className="flex items-baseline gap-1.5" aria-live="polite">
+          {/* Süzgece uyan fişlerin toplamı: sonuçla birlikte değişir. Sayılar dürüst: onaylı ayrı, bekleyen ayrı */}
+          <p className="flex flex-wrap items-baseline gap-x-1.5" aria-live="polite">
             <Money kurus={total} round className="font-display text-xl leading-none font-semibold tracking-tight" />
+            <span className="text-sm text-muted-foreground">onaylı</span>
+            {waitingSum > 0 && (
+              <span className="text-sm text-muted-foreground">
+                · <Money kurus={waitingSum} round className="font-medium text-foreground" /> bekliyor
+              </span>
+            )}
             <span className="text-sm text-muted-foreground">· {list.length} fiş</span>
           </p>
         </div>

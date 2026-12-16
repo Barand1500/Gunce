@@ -11,6 +11,8 @@ import { Aurora } from "@/components/motion/aurora";
 import { Field } from "@/components/ui/input";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { Mascot } from "@/features/tour/mascot";
+import { useCompanyName } from "@/hooks/use-company-name";
+import { useSettings } from "@/stores/settings";
 import { firstName } from "@/lib/format";
 import { TIME_ZONE } from "@/lib/utils";
 import { ease } from "@/theme/motion";
@@ -65,6 +67,8 @@ export function InviteView({ code, lookup }: { code: string; lookup: InviteLooku
 
 function Letter({ code, invite, now }: { code: string; invite: Invite; now: number }) {
   const router = useRouter();
+  const company = useCompanyName();
+  const branches = useSettings((s) => s.branches);
   const [stage, setStage] = useState<Stage>("sealed");
   const [name, setName] = useState(invite.name);
   const [password, setPassword] = useState("");
@@ -97,7 +101,7 @@ function Letter({ code, invite, now }: { code: string; invite: Invite; now: numb
       setState("success");
       setPassword("");
       rememberEmail(invite.email);
-      setWelcomePerson({ name: name.trim().replace(/\s+/g, " "), title: invite.title, branch: branchName(invite.branch) });
+      setWelcomePerson({ name: name.trim().replace(/\s+/g, " "), title: invite.title, branch: branchName(invite.branch, branches) });
       setTimeout(() => setTorn(true), 350);
       setTimeout(() => setDone(true), 1000);
       setTimeout(() => router.push("/hosgeldin"), 2700);
@@ -176,10 +180,10 @@ function Letter({ code, invite, now }: { code: string; invite: Invite; now: numb
               <div className="flex items-start justify-between gap-4">
                 <div className="flex items-center gap-2">
                   <GunceMark size={22} />
-                  <span className="font-mono text-[10px] tracking-[0.25em] uppercase opacity-60">GÜZEL Teknoloji</span>
+                  {company && <span className="text-xs opacity-60">{company}</span>}
                 </div>
                 <p className="text-right font-serif text-sm italic opacity-70">
-                  {branchName(invite.branch)}, {date}
+                  {branchName(invite.branch, branches)}, {date}
                 </p>
               </div>
 
@@ -187,7 +191,7 @@ function Letter({ code, invite, now }: { code: string; invite: Invite; now: numb
               <div className="mt-4 space-y-3 font-serif text-[1.08rem] leading-relaxed">
                 <p>
                   {invite.by} seni <b className="font-semibold not-italic">Günce</b>’ye davet etti.{" "}
-                  {branchName(invite.branch)} ekibinde <b className="font-semibold">{invite.title}</b> olarak yerin hazır.
+                  {branchName(invite.branch, branches)} ekibinde <b className="font-semibold">{invite.title}</b> olarak yerin hazır.
                 </p>
                 <p className="opacity-80">
                   Burada her gün küçük bir iz bırakıyoruz: raporlar, görevler, toplantılar… arada bir de çay.

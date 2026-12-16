@@ -159,7 +159,7 @@ export type DailyReport = {
   reactions: number;
 };
 
-export type NotificationType = "COMMENT" | "APPROVED" | "CHANGES" | "TASK" | "REMINDER" | "THANKS" | "SECURITY" | "REQUEST" | "CALENDAR" | "EXPENSE" | "HANDBOOK";
+export type NotificationType = "COMMENT" | "APPROVED" | "CHANGES" | "TASK" | "REMINDER" | "THANKS" | "SECURITY" | "REQUEST" | "CALENDAR" | "EXPENSE" | "HANDBOOK" | "LEAVE";
 export type Notification = {
   id: string;
   type: NotificationType;
@@ -197,7 +197,8 @@ export type ScreenKey =
   | "masam"
   | "takvim"
   | "harcamalar"
-  | "elkitabi";
+  | "elkitabi"
+  | "izinler";
 export type PresenceStatus = "ONLINE" | "IDLE" | "OFFLINE";
 export type Presence = {
   userId: string;
@@ -248,6 +249,8 @@ export type ScheduleBlock = {
   start: string;
   end: string;
   projectId?: string;
+  /** Bloğu kişinin kendisi değil de patron/müdür eklediyse onun kimliği ("Emre ekledi") */
+  addedBy?: string;
 };
 
 /* ─── Dosyalar ───────────────────────────────────────────── */

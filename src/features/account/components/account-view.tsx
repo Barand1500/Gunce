@@ -19,8 +19,8 @@ import { greeting, todayParts } from "@/lib/utils";
 import type { User } from "@/server/types";
 import { useSettings } from "@/stores/settings";
 import { useWorkspace } from "@/stores/workspace";
-import { saveProfile, type MySession } from "../actions";
-import { BRANCH_CITY, formatPhone, joinedAt, tenurePhrase } from "../data";
+import { saveProfile, type MySession, type TwoFactorState } from "../actions";
+import { formatPhone, joinedAt, tenurePhrase } from "../data";
 import { useAccount, type Identity } from "../store";
 import { downloadVcard } from "../vcard";
 import { CountUp } from "./count-up";
@@ -44,9 +44,10 @@ type Props = {
   sessions: MySession[];
   lastLogin: string;
   pwChangedAt: string;
+  twoFactor: TwoFactorState;
 };
 
-export function AccountView({ user, now, trail, sessions, lastLogin, pwChangedAt }: Props) {
+export function AccountView({ user, now, trail, sessions, lastLogin, pwChangedAt, twoFactor }: Props) {
   // Kişisel kayıtlar sayfa açıldıktan sonra okunur (hidrasyon uyuşmazlığı olmasın)
   useEffect(() => {
     void useAccount.persist.rehydrate();
@@ -70,9 +71,10 @@ export function AccountView({ user, now, trail, sessions, lastLogin, pwChangedAt
     { valid: (v) => v.name.trim().length > 1 && (!v.phone || /^05\d{9}$/.test(v.phone)) },
   );
 
-  const company = useSettings((s) => s.company.name) || "GÜZEL Teknoloji";
+  const company = useSettings((s) => s.company.name).trim();
   const [picking, setPicking] = useState(false);
-  const city = BRANCH_CITY[user.branchId] ?? "—";
+  // Şube adı Ayarlar › Şubeler'den (koda gömülü şube adı yok)
+  const city = useSettings((s) => s.branches.find((b) => b.id === user.branchId)?.name) ?? "—";
   const name = value.name.trim() || user.name;
   const tenure = tenurePhrase(user.id, now);
   const since = joinedAt(user.id).slice(0, 4);
@@ -171,6 +173,8 @@ export function AccountView({ user, now, trail, sessions, lastLogin, pwChangedAt
         sessions={sessions}
         lastLogin={lastLogin}
         pwChangedAt={pwChangedAt}
+        twoFactor={twoFactor}
+        fullName={user.name}
       />
 
       <Farewell name={firstName(name)} email={user.email} now={now} />

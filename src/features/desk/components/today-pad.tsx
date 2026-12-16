@@ -13,8 +13,9 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { CalendarDays, ChevronDown, Clock3, CornerDownLeft, ListChecks, MoreHorizontal, Pencil, Plus, SunMedium, Trash2, Undo2 } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
+import { ArrowRight, CalendarDays, ChevronDown, Clock3, CornerDownLeft, ListChecks, MoreHorizontal, Pencil, Plus, SunMedium, Trash2, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Floating } from "@/components/ui/floating";
 import { Mascot } from "@/features/tour/mascot";
@@ -62,6 +63,7 @@ export function TodayPad({
   const todos = useDesk((s) => s.todos);
   const updateTodo = useDesk((s) => s.updateTodo);
   const clearDone = useDesk((s) => s.clearDone);
+  const toast = useWorkspace((s) => s.toast);
   const [tab, setTab] = useState<TabId>("today");
   const [dragId, setDragId] = useState<string | null>(null);
   const [showDone, setShowDone] = useState(false);
@@ -82,8 +84,11 @@ export function TodayPad({
   const todayOpen = inTab("today").length;
   const prevOpen = useRef(todayOpen);
   const [stampNow, setStampNow] = useState(false);
+  // Yarına taşıyınca sayfa boşalır ama iş bitmedi: mühür vurulmaz
+  const carried = useRef(false);
   useEffect(() => {
-    if (prevOpen.current > 0 && todayOpen === 0) setStampNow(true);
+    if (prevOpen.current > 0 && todayOpen === 0 && !carried.current) setStampNow(true);
+    carried.current = false;
     prevOpen.current = todayOpen;
   }, [todayOpen]);
 
@@ -128,6 +133,22 @@ export function TodayPad({
   const pulse = (id: TabId) => {
     setFlash(id);
     setTimeout(() => setFlash((f) => (f === id ? null : f)), 1200);
+  };
+
+  /** Bugün sekmesinde kalan her şeyi (gecikmişler dahil) yarının sonuna taşır; Geri al eski günlerine döndürür */
+  const carryAll = () => {
+    const moving = inTab("today");
+    if (!moving.length) return;
+    carried.current = true;
+    const before = moving.map((t) => ({ id: t.id, due: t.due, order: t.order, remindedAt: t.remindedAt }));
+    const tail = inTab("tomorrow");
+    let order = tail.length ? tail[tail.length - 1].order + 1 : 0;
+    for (const t of moving) updateTodo(t.id, { due: addDays(today, 1), remindedAt: undefined, order: order++ });
+    pulse("tomorrow");
+    toast(`${moving.length} iş yarının sayfasına geçti`, "success", {
+      label: "Geri al",
+      run: () => before.forEach(({ id, ...prev }) => updateTodo(id, prev)),
+    });
   };
 
   const dragging = dragId ? todos.find((t) => t.id === dragId) : null;
@@ -195,6 +216,19 @@ export function TodayPad({
                 ))}
               </AnimatePresence>
             </ul>
+            {tab === "today" && items.length > 0 && !dragId && (
+              <div className="flex h-10 items-center justify-end">
+                <button
+                  type="button"
+                  onClick={carryAll}
+                  title="Bugün bitmeyen işlerin hepsi (gecikmişler dahil) yarının sayfasına geçer"
+                  className="group/carry flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-paper-ink/55 transition-colors hover:bg-paper-line/60 hover:text-paper-ink"
+                >
+                  Bitmeyenleri yarına taşı
+                  <ArrowRight className="size-3.5 transition-transform group-hover/carry:translate-x-0.5" />
+                </button>
+              </div>
+            )}
             {items.length === 0 &&
               (tab === "today" && doneToday > 0 ? (
                 <DoneStamp animate={stampNow} />

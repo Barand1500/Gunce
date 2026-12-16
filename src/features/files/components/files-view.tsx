@@ -18,7 +18,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { fileBadge, fileCategory, FileTypeIcon } from "@/components/ui/file-icon";
+import { fileBadge, fileCategory, fileTypeOf, FileTypeIcon } from "@/components/ui/file-icon";
 import { GlassFolder, type ArtPreset, type FolderFile } from "@/components/ui/glass-folder";
 import { Select, type SelectOption } from "@/components/ui/select";
 import { Sheet } from "@/components/ui/sheet";
@@ -284,13 +284,17 @@ export function FilesView({ data }: { data: FilesData }) {
             const own = files.filter((f) => locationOf(f) === fo.key);
             const latest = own.slice(0, 6).reverse();
             const folderFiles: FolderFile[] = latest.length
-              ? latest.map((f) => ({
-                  id: f.id,
-                  name: f.name,
-                  meta: f.kind === "FILE" ? `${fileBadge(f.name)} · ${formatBytes(f.size)}` : formatBytes(f.size),
-                  image: f.kind === "IMAGE" ? f.url : undefined,
-                  art: f.url ? undefined : f.kind === "VIDEO" ? "gunbatimi" : f.kind === "IMAGE" ? fo.art : undefined,
-                }))
+              ? latest.map((f) => {
+                  // Tür adından da okunur: .png asla video çizilmez
+                  const t = fileTypeOf(f.name, f.kind);
+                  return {
+                    id: f.id,
+                    name: f.name,
+                    meta: t === "image" || t === "video" ? formatBytes(f.size) : `${fileBadge(f.name)} · ${formatBytes(f.size)}`,
+                    image: t === "image" ? f.url : undefined,
+                    art: f.url ? undefined : t === "video" ? "gunbatimi" : t === "image" ? fo.art : undefined,
+                  };
+                })
               : [{ id: EMPTY_SHEET, name: "Henüz dosya yok", meta: "Dokun, yükle" }];
             return (
               <div key={fo.key} className="flex shrink-0 snap-center flex-col items-center">
@@ -302,7 +306,7 @@ export function FilesView({ data }: { data: FilesData }) {
                   width={desktop ? 300 : 270}
                   appearDelay={Math.min(i, 6) * 120}
                   files={folderFiles}
-                  labelPlacement={i % 2 ? "top-left" : "bottom-left"}
+                  labelPlacement="bottom-left"
                   onFileSelect={(f) => (f.id === EMPTY_SHEET ? pickInto(fo.key) : f.id && setOpenId(f.id))}
                   onAddClick={() => pickInto(fo.key)}
                 />
@@ -363,7 +367,7 @@ export function FilesView({ data }: { data: FilesData }) {
 
         <Card className="mt-4 overflow-hidden">
           {/* Tablo başlığı (masaüstü) */}
-          <div className="hidden grid-cols-[2rem_minmax(0,2.4fr)_minmax(0,1.2fr)_minmax(0,1.2fr)_6rem_7rem] items-center gap-4 border-b border-border px-5 py-3 font-mono text-[10px] tracking-[0.18em] text-muted-foreground uppercase lg:grid">
+          <div className="hidden grid-cols-[2rem_minmax(0,2.4fr)_minmax(0,1.2fr)_minmax(0,1.2fr)_6rem_7rem] items-center gap-4 border-b border-border px-5 py-3 text-xs font-medium text-muted-foreground lg:grid">
             <Checkbox
               checked={allShownSelected}
               onChange={() => setSelected(allShownSelected ? new Set() : new Set(shown.map((f) => f.id)))}

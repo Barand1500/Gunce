@@ -14,15 +14,11 @@ import { RecapDossier } from "./dossier";
 
 const STEPS = ["Görevler sayılıyor…", "Raporlar okunuyor…", "Yıldızlar seçiliyor…", "Konfeti hazırlanıyor…"];
 
-/** Sabit konumlu parıltılar (render sırasında rastgele yok) */
+/** Sabit konumlu parıltılar (render sırasında rastgele yok). Yalnızca opacity ile, CSS'te yanıp söner. */
 const SPARKS = [
-  { x: "8%", y: "22%", s: 10, d: 0 },
   { x: "22%", y: "74%", s: 7, d: 0.8 },
-  { x: "41%", y: "16%", s: 9, d: 1.6 },
-  { x: "58%", y: "80%", s: 6, d: 0.4 },
-  { x: "71%", y: "26%", s: 8, d: 1.2 },
-  { x: "88%", y: "68%", s: 11, d: 2 },
-  { x: "95%", y: "18%", s: 6, d: 0.6 },
+  { x: "58%", y: "80%", s: 6, d: 2.2 },
+  { x: "88%", y: "68%", s: 10, d: 1.4 },
 ];
 
 /**
@@ -99,16 +95,14 @@ export function RecapCard({ data }: { data: DashboardData }) {
         </div>
         <div aria-hidden className="absolute -top-16 -right-10 -z-10 size-56 rounded-full bg-white/10 blur-2xl" />
         {SPARKS.map((s, i) => (
-          <motion.span
+          <span
             key={i}
             aria-hidden
-            className="pointer-events-none absolute -z-10 text-white/70"
-            style={{ left: s.x, top: s.y, fontSize: s.s }}
-            animate={{ opacity: [0, 1, 0], scale: [0.4, 1, 0.4], rotate: [0, 90, 180] }}
-            transition={{ duration: 2.6, delay: s.d, repeat: Infinity, ease: "easeInOut" }}
+            className="pointer-events-none absolute -z-10 animate-[twinkle_3.2s_ease-in-out_infinite] text-white/70 motion-reduce:animate-none"
+            style={{ left: s.x, top: s.y, fontSize: s.s, animationDelay: `${s.d}s` }}
           >
             ✦
-          </motion.span>
+          </span>
         ))}
 
         <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:gap-6 sm:p-6">

@@ -18,6 +18,7 @@ import {
   ShieldAlert,
   Wallet,
   BookOpen,
+  TreePalm,
   X,
 } from "lucide-react";
 import Link from "next/link";
@@ -47,6 +48,7 @@ const ICON = {
   CALENDAR: CalendarDays,
   EXPENSE: Wallet,
   HANDBOOK: BookOpen,
+  LEAVE: TreePalm,
 };
 const TONE = {
   COMMENT: "bg-info/12 text-info",
@@ -60,6 +62,7 @@ const TONE = {
   CALENDAR: "bg-chart-1/14 text-chart-1",
   EXPENSE: "bg-chart-4/14 text-chart-4",
   HANDBOOK: "bg-chart-2/14 text-chart-2",
+  LEAVE: "bg-chart-5/14 text-chart-5",
 };
 
 /** Sunucu bildirimleri + bakan kişiye gelen teşekkür notları */

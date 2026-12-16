@@ -32,9 +32,11 @@ function Agenda({
   data,
   span,
   editable,
+  nameOf,
   onSelect,
   onCreate,
 }: {
+  nameOf: (id: string) => string;
   blocks: ScheduleBlock[];
   now: string;
   data: ScheduleData;
@@ -101,6 +103,7 @@ function Agenda({
             {(e - s) * HOUR_PX > 44 && (
               <p className="flex items-center gap-1.5 truncate text-[11px] text-muted-foreground">
                 {formatTime(b.start)}–{formatTime(b.end)}
+                {b.addedBy && b.addedBy !== b.userId && <span>· {firstName(nameOf(b.addedBy))} ekledi</span>}
                 {p && (
                   <>
                     <ColorDot color={p.color} custom={p.customColor} className="size-1.5" /> {p.name}
@@ -122,7 +125,9 @@ function Agenda({
 
 export function ScheduleView({ data }: { data: ScheduleData }) {
   const now = useNow(data.now);
-  const { viewer } = useShell();
+  const { viewer, users: people } = useShell();
+  /** Rehberden ad (çalışan satırında yalnızca kendisi var; bloğu ekleyen müdür de bulunsun) */
+  const nameOf = (id: string) => people.find((u) => u.id === id)?.name ?? data.users.find((u) => u.id === id)?.name ?? "";
   const baseWork = useSettings((s) => s.work);
   // Bugünün mesaisi: güne özel saat varsa o (ör. Cumartesi 09:00–15:00)
   const todayHours = hoursFor(baseWork, weekdayOf(now));
@@ -174,6 +179,7 @@ export function ScheduleView({ data }: { data: ScheduleData }) {
       start: hhmm(clockHours(b.start)),
       end: hhmm(clockHours(b.end)),
       projectId: b.projectId,
+      addedBy: b.addedBy,
     });
   };
   const save = (d: BlockDraft) => {
@@ -191,7 +197,13 @@ export function ScheduleView({ data }: { data: ScheduleData }) {
       const stamp = Date.now();
       plan.add(
         now,
-        d.userIds.map((userId, i) => ({ id: `pl-${stamp}-${i}`, userId, ...patch })),
+        // Başkasının gününe eklenen blok "X ekledi" diye işaretlenir
+        d.userIds.map((userId, i) => ({
+          id: `pl-${stamp}-${i}`,
+          userId,
+          ...patch,
+          ...(userId !== viewer.id ? { addedBy: viewer.id } : {}),
+        })),
       );
       toast(
         d.userIds.length > 1
@@ -334,6 +346,7 @@ export function ScheduleView({ data }: { data: ScheduleData }) {
               hourWidth={zoom}
               span={span}
               canEdit={canEdit}
+              nameOf={nameOf}
               onSelect={select}
               onCreate={create}
               onChange={moved}
@@ -376,6 +389,7 @@ export function ScheduleView({ data }: { data: ScheduleData }) {
                   data={data}
                   span={span}
                   editable={!!person && canEdit(person)}
+                  nameOf={nameOf}
                   onSelect={select}
                   onCreate={(h) => person && create(person, h)}
                 />
@@ -395,6 +409,8 @@ export function ScheduleView({ data }: { data: ScheduleData }) {
         blocks={all}
         work={work}
         manager={manager}
+        nameOf={nameOf}
+        viewerId={viewer.id}
       />
 
       {/* Salt okunur ayrıntı (düzenleme yetkisi olmayan satırlar) */}
@@ -414,6 +430,9 @@ export function ScheduleView({ data }: { data: ScheduleData }) {
                   {formatTime(opened.start)} – {formatTime(opened.end)} ·{" "}
                   {formatDuration(Date.parse(opened.end) - Date.parse(opened.start))}
                 </p>
+                {opened.addedBy && opened.addedBy !== opened.userId && (
+                  <p className="mt-1 text-xs text-muted-foreground">{nameOf(opened.addedBy)} ekledi</p>
+                )}
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3 text-sm">

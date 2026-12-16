@@ -144,7 +144,7 @@ export async function securityNotifications(userId: string): Promise<Notificatio
     return rows.map((n) => ({
       id: n.id,
       // Sunucu bildirimleri: güvenlik uyarıları ve ekipten gelen istekler (ör. e-posta değişikliği)
-      type: n.type === "REQUEST" ? ("REQUEST" as const) : n.type === "CALENDAR" ? ("CALENDAR" as const) : n.type === "EXPENSE" ? ("EXPENSE" as const) : n.type === "HANDBOOK" ? ("HANDBOOK" as const) : ("SECURITY" as const),
+      type: n.type === "REQUEST" ? ("REQUEST" as const) : n.type === "CALENDAR" ? ("CALENDAR" as const) : n.type === "EXPENSE" ? ("EXPENSE" as const) : n.type === "HANDBOOK" ? ("HANDBOOK" as const) : n.type === "LEAVE" ? ("LEAVE" as const) : ("SECURITY" as const),
       title: n.title,
       body: n.body,
       href: n.href,
@@ -153,5 +153,25 @@ export async function securityNotifications(userId: string): Promise<Notificatio
     }));
   } catch {
     return [];
+  }
+}
+
+/**
+ * Kişinin kendi hesabındaki güvenlik değişikliği (ör. iki adımlı giriş açıldı/kapandı) için bildirim.
+ * Sen değilsen fark et diye: tüm cihazlarında görünür. Hata olursa işlemi bozmaz.
+ */
+export async function securityNotice(userId: string, title: string, body: string, href = "/hesabim") {
+  try {
+    const at = new Date();
+    const row = { id: randomUUID(), userId, type: "SECURITY", title, body, href, createdAt: at };
+    if (isDemo) {
+      const list = demo().notifications;
+      list.unshift(row);
+      if (list.length > 300) list.length = 300;
+      return;
+    }
+    await db().notification.create({ data: row });
+  } catch (e) {
+    console.warn("[Günce] güvenlik bildirimi yazılamadı", e);
   }
 }

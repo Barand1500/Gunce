@@ -125,6 +125,61 @@ export function withProgress<P extends Pick<Project, "id" | "status" | "mileston
   return { ...p, progress: pr.percent, taskTotal: pr.total, taskDone: pr.done };
 }
 
+/* ─── Sağlık: "Yolunda / Geride" ─────────────────────────── */
+
+/**
+ * Sürüyor durumundaki projenin gidişatı. Sakin bir ipucu, alarm değil:
+ *  • Geride: teslim tarihi geçti · ya da tarihi geçmiş bitmemiş bir aşama var ·
+ *    ya da geçen süre biten işin 20 puan önünde (ör. sürenin %60'ı geçti, işlerin %35'i bitti).
+ *  • Yolunda: diğer her durum.
+ * Görevi olmayan, planlama/beklemedeki ya da teslim edilmiş projede etiket yoktur (null).
+ */
+export type Health = { kind: "ok" | "behind"; label: string; reason: string };
+
+export const HEALTH_RULE =
+  "Teslim tarihi ya da bir aşamanın tarihi geçtiyse veya geçen süre biten işin 20 puan önündeyse “Geride” sayılır.";
+
+export function projectHealth(
+  p: Pick<Project, "status" | "startDate" | "dueDate">,
+  pr: Pick<ProjectProgress, "percent" | "total" | "milestones">,
+  now: string,
+): Health | null {
+  if (p.status !== "ACTIVE" || pr.total === 0 || pr.percent === null) return null;
+  const t = Date.parse(now);
+  const start = Date.parse(p.startDate);
+  const due = Date.parse(p.dueDate);
+  if (t > due) {
+    const late = Math.ceil((t - due) / 86_400_000);
+    return { kind: "behind", label: "Geride", reason: `Teslim tarihi ${late} gün geçti, işlerin %${pr.percent}'${pctSuffix(pr.percent)} bitti.` };
+  }
+  const late = pr.milestones.find((m) => m.state === "overdue");
+  if (late)
+    return { kind: "behind", label: "Geride", reason: `“${late.milestone.title}” aşamasının tarihi geçti, ${late.openCount || "bazı"} görevi açık.` };
+  const elapsed = due > start ? Math.round(Math.min(1, Math.max(0, (t - start) / (due - start))) * 100) : 0;
+  if (elapsed - pr.percent > 20)
+    return { kind: "behind", label: "Geride", reason: `Sürenin %${elapsed}'${pctSuffix(elapsed)} geçti, işlerin %${pr.percent}'${pctSuffix(pr.percent)} bitti.` };
+  return { kind: "ok", label: "Yolunda", reason: `Sürenin %${elapsed}'${pctSuffix(elapsed)} geçti, işlerin %${pr.percent}'${pctSuffix(pr.percent)} bitti.` };
+}
+
+/**
+ * Riskli aşama: bitmemiş, açık görevi olan ve tarihi geçmiş ya da 3 gün içinde dolacak aşama.
+ * Proje sayfasında kahraman kartın altında tek satırlık uyarı olur.
+ */
+export function stageRisk(pr: ProjectProgress, now: string): { mp: MilestoneProgress; days: number } | null {
+  const t = Date.parse(now);
+  for (const mp of pr.milestones) {
+    if (mp.completed || mp.openCount === 0) continue;
+    const days = Math.ceil((Date.parse(mp.milestone.dueDate) - t) / 86_400_000);
+    if (days <= 3) return { mp, days };
+  }
+  return null;
+}
+
+/** "%60'ı", "%35'i", "%100'ü" için ek (yüzde sayısı okunuşuyla: altmış-ı, otuz beş-i) */
+function pctSuffix(n: number) {
+  return partOf(n).slice(1);
+}
+
 /** "34 görevden 23'ü bitti" — Türkçe ekle (23'ü, 30'u, 6'sı, 20'si…) */
 export function doneSentence(done: number, total: number) {
   return `${total} görevden ${done}${partOf(done)} bitti`;

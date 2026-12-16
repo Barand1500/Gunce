@@ -1,6 +1,7 @@
 "use client";
 
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { cn } from "@/lib/utils";
 
 /** Hücre yüksekliği (em). Büyük puntolarda glifin komşu hücreye taşmaması için 1'den büyük. */

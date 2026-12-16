@@ -16,6 +16,8 @@ export type Summary = {
   reason: "left" | "ended" | "kicked";
   messages: number;
   reactions: number;
+  /** Toplantı sohbetinin son satırları (karar mühürlerken tek dokunuşla alınır) */
+  lines: { name: string; text: string }[];
 };
 export type PeerStats = { rtt?: number; loss?: number; bytes: number; quality: Quality };
 export type Devices = { mics: MediaDeviceInfo[]; cams: MediaDeviceInfo[]; speakers: MediaDeviceInfo[] };

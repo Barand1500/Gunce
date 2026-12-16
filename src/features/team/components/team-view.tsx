@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUpRight, Flame, Footprints, Sparkles, UserPlus, Users } from "lucide-react";
+import { ArrowUpRight, Flame, Footprints, Search, Sparkles, UserPlus, Users, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -9,6 +9,9 @@ import { useShell } from "@/components/shell/shell-context";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { useWorkspace } from "@/stores/workspace";
+import { useSettings } from "@/stores/settings";
+import { Select } from "@/components/ui/select";
+import { foldTr } from "@/features/handbook/types";
 import { InviteSent } from "@/features/auth/components/invite-sent";
 import { createInvite } from "@/features/auth/actions";
 import { emptyDays } from "../empty-heat";
@@ -48,14 +51,36 @@ export function TeamView({ data }: { data: TeamData }) {
   const addMember = useWorkspace((s) => s.addMember);
   const toast = useWorkspace((s) => s.toast);
   const canManage = viewer.role !== "EMPLOYEE";
+  const knownBranches = useSettings((s) => s.branches);
+  const [q, setQ] = useState("");
+  const [branch, setBranch] = useState("");
 
   // Sunucudaki ekip + bu tarayıcıda eklenenler (düzenlemeler uygulanmış, çıkarılanlar hariç)
-  const members = [
+  const everyone = [
     ...data.members,
     ...added.map((u) => ({ user: u, stats: true, days: emptyDays(data.now, 84), streak: 0, total: 0, isNew: true })),
   ]
     .filter((m) => !removed.includes(m.user.id))
     .map((m) => ({ ...m, user: { ...m.user, ...patches[m.user.id] } }));
+
+  // Şube süzgeci: yalnızca listede gerçekten bulunan şubeler (adları Ayarlar'dan); tek şube varsa süzgeç yok
+  const branchIds = [...new Set(everyone.map((m) => m.user.branchId).filter(Boolean))];
+  // Sıra: önce bakanın kendi şubesi, sonra alfabetik
+  const branches = branchIds
+    .map((id) => {
+      const k = knownBranches.find((b) => b.id === id);
+      return { id, name: k?.name ?? "Şube", icon: k?.icon };
+    })
+    .sort((a, b) =>
+      a.id === viewer.branchId ? -1 : b.id === viewer.branchId ? 1 : a.name.localeCompare(b.name, "tr"),
+    );
+  const activeBranch = branchIds.includes(branch) ? branch : "";
+  // Özet çipleri seçili şubeyi sayar; arama yalnızca kartları süzer
+  const members = activeBranch ? everyone.filter((m) => m.user.branchId === activeBranch) : everyone;
+  const needle = foldTr(q.trim());
+  const shown = needle
+    ? members.filter((m) => foldTr(`${m.user.name} ${m.user.title}`).includes(needle))
+    : members;
 
   const online = data.presence.filter(
     (p) => p.status !== "OFFLINE" && members.some((m) => m.user.id === p.userId),
@@ -91,11 +116,11 @@ export function TeamView({ data }: { data: TeamData }) {
     );
     router.push(`/ekip/${id}`);
   };
-  const takenEmails = members.map((m) => m.user.email.toLocaleLowerCase("tr"));
+  const takenEmails = everyone.map((m) => m.user.email.toLocaleLowerCase("tr"));
 
   return (
-    <div className="space-y-5">
-      {/* Araç satırı: ekip özeti */}
+    <div className="space-y-4">
+      {/* Üst satır: ekip özeti + kişi ekle · alt satır: arama ve şube (sonuçların hemen üstünde) */}
       <div className="flex flex-wrap items-center gap-2">
         <Chip icon={Users}>
           <b className="font-semibold text-foreground">{members.length}</b> kişi ·{" "}
@@ -111,17 +136,69 @@ export function TeamView({ data }: { data: TeamData }) {
             En uzun seri: <b className="font-semibold">{top.user.name.split(" ")[0]}</b> · {top.streak} gün
           </Chip>
         )}
-        <Legend className="ml-auto hidden sm:flex" />
         {canManage && (
-          <Button size="sm" onClick={() => setAdding(true)} className="ml-auto rounded-full sm:ml-0">
+          <Button size="sm" onClick={() => setAdding(true)} className="ml-auto rounded-full">
             <UserPlus className="size-4" />
             Kişi ekle
           </Button>
         )}
       </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="relative flex h-9 min-w-[13rem] grow basis-56 items-center sm:max-w-md">
+          <Search className="pointer-events-none absolute left-3.5 size-4 text-muted-foreground" />
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Ad ya da unvan ara…"
+            aria-label="Ekipte ara"
+            className="h-9 w-full rounded-full border border-border bg-card pr-9 pl-10 text-sm outline-none focus:ring-2 focus:ring-ring/40"
+          />
+          {q && (
+            <button
+              type="button"
+              aria-label="Aramayı temizle"
+              onClick={() => setQ("")}
+              className="absolute right-1.5 grid size-7 place-items-center rounded-full text-muted-foreground hover:bg-muted"
+            >
+              <X className="size-4" />
+            </button>
+          )}
+        </label>
+        {branches.length > 1 &&
+          (branches.length <= 4 ? (
+            <div role="radiogroup" aria-label="Şube" className="flex h-9 max-w-full items-center gap-0.5 overflow-x-auto rounded-full border border-border bg-card p-0.5">
+              {[{ id: "", name: "Tüm şubeler", icon: undefined as string | undefined }, ...branches].map((b) => (
+                <button
+                  key={b.id || "all"}
+                  type="button"
+                  role="radio"
+                  aria-checked={activeBranch === b.id}
+                  onClick={() => setBranch(b.id)}
+                  className={cn(
+                    "flex h-full shrink-0 items-center gap-1.5 rounded-full px-3 text-xs whitespace-nowrap transition-colors",
+                    activeBranch === b.id
+                      ? "bg-foreground font-medium text-background"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {b.icon && <span aria-hidden>{b.icon}</span>}
+                  {b.name}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <Select
+              value={activeBranch}
+              onChange={setBranch}
+              label="Şube"
+              className="min-w-44"
+              options={[{ value: "", label: "Tüm şubeler" }, ...branches.map((b) => ({ value: b.id, label: `${b.icon ?? ""} ${b.name}`.trim() }))]}
+            />
+          ))}
+      </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {members.map((m, i) => {
+        {shown.map((m, i) => {
           const p = data.presence.find((x) => x.userId === m.user.id);
           const month = thisMonth(m.days);
           const recent = m.days.reduce((a, d) => a + d.count, 0);
@@ -130,7 +207,7 @@ export function TeamView({ data }: { data: TeamData }) {
               key={m.user.id}
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.05 }}
+              transition={{ delay: Math.min(i, 8) * 0.05 }}
             >
               <Link href={`/ekip/${m.user.id}`} className="group block h-full">
                 <Card className="flex h-full flex-col p-5 transition-[transform,box-shadow] duration-300 group-hover:-translate-y-1 group-hover:shadow-[0_20px_40px_-18px_rgb(var(--shadow-color)/0.35)]">
@@ -176,7 +253,7 @@ export function TeamView({ data }: { data: TeamData }) {
                   {m.stats ? (
                     <>
                       {/* Kısa özet */}
-                      <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+                      <div className="mt-4 grid grid-cols-3 border-y border-border/70 py-2.5 text-center">
                         <Mini value={month} label="bu ay" />
                         <Mini value={recent} label="12 hafta" />
                         <Mini value={`${m.streak}g`} label="seri" />
@@ -202,7 +279,21 @@ export function TeamView({ data }: { data: TeamData }) {
           );
         })}
       </div>
-      {!data.teamStats && (
+      {!shown.length && (
+        <div className="py-12 text-center">
+          <p className="text-sm text-muted-foreground">
+            {needle ? <>“{q.trim()}” ile eşleşen kimse yok.</> : "Bu şubede henüz kimse yok."}
+          </p>
+          {needle && (
+            <button type="button" onClick={() => setQ("")} className="mt-2 text-sm font-medium text-primary hover:underline">
+              Aramayı temizle
+            </button>
+          )}
+        </div>
+      )}
+      {data.teamStats ? (
+        shown.some((m) => m.stats) && <Legend className="justify-end" />
+      ) : (
         <p className="text-center text-xs text-muted-foreground">İz haritaları yalnızca kendi kartında görünür.</p>
       )}
 
@@ -253,7 +344,7 @@ function Chip({ icon: Icon, accent, children }: { icon: typeof Users; accent?: b
 
 function Mini({ value, label }: { value: number | string; label: string }) {
   return (
-    <div className="rounded-xl bg-muted/60 py-2">
+    <div className="not-first:border-l not-first:border-border/70">
       <p className="font-display text-lg leading-none font-semibold">{value}</p>
       <p className="mt-1 text-[10px] text-muted-foreground">{label}</p>
     </div>

@@ -63,12 +63,39 @@ export function useThreads(data: ChatData) {
   }, [data, sent, readAt, pins, groups, viewOnly]);
 }
 
-/** "çevrimiçi · Görevler ekranında" / "son görülme 2 saat önce" */
-export function statusLine(p: Presence | undefined, now: string) {
+/* ─── Birebir sohbet başlatma ───────────────────────────── */
+
+/** Bu tarayıcıda açılan birebir sohbetin kimliği: kişilerin sırasından bağımsız, sabit */
+export const localDmId = (a: string, b: string) => `dm-local-${[a, b].sort().join("--")}`;
+
+/** Kişiyle var olan birebir sohbet */
+export const dmWith = (infos: ThreadInfo[], userId: string) =>
+  infos.find((i) => i.thread.kind === "DM" && i.other?.id === userId);
+
+/**
+ * Kişiyle birebir sohbeti açar: varsa olanı, yoksa yenisini kurar. Konuşmanın kimliğini döner.
+ * TODO(Aşama 8): konuşma sunucuda kurulacak; şimdilik oluşturulan gruplar gibi bu tarayıcıda durur.
+ */
+export function ensureDm(infos: ThreadInfo[], viewerId: string, userId: string) {
+  const found = dmWith(infos, userId);
+  if (found) return found.thread.id;
+  const id = localDmId(viewerId, userId);
+  useChat.getState().addGroup({ id, kind: "DM", memberIds: [viewerId, userId] });
+  return id;
+}
+
+/**
+ * "çevrimiçi · Görevler ekranında" / "son görülme 2 saat önce".
+ * screens: bu kişi başkalarının hangi ekranda olduğunu görebilir mi (çalışan göremez: sunucu ekranı
+ * gizler, yalnızca Mola odası açık kalır — uydurma "Genel bakış ekranında" yazılmasın).
+ */
+export function statusLine(p: Presence | undefined, now: string, screens = true) {
   if (!p) return "";
   if (p.status === "OFFLINE") return `son görülme ${relativeTime(p.since, now)}`;
-  const where = SCREENS[p.screen]?.label;
-  return `${p.status === "IDLE" ? "uzakta" : "çevrimiçi"}${where ? ` · ${where} ekranında` : ""}`;
+  const state = p.status === "IDLE" ? "uzakta" : "çevrimiçi";
+  if (p.screen === "mola") return `${state} · Mola odasında ☕`;
+  const where = screens ? SCREENS[p.screen]?.label : undefined;
+  return `${state}${where ? ` · ${where} ekranında` : ""}`;
 }
 
 /* ─── Süreli ekler ──────────────────────────────────────── */

@@ -12,7 +12,7 @@ export const DETAILS: Record<ScreenKey, string[]> = {
   cizelge: ["Günün planına bakıyor", "Toplantı saatini kontrol ediyor"],
   sohbet: ["Ekip grubunda yazışıyor", "Emre ile yazışıyor", "Bir dosya paylaştı"],
   dosyalar: ["Dosya yüklüyor", "Tasarım klasörünü açtı", "Eski dosyaları temizliyor"],
-  mola: ["Balon patlatıyor", "XOX oynuyor", "Refleks oyununda", "Yemek sıralaması yapıyor"],
+  mola: ["Patpat oynuyor", "XOX oynuyor", "Refleks oyununda", "Yemek sıralaması yapıyor"],
   canli: ["Ekibi izliyor"],
   onay: ["Raporları onaylıyor"],
   ekip: ["Ekip profillerine bakıyor"],
@@ -26,6 +26,8 @@ export const DETAILS: Record<ScreenKey, string[]> = {
   takvim: ["Takvime bakıyor"],
   harcamalar: ["Harcamalara bakıyor"],
   elkitabi: ["El kitabını okuyor", "El kitabına bir sayfa yazıyor"],
+  // İzin türü ve tarihleri kişiye özel: yalnızca sayfada olduğu görünür
+  izinler: ["İzinlere bakıyor"],
 };
 
 /** "… şu an Mola odasında" */
@@ -49,6 +51,7 @@ export const AT: Record<ScreenKey, string> = {
   takvim: "Takvimde",
   harcamalar: "Harcamalarda",
   elkitabi: "El kitabında",
+  izinler: "İzinlerde",
 };
 
 // Demo gezinmesi: kişiler bu sayfalar arasında dolaşır (yeni sayfaları da gezsinler)
@@ -67,6 +70,7 @@ const ROAM: ScreenKey[] = [
   "dosyalar",
   "elkitabi",
   "harcamalar",
+  "izinler",
 ];
 const pick = <T>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 

@@ -1,6 +1,7 @@
 "use client";
 
-import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion } from "motion/react";
+import { AnimatePresence, animate, motion, useMotionValue } from "motion/react";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { FileText, MoreHorizontal, Move, Pencil, Pin, PinOff, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Floating } from "@/components/ui/floating";

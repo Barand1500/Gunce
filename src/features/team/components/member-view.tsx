@@ -49,17 +49,20 @@ function Stat({
   accent?: boolean;
 }) {
   return (
-    <div className={cn("rounded-2xl p-4", accent ? "bg-primary/10" : "bg-muted/60")}>
-      <Icon className={cn("size-4", accent ? "text-primary" : "text-muted-foreground")} />
-      <p className={cn("mt-2 font-display text-2xl font-semibold tracking-tight", accent && "text-primary")}>{value}</p>
-      <p className="text-xs text-muted-foreground">{label}</p>
+    // Kutu yok: kartın içinde ince çizgilerle ayrılmış sütunlar
+    <div className="min-w-0 border-border/70 max-lg:even:border-l max-lg:even:pl-4 lg:not-first:border-l lg:not-first:pl-5">
+      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <Icon className={cn("size-3.5", accent ? "text-primary" : "text-muted-foreground")} />
+        {label}
+      </p>
+      <p className={cn("mt-1 font-display text-2xl font-semibold tracking-tight", accent && "text-primary")}>{value}</p>
     </div>
   );
 }
 
 function Fact({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
-    <div className="rounded-xl bg-muted/60 px-2 py-2.5">
+    <div className="min-w-0 not-first:border-l not-first:border-border/70 not-first:pl-3 sm:not-first:pl-4">
       <p className="truncate text-sm font-semibold capitalize">
         {value}
         {sub && <span className="ml-1 text-xs font-normal text-muted-foreground">· {sub}</span>}
@@ -223,7 +226,7 @@ export function MemberView({ data }: { data: MemberData }) {
           </div>
         </div>
         {!limited && (
-          <div className="relative mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="relative mt-6 grid grid-cols-2 gap-y-4 border-t border-border/70 pt-5 lg:grid-cols-4">
             <Stat icon={Flame} label="Günlük seri" value={`${heat.streak} gün`} accent />
             <Stat icon={Trophy} label="En uzun seri" value={`${heat.longest} gün`} />
             <Stat icon={Footprints} label="Son 6 ayda iz" value={heat.total} />
@@ -242,7 +245,7 @@ export function MemberView({ data }: { data: MemberData }) {
             />
             <div className="px-5 pb-5">
               <YearHeat days={heat.days} mobileMonths={3} />
-              <div className="mt-5 grid grid-cols-3 gap-2 text-center">
+              <div className="mt-5 grid grid-cols-3 border-t border-border/70 pt-4">
                 <Fact
                   label="En iyi ay"
                   value={heat.total ? facts.bestMonth : "—"}
@@ -321,13 +324,13 @@ export function MemberView({ data }: { data: MemberData }) {
             <Card className="lg:col-span-5">
               <CardHeader title="Projeler ve görevler" icon={SCREENS.projeler.icon} />
               <div className="space-y-4 px-5 pb-5">
-                <div className="flex gap-3">
-                  <div className="flex-1 rounded-xl bg-muted/60 p-3">
-                    <p className="font-display text-xl font-semibold">{open}</p>
+                <div className="grid grid-cols-2">
+                  <div>
+                    <p className="font-display text-2xl font-semibold">{open}</p>
                     <p className="text-xs text-muted-foreground">Açık görev</p>
                   </div>
-                  <div className="flex-1 rounded-xl bg-success/10 p-3">
-                    <p className="font-display text-xl font-semibold text-success">{done}</p>
+                  <div className="border-l border-border/70 pl-4">
+                    <p className="font-display text-2xl font-semibold text-success">{done}</p>
                     <p className="text-xs text-muted-foreground">Tamamlanan</p>
                   </div>
                 </div>

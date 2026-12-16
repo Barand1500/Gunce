@@ -103,6 +103,8 @@ export function renderText(
   project: Pick<Project, "name">,
   tone: ReleaseTone,
   nameOf: (id: string) => string,
+  /** Müşteri notunun imzası (Ayarlar › Şirket adı; boşsa imza satırı yok) */
+  company = "",
 ) {
   const date = new Date(r.createdAt).toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" });
   const lines: string[] = [];
@@ -117,7 +119,7 @@ export function renderText(
       lines.push("");
     }
     lines.push("Görüşleriniz bizim için değerli. Teşekkürler! 💛");
-    lines.push("GÜZEL Teknoloji");
+    if (company) lines.push(company);
   } else {
     lines.push(`${project.name} v${r.version} · ${date}`);
     if (r.title) lines.push(r.title);

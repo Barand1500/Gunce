@@ -6,16 +6,20 @@ import { getDashboard } from "@/server/repo";
 
 export const metadata: Metadata = { title: "Genel bakış" };
 
-export default function DashboardPage() {
+type Search = { sube?: string | string[] };
+
+export default function DashboardPage({ searchParams }: { searchParams: Promise<Search> }) {
   return (
     <Suspense fallback={<DashboardSkeleton />}>
-      <Dashboard />
+      <Dashboard searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function Dashboard() {
-  const data = await getDashboard();
+/** ?sube= — patronun şube seçimi (yoksa tüm şubeler; patron dışındakiler için yok sayılır) */
+async function Dashboard({ searchParams }: { searchParams: Promise<Search> }) {
+  const { sube } = await searchParams;
+  const data = await getDashboard({ branch: typeof sube === "string" ? sube : undefined });
   return <DashboardView data={data} />;
 }
 

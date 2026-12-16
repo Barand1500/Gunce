@@ -11,6 +11,7 @@ import {
   FolderKanban,
   ListTodo,
   NotebookPen,
+  Palmtree,
 } from "lucide-react";
 import Link from "next/link";
 import { Avatar } from "@/components/ui/avatar";
@@ -32,6 +33,7 @@ import { ease } from "@/theme/motion";
 import { MiniBars, rise, StatTile, TaskSplit } from "./tiles";
 import { doneSentence } from "@/features/projects/progress";
 import { UpcomingCard } from "./upcoming-card";
+import { WaitingLine } from "./waiting-line";
 
 /**
  * Çalışanın Genel bakışı — "Bugünüm".
@@ -75,8 +77,28 @@ export function PersonalDashboard({ data }: { data: DashboardData }) {
             </span>
           )}
           <DeskGate now={now} />
+          {data.away.length > 0 && (
+            <span className="flex h-9 items-center gap-1.5 rounded-full border border-border bg-card px-3.5 text-sm text-muted-foreground">
+              <Palmtree className="size-4 text-primary" />
+              Bugün izinde:{" "}
+              <b className="font-medium text-foreground">
+                {data.away
+                  .map((a) => userById(a.userId))
+                  .filter(Boolean)
+                  .map((u) => firstName(u!.name))
+                  .join(", ")}
+              </b>
+            </span>
+          )}
         </div>
       </motion.header>
+
+      {/* Seni bekleyenler: imza, düzeltme istenen rapor… (yoksa hiç görünmez) */}
+      {data.waiting.length > 0 && (
+        <motion.div {...rise(1)}>
+          <WaitingLine items={data.waiting} dayClose={false} calm />
+        </motion.div>
+      )}
 
       {/* Bugünkü rapor: yazılmadıysa taslak, yazıldıysa ekleme */}
       <DayCloseEntry />

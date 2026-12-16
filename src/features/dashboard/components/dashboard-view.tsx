@@ -10,6 +10,7 @@ import {
   FolderKanban,
   ListTodo,
   MessageCircle,
+  Palmtree,
   Paperclip,
   Users,
 } from "lucide-react";
@@ -25,13 +26,14 @@ import { ease } from "@/theme/motion";
 import { ProjectCard } from "@/features/projects/components/project-card";
 import { InsightsCard } from "./insights-card";
 import { UpcomingCard } from "./upcoming-card";
-import { DayCloseEntry } from "@/features/day-close/day-close-provider";
 import { WeeklyChart } from "./weekly-chart";
 import { useModules } from "@/components/shell/shell-context";
 import { RecapCard } from "@/features/recap/components/recap-card";
 import { MiniBars, rise, StatTile, TaskSplit } from "./tiles";
 import { doneSentence } from "@/features/projects/progress";
 import { PersonalDashboard } from "./personal-dashboard";
+import { BranchPicker } from "./branch-picker";
+import { WaitingLine } from "./waiting-line";
 
 export function DashboardView({ data }: { data: DashboardData }) {
   // Çalışan: kendi günü ("Bugünüm") — ekip geneli bilgi sunucudan zaten gelmez
@@ -44,74 +46,39 @@ function TeamDashboard({ data }: { data: DashboardData }) {
   const { stats, now, viewer } = data;
   const modules = useModules();
   const toast = useWorkspace((s) => s.toast);
-  const reports = useMergedReports(data.latestReports).slice(0, 4);
-  const patches = useWorkspace((s) => s.reportPatches);
-  const pending = Math.max(
-    0,
-    data.pendingReview - Object.values(patches).filter((p) => p.status && p.status !== "SUBMITTED").length,
-  );
+  const reports = useMergedReports(data.latestReports).slice(0, 5);
   const userById = (id: string) => data.users.find((u) => u.id === id)!;
+  // Bugün izinde olanlar rapor beklenenlerden düşer
+  const away = new Set(data.away.map((a) => a.userId));
+  const expected = data.today.filter((x) => !x.reportedAt && !away.has(x.user.id)).length;
+  const awayCount = data.today.filter((x) => away.has(x.user.id)).length;
 
   return (
     <div className="space-y-5 lg:space-y-6">
-      {/* Başlık */}
+      {/* Başlık: selamlama + tek uyarı satırı */}
       <motion.header
         {...rise(0)}
         className="flex flex-col gap-4 pt-2 lg:flex-row lg:items-end lg:justify-between lg:pt-0"
       >
         <div>
-          <p
-            className="font-mono text-[11px] tracking-[0.25em] text-muted-foreground uppercase"
-            suppressHydrationWarning
-          >
-            {formatDate(now, { weekday: "long", day: "numeric", month: "long" })}
-          </p>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <p className="text-sm font-medium text-muted-foreground" suppressHydrationWarning>
+              {formatDate(now, { weekday: "long", day: "numeric", month: "long" })}
+            </p>
+            {data.branches.length > 1 && <BranchPicker branches={data.branches} value={data.branch} />}
+          </div>
           <h1
-            className="mt-1.5 font-display text-[2rem] leading-tight font-semibold tracking-tight lg:text-[2.75rem]"
+            className="mt-1 font-display text-[2rem] leading-tight font-semibold tracking-tight lg:text-[2.75rem]"
             suppressHydrationWarning
           >
             {greeting(new Date(now))}, <span className="font-serif font-normal italic">{firstName(viewer.name)}</span>
           </h1>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          {pending > 0 && (
-            <Link
-              // Hızlı onay kapalıysa raporlar Akış'ta onaylanır
-              href={modules?.onay === false ? "/akis" : "/onay"}
-              className="group relative flex h-10 items-center gap-2 overflow-hidden rounded-full pr-4 pl-1.5 text-sm font-medium text-brand-foreground shadow-[0_8px_20px_-8px_var(--primary)]"
-              style={{ background: "linear-gradient(135deg, var(--sunset-2), var(--sunset-1))" }}
-            >
-              <span className="grid size-7 place-items-center rounded-full bg-white/20 font-mono text-xs font-bold">
-                {pending}
-              </span>
-              rapor onay bekliyor
-              <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
-            </Link>
-          )}
-          <div className="flex -space-x-2">
-            {data.today.map(({ user, reportedAt }) => (
-              <Avatar
-                key={user.id}
-                name={user.name}
-                size="sm"
-                className={cn("ring-2 ring-background", !reportedAt && "opacity-40 grayscale")}
-              />
-            ))}
-          </div>
-          <span className="text-sm text-muted-foreground">
-            <span className="font-mono font-semibold text-foreground">
-              {stats.reportedToday}/{stats.teamSize}
-            </span>{" "}
-            bugün raporladı
-          </span>
-        </div>
+        <WaitingLine items={data.waiting} className="lg:justify-end" />
       </motion.header>
 
-      {/* Patron / yönetici için: Özetiniz hazır */}
+      {/* Patron / yönetici için: Özetiniz hazır (panelin tek bandı) */}
       {modules?.ozet !== false && <RecapCard data={data} />}
-
-      {/* Çalışan için: Günü kapat (patron görmez) */}
-      <DayCloseEntry />
 
       {/* Asistan + istatistikler */}
       <div className="grid gap-4 lg:grid-cols-12 lg:gap-5">
@@ -125,15 +92,28 @@ function TeamDashboard({ data }: { data: DashboardData }) {
             label="Bugünkü rapor"
             value={stats.reportedToday}
             suffix={`/${stats.teamSize}`}
-            note={`${stats.teamSize - stats.reportedToday} kişi bekleniyor`}
+            note={
+              stats.teamSize === 0
+                ? "Bu şubede henüz kimse yok"
+                : [expected ? `${expected} kişi bekleniyor` : "Herkes yazdı", awayCount ? `${awayCount} izinde` : ""]
+                    .filter(Boolean)
+                    .join(" · ")
+            }
           >
             {/* Kişi başına bir segment: raporladı / bekleniyor */}
             <div className="flex gap-1">
               {data.today.map(({ user, reportedAt }, i) => (
                 <motion.span
                   key={user.id}
-                  title={`${user.name}: ${reportedAt ? "raporladı" : "bekleniyor"}`}
-                  className={cn("h-2 flex-1 rounded-full", reportedAt ? "bg-success" : "bg-muted")}
+                  title={`${user.name}: ${reportedAt ? "raporladı" : away.has(user.id) ? "izinde" : "bekleniyor"}`}
+                  className={cn(
+                    "h-2 flex-1 rounded-full",
+                    reportedAt
+                      ? "bg-success"
+                      : away.has(user.id)
+                        ? "bg-muted/50 outline-1 -outline-offset-1 outline-border outline-dashed"
+                        : "bg-muted",
+                  )}
                   initial={{ scaleX: 0 }}
                   animate={{ scaleX: 1 }}
                   transition={{ delay: 0.4 + i * 0.05, ease: ease.out }}
@@ -213,6 +193,9 @@ function TeamDashboard({ data }: { data: DashboardData }) {
                 </Link>
               }
             />
+            {data.today.length === 0 && (
+              <p className="px-5 pt-4 pb-6 text-sm text-muted-foreground">Bu şubede henüz kimse yok.</p>
+            )}
             <ul className="mt-3 px-2 pb-3">
               {data.today.map(({ user, reportedAt }, i) => (
                 <motion.li
@@ -222,7 +205,12 @@ function TeamDashboard({ data }: { data: DashboardData }) {
                   transition={{ delay: 0.4 + i * 0.05, ease: ease.out }}
                   className="flex items-center gap-3 rounded-xl px-3 py-2 transition-colors hover:bg-muted/60"
                 >
-                  <Avatar name={user.name} size="sm" ring={reportedAt ? "done" : "pending"} />
+                  <Avatar
+                    name={user.name}
+                    size="sm"
+                    ring={reportedAt ? "done" : away.has(user.id) ? undefined : "pending"}
+                    className={cn(!reportedAt && away.has(user.id) && "opacity-60")}
+                  />
                   <div className="min-w-0 flex-1">
                     <Link href={`/ekip/${user.id}`} className="block truncate text-sm font-medium hover:text-primary">
                       {user.name}
@@ -232,6 +220,11 @@ function TeamDashboard({ data }: { data: DashboardData }) {
                   {reportedAt ? (
                     <span className="font-mono text-xs text-muted-foreground tabular-nums" suppressHydrationWarning>
                       {formatTime(reportedAt)}
+                    </span>
+                  ) : away.has(user.id) ? (
+                    <span className="flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground">
+                      <Palmtree className="size-3" />
+                      İzinde
                     </span>
                   ) : (
                     <button
@@ -250,21 +243,31 @@ function TeamDashboard({ data }: { data: DashboardData }) {
       </div>
 
       {/* Projeler */}
-      <section>
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="font-display text-xl font-semibold tracking-tight">Aktif projeler</h2>
-          <Link href="/projeler" className="flex items-center gap-1 text-sm font-medium text-primary hover:underline">
-            Tümü <ArrowRight className="size-3.5" />
-          </Link>
-        </div>
-        <div className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 lg:mx-0 lg:grid lg:grid-cols-3 lg:overflow-visible lg:px-0 2xl:grid-cols-5">
-          {data.projects.map((p, i) => (
-            <div key={p.id} className="w-[78%] shrink-0 snap-start sm:w-[45%] lg:w-auto">
-              <ProjectCard project={p} users={data.users} now={now} index={i} />
-            </div>
-          ))}
-        </div>
-      </section>
+      {data.projects.length > 0 && (
+        <section>
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="font-display text-xl font-semibold tracking-tight">Aktif projeler</h2>
+            <Link href="/projeler" className="flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+              Tümü <ArrowRight className="size-3.5" />
+            </Link>
+          </div>
+          <div className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 lg:mx-0 lg:grid lg:grid-cols-3 lg:overflow-visible lg:px-0 2xl:grid-cols-5">
+            {data.projects.map((p, i) => (
+              <div
+                key={p.id}
+                className={cn(
+                  "w-[78%] shrink-0 snap-start sm:w-[45%] lg:w-auto",
+                  // lg–xl: 3'lü sıra · 2xl: 5'li sıra; artakalanlar "Tümü"nde
+                  i >= 3 && "lg:hidden 2xl:block",
+                  i >= 5 && "2xl:hidden",
+                )}
+              >
+                <ProjectCard project={p} users={data.users} now={now} index={i} />
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Son raporlar + yaklaşan işler */}
       <div className="grid gap-4 lg:grid-cols-12 lg:gap-5">

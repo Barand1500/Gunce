@@ -1,6 +1,7 @@
 "use client";
 
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { BookmarkPlus, Download, Hourglass, Pin } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";

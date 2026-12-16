@@ -117,7 +117,7 @@ export function BubbleWrap({ onPop, teamTotal }: { onPop: () => void; teamTotal:
                           pop(i);
                         }}
                         onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), pop(i))}
-                        aria-label={isPopped ? "Patlamış balon" : "Balonu patlat"}
+                        aria-label={isPopped ? "Patlamış kabarcık" : "Kabarcığı patlat"}
                         disabled={isPopped}
                         className="relative aspect-square touch-manipulation rounded-full outline-offset-2"
                       >
@@ -170,7 +170,7 @@ export function BubbleWrap({ onPop, teamTotal }: { onPop: () => void; teamTotal:
       </div>
 
       <p className="mt-4 text-center text-xs text-muted-foreground">
-        Ekip bugün <span className="font-mono font-semibold text-foreground tabular-nums">{teamTotal.toLocaleString("tr-TR")}</span> balon patlattı
+        Ekip bugün <span className="font-mono font-semibold text-foreground tabular-nums">{teamTotal.toLocaleString("tr-TR")}</span> kabarcık patlattı
       </p>
     </div>
   );

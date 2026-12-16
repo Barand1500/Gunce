@@ -11,7 +11,8 @@ import { formatDate, formatTime, relativeTime } from "@/lib/format";
 import type { DeviceKind } from "@/lib/user-agent";
 import { cn } from "@/lib/utils";
 import { useWorkspace } from "@/stores/workspace";
-import { changeMyPassword, revokeMySession, revokeOtherSessions, type MySession } from "../actions";
+import { changeMyPassword, revokeMySession, revokeOtherSessions, type MySession, type TwoFactorState } from "../actions";
+import { TwoFactorRow } from "./two-factor-row";
 
 const DEVICE_ICON: Record<DeviceKind, typeof Monitor> = {
   desktop: Monitor,
@@ -28,13 +29,15 @@ type Props = {
   sessions: MySession[];
   lastLogin: string;
   pwChangedAt: string;
+  twoFactor: TwoFactorState;
+  fullName: string;
 };
 
 /**
  * Güvenlik: üstte tam genişlik şifre satırı (şifrenin yaşı bir çizgide), altında açık oturumlar
  * yan yana bir cihaz şeridi olarak. Oturum sayısı ne olursa olsun boş köşe kalmaz.
  */
-export function SecuritySection({ firstName, city, now, sessions, lastLogin, pwChangedAt }: Props) {
+export function SecuritySection({ userId, firstName, city, now, sessions, lastLogin, pwChangedAt, twoFactor, fullName }: Props) {
   const here = sessions.find((s) => s.current);
 
   return (
@@ -53,6 +56,9 @@ export function SecuritySection({ firstName, city, now, sessions, lastLogin, pwC
     >
       <div className="pt-2">
         <PasswordRow firstName={firstName} changedIso={pwChangedAt} now={now} />
+        <div className="mt-5 border-t border-border/70 pt-5">
+          <TwoFactorRow state={twoFactor} user={{ id: userId, name: fullName }} />
+        </div>
         <div className="mt-5 border-t border-border/70 pt-5">
           <Sessions now={now} sessions={sessions} />
         </div>

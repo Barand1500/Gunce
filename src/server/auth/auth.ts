@@ -1,5 +1,6 @@
 import "server-only";
 import { betterAuth } from "better-auth";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { memoryAdapter } from "better-auth/adapters/memory";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
@@ -8,6 +9,7 @@ import { createAccessControl } from "better-auth/plugins/access";
 import { defaultStatements } from "better-auth/plugins/admin/access";
 import { db, hasDatabase } from "../db";
 import { demo } from "./demo";
+import { secondFactorPassed, twoFactorSince } from "./second-factor";
 
 /**
  * Kimlik doğrulama (Better Auth).
@@ -85,6 +87,10 @@ export const auth = betterAuth({
       phone: { type: "string", required: false, input: false },
       branchId: { type: "string", required: false, input: false },
       isActive: { type: "boolean", required: false, defaultValue: true, input: false },
+      /** İki adımlı giriş: açıldığı an (kapalıysa boş). Bu andan önce verilen "cihazı hatırla" izinleri geçersiz. */
+      twoFactorAt: { type: "date", required: false, input: false },
+      /** Takvim aboneliği (.ics) bağlantısının sürümü: boş → kapalı; "yenile" bir artırır, eski bağlantı ölür */
+      calFeed: { type: "number", required: false, input: false },
     },
   },
 
@@ -111,6 +117,25 @@ export const auth = betterAuth({
       "/email-otp/send-verification-otp": { window: 300, max: 5 },
       "/email-otp/request-password-reset": { window: 300, max: 5 },
     },
+  },
+
+  /*
+   * İki adımlı giriş açık kişiler: şifreyle ya da yalnızca e-posta koduyla DOĞRUDAN oturum açılamaz.
+   * Oturum yalnızca ikinci adım geçildikten sonra sunucu kodundan açılır (two-factor.ts › withSecondFactor).
+   * Hata metni yanlış şifre / yanlış kodla aynı: hesabın iki adımlı olup olmadığı dışarı sızmaz.
+   */
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== "/sign-in/email" && ctx.path !== "/sign-in/email-otp") return;
+      const email = typeof ctx.body?.email === "string" ? ctx.body.email.toLowerCase() : "";
+      if (!email) return;
+      const found = await ctx.context.internalAdapter.findUserByEmail(email);
+      const user = found?.user as Record<string, unknown> | undefined;
+      if (!user || !twoFactorSince(user) || secondFactorPassed(String(user.id))) return;
+      throw ctx.path === "/sign-in/email"
+        ? new APIError("UNAUTHORIZED", { message: "Invalid email or password" })
+        : new APIError("BAD_REQUEST", { message: "Invalid OTP" });
+    }),
   },
 
   plugins: [

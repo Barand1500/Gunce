@@ -17,6 +17,7 @@ import { formatDate, relativeTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { BoardData, ChatData } from "@/server/repo";
 import type { Project } from "@/server/types";
+import { useSettings } from "@/stores/settings";
 import { useMergedProjects, useMergedTasks, useMergedUsers, useWorkspace } from "@/stores/workspace";
 import { ease } from "@/theme/motion";
 import { isInternal, latestOf, newId, nowIso, pendingFor, renderText, type Release, type ReleaseTone } from "../model";
@@ -268,9 +269,10 @@ function ReleaseCard({
 }) {
   const [tone, setTone] = useState<ReleaseTone>(r.tone);
   const toast = useWorkspace((s) => s.toast);
+  const company = useSettings((s) => s.company.name).trim();
 
   const copy = async () => {
-    const text = renderText(r, project, tone, nameOf);
+    const text = renderText(r, project, tone, nameOf, company);
     try {
       await navigator.clipboard.writeText(text);
       toast(tone === "customer" ? "Müşteri notu kopyalandı" : "Teknik not kopyalandı");
@@ -359,6 +361,7 @@ function SendToChat({
   const send = useChat((s) => s.send);
   const shared = useReleases((s) => s.shared);
   const toast = useWorkspace((s) => s.toast);
+  const company = useSettings((s) => s.company.name).trim();
   const threads = useThreads(chat);
   const router = useRouter();
 
@@ -372,7 +375,7 @@ function SendToChat({
       id: newId("rel-msg"),
       threadId,
       authorId: viewerId,
-      body: renderText(r, project, tone, nameOf),
+      body: renderText(r, project, tone, nameOf, company),
       createdAt: nowIso(),
       readBy: [viewerId],
     });

@@ -405,6 +405,8 @@ export function buildMockData(now: Date) {
       const withAttachment = rnd() < 0.55;
       const status: DailyReport["status"] =
         day === 0 ? (i === 1 ? "APPROVED" : "SUBMITTED") : rnd() < 0.85 ? "APPROVED" : "CHANGES_REQUESTED";
+      // Ekin türü adıyla uyumlu: video .mp4, görsel .png (rastgele sayı sırası eskisiyle aynı kalsın)
+      const video = withAttachment && rnd() < 0.25;
       reports.push({
         id: `r-${day}-${u.id}`,
         userId: u.id,
@@ -416,8 +418,8 @@ export function buildMockData(now: Date) {
           ? [
               {
                 id: `a-${day}-${u.id}`,
-                kind: rnd() < 0.25 ? "VIDEO" : "IMAGE",
-                name: `ekran-${day}${i}.png`,
+                kind: video ? "VIDEO" : "IMAGE",
+                name: video ? `ekran-kaydi-${day}${i}.mp4` : `ekran-${day}${i}.png`,
                 size: Math.round(200_000 + rnd() * 2_400_000),
                 preview: PREVIEWS[(day + i) % PREVIEWS.length],
               },

@@ -7,6 +7,9 @@ import { AvatarGrid } from "@/components/avatars/avatar-picker";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Label, Segmented, TextInput } from "@/components/ui/form-bits";
+import { Select } from "@/components/ui/select";
+import { useShell } from "@/components/shell/shell-context";
+import { useSettings } from "@/stores/settings";
 import type { Role, User } from "@/server/types";
 import { cn } from "@/lib/utils";
 
@@ -66,7 +69,15 @@ export function MemberForm({
   const [email, setEmail] = useState(initial?.email ?? "");
   const [title, setTitle] = useState(initial?.title ?? "");
   const [role, setRole] = useState<Exclude<Role, "OWNER">>(initial?.role === "MANAGER" ? "MANAGER" : "EMPLOYEE");
-  const [branchId, setBranchId] = useState(initial?.branchId ?? "nev");
+  // Şubeler Ayarlar › Şubeler'den gelir (koda gömülü şube yok); varsayılan: ekleyenin kendi şubesi
+  const branches = useSettings((s) => s.branches);
+  const { viewer } = useShell();
+  const [branchId, setBranchId] = useState(
+    initial?.branchId ?? (branches.some((b) => b.id === viewer.branchId) ? viewer.branchId : (branches[0]?.id ?? viewer.branchId)),
+  );
+  const branchOptions = branches.map((b) => ({ value: b.id, label: b.name }));
+  // Listede olmayan eski bir şube kaydı da görünsün (seçim kaybolmasın)
+  if (branchId && !branchOptions.some((o) => o.value === branchId)) branchOptions.push({ value: branchId, label: "Diğer şube" });
   const [avatar, setAvatar] = useState(initial?.avatar);
   const [tried, setTried] = useState(false);
   // Varsayılan: davet linki — kişi kendi şifresini kendisi belirler
@@ -285,14 +296,11 @@ export function MemberForm({
         </div>
         <div>
           <Label>Şube</Label>
-          <Segmented
-            value={branchId}
-            onChange={setBranchId}
-            options={[
-              { value: "nev", label: "Nevşehir" },
-              { value: "ant", label: "Antalya" },
-            ]}
-          />
+          {branchOptions.length <= 3 ? (
+            <Segmented value={branchId} onChange={setBranchId} options={branchOptions} />
+          ) : (
+            <Select value={branchId} onChange={setBranchId} label="Şube" options={branchOptions} />
+          )}
         </div>
       </div>
 

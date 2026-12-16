@@ -172,3 +172,91 @@ export async function requestEmailChange(input: unknown): Promise<Result> {
   if (!sent) return { ok: false, error: "İsteği alacak bir patron bulunamadı" };
   return { ok: true };
 }
+
+/* ── İki adımlı giriş (e-posta kodu) ─────────────────────────────── */
+
+export type TwoFactorState = { on: boolean; since: string | null };
+
+/** Kişinin iki adımlı giriş durumu */
+export async function twoFactorStatus(): Promise<TwoFactorState> {
+  const s = await getSession();
+  if (!s) return { on: false, since: null };
+  await authReady();
+  const ctx = await auth.$context;
+  const { twoFactorSince } = await import("@/server/auth/two-factor");
+  const since = twoFactorSince((await ctx.internalAdapter.findUserById(s.user.id)) as Record<string, unknown> | null);
+  return { on: !!since, since: since?.toISOString() ?? null };
+}
+
+/** Açmanın ilk adımı: kişinin e-postasına bir kod gönderilir (adresine gerçekten ulaşabildiği doğrulansın) */
+export async function startTwoFactorSetup(): Promise<{ ok: true; email: string; devCode?: string } | { ok: false; error: string; wait?: number }> {
+  const block = await viewOnlyBlock();
+  if (block) return { ok: false, error: block };
+  const s = (await getSession())!;
+  const { devTwoFactorCode, startSetup } = await import("@/server/auth/two-factor");
+  const { hit } = await import("@/server/auth/limiter");
+  if (!hit(`2fa-setup:${s.user.id}`, 6, 15 * 60_000)) return { ok: false, error: "Çok fazla kod istendi. Biraz sonra tekrar dene." };
+  if ((await twoFactorStatus()).on) return { ok: false, error: "İki adımlı giriş zaten açık" };
+  const r = await startSetup({ id: s.user.id, email: s.user.email });
+  if (!r.ok) return { ok: false, wait: r.wait, error: `Yeni kod için ${r.wait} saniye bekle` };
+  return { ok: true, email: s.user.email, devCode: devTwoFactorCode(s.user.email) };
+}
+
+const setupCodeSchema = z.object({ code: z.string().regex(/^\d{6}$/, "6 haneli kodu gir"), trust: z.boolean().default(true) });
+
+/** Kod doğruysa iki adımlı giriş açılır; bu cihaz (istenirse) 30 gün hatırlanır */
+export async function confirmTwoFactorSetup(input: unknown): Promise<Result & { restart?: boolean }> {
+  const block = await viewOnlyBlock();
+  if (block) return { ok: false, error: block };
+  const s = (await getSession())!;
+  const parsed = setupCodeSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "6 haneli kodu gir" };
+  const tf = await import("@/server/auth/two-factor");
+  const res = await tf.checkSetupCode(s.user.id, parsed.data.code);
+  if (!res.ok) {
+    if (res.reason === "wrong") return { ok: false, error: res.left === 1 ? "Kod hatalı. Son bir hakkın kaldı." : "Kod hatalı, tekrar dene" };
+    return {
+      ok: false,
+      restart: true,
+      error: res.reason === "locked" ? "Çok fazla hatalı deneme. Yeni bir kod iste." : "Kodun süresi doldu. Yeni bir kod iste.",
+    };
+  }
+  const since = new Date();
+  await authReady();
+  const ctx = await auth.$context;
+  await ctx.internalAdapter.updateUser(s.user.id, { twoFactorAt: since });
+  if (parsed.data.trust) await tf.trustThisDevice(s.user.id, since);
+  const { securityNotice } = await import("@/server/auth/security");
+  await securityNotice(
+    s.user.id,
+    "İki adımlı giriş açıldı",
+    "Artık şifrenden sonra e-postana gelen kod da sorulacak. Sen açmadıysan hemen şifreni değiştir.",
+  );
+  return { ok: true };
+}
+
+/** Kapatmak için şifre sorulur (oturumu açık bırakılmış bir cihazdan kapatılamasın) */
+export async function disableTwoFactor(input: unknown): Promise<Result> {
+  const block = await viewOnlyBlock();
+  if (block) return { ok: false, error: block };
+  const s = (await getSession())!;
+  const parsed = z.object({ password: z.string().min(1, "Şifreni yaz").max(128) }).safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Şifreni yaz" };
+  const { hit } = await import("@/server/auth/limiter");
+  if (!hit(`2fa-off:${s.user.id}`, 6, 15 * 60_000)) return { ok: false, error: "Çok fazla deneme oldu. Biraz sonra tekrar dene." };
+  await authReady();
+  const ctx = await auth.$context;
+  const acc = (await ctx.internalAdapter.findAccounts(s.user.id)).find((a) => a.providerId === "credential");
+  const valid = !!acc?.password && (await ctx.password.verify({ hash: acc.password, password: parsed.data.password }));
+  if (!valid) return { ok: false, error: "Şifre doğru değil" };
+  await ctx.internalAdapter.updateUser(s.user.id, { twoFactorAt: null });
+  const { forgetThisDevice } = await import("@/server/auth/two-factor");
+  await forgetThisDevice(s.user.id);
+  const { securityNotice } = await import("@/server/auth/security");
+  await securityNotice(
+    s.user.id,
+    "İki adımlı giriş kapatıldı",
+    "Girişte artık yalnızca şifren soruluyor. Sen kapatmadıysan hemen şifreni değiştir ve yeniden aç.",
+  );
+  return { ok: true };
+}

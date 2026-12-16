@@ -1,6 +1,7 @@
 "use client";
 
-import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, LayoutGroup, motion } from "motion/react";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { Blocks, CornerDownRight } from "lucide-react";
 import { startTransition, useOptimistic } from "react";
 import { GunceMark } from "@/components/brand/gunce-logo";

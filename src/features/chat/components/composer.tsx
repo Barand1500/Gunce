@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { Hourglass, MessageSquareQuote, MonitorPlay, Paperclip, Play, Plus, RotateCcw, SendHorizontal, Trash2, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useViewOnly } from "@/components/shell/view-as";
 import { FileTypeIcon } from "@/components/ui/file-icon";
 import { formatBytes } from "@/lib/format";
@@ -92,6 +92,31 @@ export function useAttachDraft() {
 export type AttachDraft = ReturnType<typeof useAttachDraft>;
 
 /** Mesaj yazma alanı: kendiliğinden uzayan metin, emoji, hazır yanıtlar, dosya ekleme (düğme / yapıştır). */
+/**
+ * Klavye ipucu yalnızca ilk birkaç mesajda görünür; sonra yer kaplamasın.
+ * Sayaç tarayıcıda durur (sunucuda gizli başlar: hidrasyon uyuşmazlığı olmaz).
+ */
+const HINT_KEY = "gunce-chat-hint";
+const HINT_MAX = 5;
+const hintListeners = new Set<() => void>();
+const hintSent = () => Number(localStorage.getItem(HINT_KEY) ?? 0) || 0;
+function useHintSent() {
+  return useSyncExternalStore(
+    (cb) => {
+      hintListeners.add(cb);
+      return () => hintListeners.delete(cb);
+    },
+    hintSent,
+    () => HINT_MAX,
+  );
+}
+function countHint() {
+  const n = hintSent();
+  if (n >= HINT_MAX) return;
+  localStorage.setItem(HINT_KEY, String(n + 1));
+  hintListeners.forEach((cb) => cb());
+}
+
 export function Composer({
   onSend,
   placeholder,
@@ -131,6 +156,7 @@ export function Composer({
 
   // "Bak şuna": ekran kaydı bitince bekleyen eklere düşer
   const canRecord = useCanRecord();
+  const showHint = useHintSent() < HINT_MAX;
   const onClip = useCallback(
     (c: RecordedClip) => {
       const max = limitMb(storage, "VIDEO");
@@ -175,6 +201,7 @@ export function Composer({
     // Hızlı emoji yazılan taslağı ve ekleri silmesin: yalnız yazma alanındaki metin gönderildiyse temizlenir
     const fromDraft = body === text;
     onSend({ body: body.trim(), files: fromDraft ? files : [] }, mode);
+    countHint();
     if (fromDraft) {
       setText("");
       attach.clear();
@@ -385,10 +412,11 @@ export function Composer({
           <SendHorizontal className="size-[18px]" />
         </motion.button>
       </div>
-      <p className="mt-1.5 hidden pl-14 text-[11px] text-muted-foreground lg:block">
-        Enter gönderir · Shift+Enter yeni satır · dosyayı sürükleyip bırakabilir ya da yapıştırabilirsin
-        {canRecord && " · ekranını göstermek için Bak şuna"}
-      </p>
+      {showHint && (
+        <p className="mt-1.5 hidden truncate pl-14 text-[11px] text-muted-foreground lg:block">
+          Enter gönderir · Shift+Enter yeni satır · dosyayı buraya bırakabilirsin
+        </p>
+      )}
     </div>
   );
 }

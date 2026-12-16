@@ -3,10 +3,11 @@
 import { AnimatePresence, motion } from "motion/react";
 import { CircleCheck, KeyRound, Mail } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useIntroReady, useMounted } from "@/components/brand/intro";
 import { cn, greeting, todayParts } from "@/lib/utils";
 import { ease, fadeUp, stagger } from "@/theme/motion";
+import { pendingTwoFactor } from "../actions";
 import { rememberEmail, safeBack, useQueryParam } from "../client";
 import { useKnownAccounts, type KnownAccount } from "../known-accounts";
 import { AuthFrame } from "./auth-frame";
@@ -15,6 +16,7 @@ import { KnownAccounts } from "./known-accounts";
 import { PasswordForm } from "./password-form";
 import { QuickLogin, type QuickPerson } from "./quick-login";
 import { SuccessOverlay } from "./success-overlay";
+import { TwoFactorForm } from "./two-factor-form";
 
 type Mode = "password" | "code";
 
@@ -36,6 +38,20 @@ export function LoginView({ quick = [] }: { quick?: QuickPerson[] }) {
   const [typed, setTyped] = useState<string>();
   const email = typed ?? fromUrl ?? "";
   const [done, setDone] = useState(false);
+  // İki adımlı giriş: şifre doğruydu, kod bekleniyor
+  const [second, setSecond] = useState<{ email: string; devCode?: string; resendIn?: number } | null>(null);
+  const [note, setNote] = useState<string>();
+  const resume = useQueryParam("iki") === "1";
+
+  // Oturum bitti ekranından şifreyle gelindiyse bekleyen girişin kod adımı açılır
+  useEffect(() => {
+    if (!resume) return;
+    let live = true;
+    void pendingTwoFactor().then((p) => live && p && setSecond(p));
+    return () => {
+      live = false;
+    };
+  }, [resume]);
   // Bu cihazda daha önce girenler; e-posta biriyle eşleşiyorsa o kişi "seçili"
   const known = useKnownAccounts();
   const who = known.find((a) => a.email === email.trim().toLocaleLowerCase("tr"));
@@ -50,15 +66,17 @@ export function LoginView({ quick = [] }: { quick?: QuickPerson[] }) {
     );
   };
 
-  const onSuccess = () => {
-    rememberEmail(email);
+  const onSuccess = (who = email) => {
+    rememberEmail(who);
     setDone(true);
     // Tam yenileme: kabuk yeni oturumun kişisiyle baştan kurulsun
     setTimeout(() => window.location.assign(safeBack(new URLSearchParams(window.location.search).get("geri"))), 1700);
   };
 
   const hour = mounted ? todayParts().hour : 9;
-  const title = renewed
+  const title = second
+    ? "Bir adım kaldı."
+    : renewed
     ? "Yeni şifre, yeni gün."
     : who
       ? `Tekrar hoş geldin, ${who.name.split(" ")[0]}.`
@@ -70,7 +88,12 @@ export function LoginView({ quick = [] }: { quick?: QuickPerson[] }) {
     <AuthFrame overlay={<AnimatePresence>{done && <SuccessOverlay />}</AnimatePresence>}>
       {ready && (
         <motion.div className="w-full max-w-[400px]" variants={stagger(0.15, 0.08)} initial="hidden" animate="show">
-          {renewed ? (
+          {second ? (
+            <motion.p variants={fadeUp} className="flex items-center gap-1.5 text-sm font-medium text-primary">
+              <Mail className="size-4" />
+              E-postana bir kod gönderdik
+            </motion.p>
+          ) : renewed ? (
             <motion.p variants={fadeUp} className="flex items-center gap-1.5 text-sm font-medium text-success">
               <CircleCheck className="size-4" />
               Şifren yenilendi
@@ -98,6 +121,23 @@ export function LoginView({ quick = [] }: { quick?: QuickPerson[] }) {
             </AnimatePresence>
           </motion.h1>
 
+          {second ? (
+            <motion.div variants={fadeUp} className="mt-7 min-h-[17.5rem]">
+              <TwoFactorForm
+                key={second.email}
+                email={second.email}
+                devCode={second.devCode}
+                resendIn={second.resendIn}
+                onSuccess={() => onSuccess(second.email)}
+                onRestart={(message) => {
+                  setSecond(null);
+                  setPicked("password");
+                  setNote(message);
+                }}
+              />
+            </motion.div>
+          ) : (
+            <>
           {!renewed && (
             <motion.div variants={fadeUp}>
               <KnownAccounts accounts={known} selected={who?.email} onPick={pick} />
@@ -150,6 +190,10 @@ export function LoginView({ quick = [] }: { quick?: QuickPerson[] }) {
                     onEmailChange={setTyped}
                     onForgot={() => router.push(`/sifremi-unuttum${email ? `?e=${encodeURIComponent(email)}` : ""}`)}
                     onSuccess={onSuccess}
+                    onTwoFactor={(e, devCode) => {
+                      setNote(undefined);
+                      setSecond({ email: e, devCode });
+                    }}
                   />
                 ) : (
                   <CodeForm email={email} onEmailChange={setTyped} onSuccess={onSuccess} />
@@ -157,7 +201,14 @@ export function LoginView({ quick = [] }: { quick?: QuickPerson[] }) {
               </motion.div>
             </AnimatePresence>
           </motion.div>
-          <QuickLogin people={quick} onSuccess={onSuccess} />
+          {note && (
+            <p role="alert" className="-mt-2 mb-4 rounded-lg bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive">
+              {note}
+            </p>
+          )}
+            </>
+          )}
+          {!second && <QuickLogin people={quick} onSuccess={onSuccess} />}
         </motion.div>
       )}
     </AuthFrame>

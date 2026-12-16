@@ -67,7 +67,11 @@ export function Controls() {
   }, [pop]);
 
   const toggle = (p: Pop) => setPop((cur) => (cur === p ? null : p));
-  const togglePanel = (p: "people" | "chat") => useMeetStore.setState((s) => ({ panel: s.panel === p ? null : p, ...(p === "chat" && { chatUnread: 0 }) }));
+  // Yan panel açılırken açık menü (ör. tepki şeridi) kapanır: sohbetin yazma alanını örtmesin
+  const togglePanel = (p: "people" | "chat") => {
+    setPop(null);
+    useMeetStore.setState((s) => ({ panel: s.panel === p ? null : p, ...(p === "chat" && { chatUnread: 0 }) }));
+  };
 
   return (
     <div ref={ref} className="pointer-events-none absolute inset-x-0 bottom-0 z-40 flex justify-center px-2 pb-[max(env(safe-area-inset-bottom),0.75rem)]">

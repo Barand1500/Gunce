@@ -23,6 +23,7 @@ export type InviteLookup =
 
 export const INVITE_DAYS = 7;
 
-const BRANCHES: Record<string, string> = { nev: "Nevşehir", ant: "Antalya" };
-export const branchName = (id: string) => BRANCHES[id] ?? id;
+/** Şube adı: Ayarlar › Şubeler'den gelen ad listesiyle (koda gömülü şube yok); bilinmiyorsa kimliği */
+export const branchName = (id: string, names: { id: string; name: string }[] = []) =>
+  names.find((b) => b.id === id)?.name ?? id;
 export const roleName = (r: InviteRole) => (r === "MANAGER" ? "Şube Müdürü" : "Çalışan");

@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import type { Project, Task } from "@/server/types";
+import { useSettings } from "@/stores/settings";
 import {
   bump,
   isInternal,
@@ -792,6 +793,8 @@ function Paper({
   nameOf: (id: string) => string;
 }) {
   const date = new Date(createdAt).toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" });
+  // Müşteri notunun imzası: Ayarlar › Şirket adı (boşsa imza yok)
+  const company = useSettings((s) => s.company.name).trim();
   return (
     <div className="relative">
       {/* Arkadaki kâğıtlar */}
@@ -849,7 +852,7 @@ function Paper({
           {tone === "customer" && items.length > 0 && (
             <p className="mt-5 flex items-center justify-between gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
               <span>Görüşleriniz bizim için değerli. Teşekkürler! 💛</span>
-              <span className="shrink-0 font-mono text-[0.65rem] tracking-wider uppercase">GÜZEL Teknoloji</span>
+              {company && <span className="shrink-0 font-medium">{company}</span>}
             </p>
           )}
         </div>

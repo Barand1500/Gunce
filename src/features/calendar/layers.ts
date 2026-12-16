@@ -1,6 +1,6 @@
 import type { CalendarData } from "@/server/repo";
 import { hhmm, isYmd, ymd } from "./dates";
-import { HOLIDAYS } from "./holidays";
+import { HOLIDAYS, holidayLookup } from "./holidays";
 import { paydayOf } from "./payday";
 import type { CalEvent, CalItem, LayerId } from "./types";
 
@@ -83,11 +83,33 @@ export function buildItems(data: CalendarData, events: CalEvent[], from: string,
     });
   }
 
+  // Kim yok: izinli arkadaşlar (yalnızca "izinde"; tür ve not sunucudan hiç gelmez)
+  for (const a of data.away ?? []) {
+    if (a.end < from || a.start > to) continue;
+    const who = a.userId === data.viewer.id ? "Sen" : (name.get(a.userId) ?? "Biri");
+    const half = a.part === "AM" ? " · sabah" : a.part === "PM" ? " · öğleden sonra" : "";
+    items.push({
+      id: `away:${a.id}`,
+      layer: "away",
+      title: a.pending ? `${who} · izin bekliyor${half}` : `${who} izinde${half}`,
+      day: a.start,
+      endDay: a.end,
+      color: a.pending ? "var(--muted-foreground)" : "var(--chart-5)",
+      href: "/izinler",
+      icon: a.pending ? "⏳" : "🌴",
+      auto: true,
+    });
+  }
+
+  // Sunucudan gelen tatil listesi (kaynak + elle doğrulanmış); yoksa elle doğrulanmış liste
+  const holidays = data.holidays ?? HOLIDAYS;
+  const holidayOn = holidayLookup(holidays);
+
   // Maaş günleri (yalnızca gün; tutar yok)
   const [fy, fm] = from.split("-").map(Number);
   const [ty, tm] = to.split("-").map(Number);
   for (let y = fy, m = fm - 1; y < ty || (y === ty && m <= tm - 1); m === 11 ? ((m = 0), y++) : m++) {
-    const day = paydayOf(data.payday, y, m);
+    const day = paydayOf(data.payday, y, m, holidayOn);
     if (day)
       items.push({
         id: `pay:${day}`,
@@ -101,12 +123,13 @@ export function buildItems(data: CalendarData, events: CalEvent[], from: string,
       });
   }
 
-  for (const h of HOLIDAYS) {
+  for (const h of holidays) {
     if (h.day < from || h.day > to) continue;
     items.push({
       id: `hol:${h.day}`,
       layer: "holidays",
-      title: h.half ? `${h.name} (yarım gün)` : h.name,
+      title: `${h.name}${h.half ? " (yarım gün)" : ""}${h.tentative ? " · tahmini" : ""}`,
+      note: h.tentative ? "Tarih henüz kesinleşmedi; resmî ilanla değişebilir." : undefined,
       day: h.day,
       endDay: h.day,
       color: "var(--warning)",
@@ -158,6 +181,7 @@ const ORDER: Record<LayerId, number> = {
   tasks: 4,
   desk: 5,
   personal: 6,
+  away: 7,
 };
 function order(i: CalItem) {
   return (i.time ? 10 : 0) + ORDER[i.layer];

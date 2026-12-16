@@ -5,7 +5,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 import { useIsDesktop } from "@/hooks/use-media";
 import type { ChatData } from "@/server/repo";
-import { useThreads } from "../model";
+import { useShell } from "@/components/shell/shell-context";
+import { dmWith, ensureDm, useThreads } from "../model";
 import { useChat } from "../store";
 import { ThreadList } from "./thread-list";
 import { ThreadPane } from "./thread-pane";
@@ -24,15 +25,30 @@ export function ChatView({ data }: { data: ChatData }) {
   const pathname = usePathname();
   const params = useSearchParams();
   const desktop = useIsDesktop();
+  const viewOnly = !!useShell().impersonator;
+  const viewerId = data.viewer.id;
   const k = params.get("k");
   // Karar defterinden gelindiyse: bu mesaja kayılır
   const focusId = params.get("m") ?? undefined;
-  const active = infos.find((i) => i.thread.id === k);
+  /**
+   * "Mesaj" düğmeleri (Canlı takip, Ekip, El kitabı) kişiye `?k=dm-<kişi>` ile gelir. Konuşma
+   * kimlikleri bakana göre değiştiği için kişiyle olan birebir sohbet aranır; yoksa aşağıda kurulur.
+   */
+  const target = k?.startsWith("dm-") ? k.slice(3) : undefined;
+  const person = target && target !== viewerId ? data.users.find((u) => u.id === target) : undefined;
+  const active = (person && dmWith(infos, person.id)) || infos.find((i) => i.thread.id === k);
   // Masaüstünde seçim yoksa ilk (sabitlenmiş) konuşma gösterilir
   const desktopShown = active ?? infos[0];
 
   const select = (id: string) => router.replace(`${pathname}?k=${id}`, { scroll: false });
   const back = () => router.replace(pathname, { scroll: false });
+
+  // Kişiyle henüz konuşma yoksa açılır (bakış modunda özel yazışma kurulmaz)
+  useEffect(() => {
+    if (!person || active || viewOnly) return;
+    const id = ensureDm(infos, viewerId, person.id);
+    router.replace(`${pathname}?k=${id}`, { scroll: false });
+  }, [person, active, viewOnly, infos, viewerId, router, pathname]);
 
   return (
     // Sayfa kaymaz: mobilde üst bar ile alt menü arasına sabitlenir, masaüstünde
