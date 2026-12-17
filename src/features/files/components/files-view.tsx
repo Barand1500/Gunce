@@ -300,7 +300,8 @@ export function FilesView({ data }: { data: FilesData }) {
               <div key={fo.key} className="flex shrink-0 snap-center flex-col items-center">
                 <GlassFolder
                   label={fo.label}
-                  meta={`${own.length} dosya · ${formatBytes(own.reduce((a, f) => a + f.size, 0))}`}
+                  // Klasörün altında yalnızca adı: dosya sayısı ve boyutu kalabalık ediyordu (ekran okuyucu sayıyı yine duyar)
+                  meta=""
                   art={fo.art}
                   seed={i * 7 + 3}
                   width={desktop ? 300 : 270}

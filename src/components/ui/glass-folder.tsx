@@ -714,9 +714,11 @@ export function GlassFolder({
             />
             <div className="gf-label">
               <span className="gf-title">{label}</span>
-              <span className="gf-meta" key={metaLine}>
-                {metaLine}
-              </span>
+              {metaLine ? (
+                <span className="gf-meta" key={metaLine}>
+                  {metaLine}
+                </span>
+              ) : null}
             </div>
           </div>
 
