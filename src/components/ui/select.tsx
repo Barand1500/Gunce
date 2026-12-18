@@ -19,6 +19,8 @@ type Props<T extends string> = {
   label?: string;
   className?: string;
   tone?: "default" | "danger";
+  /** sm: satır içinde, daha alçak kutu */
+  size?: "md" | "sm";
 };
 
 /**
@@ -55,7 +57,15 @@ function keepInList(li: HTMLLIElement | null) {
 }
 
 /** Tasarıma uyan açılır seçim kutusu (listbox). Ok tuşları, Enter, Esc, dışarı tıklama. */
-export function Select<T extends string>({ value, onChange, options, label, className, tone = "default" }: Props<T>) {
+export function Select<T extends string>({
+  value,
+  onChange,
+  options,
+  label,
+  className,
+  tone = "default",
+  size = "md",
+}: Props<T>) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(0);
@@ -148,7 +158,8 @@ export function Select<T extends string>({ value, onChange, options, label, clas
         onClick={() => (open ? setOpen(false) : show())}
         onKeyDown={onTriggerKey}
         className={cn(
-          "flex h-11 w-full items-center gap-2 rounded-xl border bg-card px-3.5 text-left text-sm transition-colors outline-none",
+          "flex w-full items-center gap-2 border bg-card text-left text-sm transition-colors outline-none",
+          size === "sm" ? "h-9 rounded-lg px-3" : "h-11 rounded-xl px-3.5",
           open ? "border-primary/60 ring-4 ring-primary/10" : "border-input hover:border-muted-foreground/40",
           tone === "danger" && open && "border-destructive/50 ring-destructive/10",
         )}

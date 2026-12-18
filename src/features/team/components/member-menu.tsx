@@ -37,7 +37,6 @@ export function MemberMenu({
   const [open, setOpen] = useState(false);
   // Klavyeyle açıldıysa ilk satıra odaklanılır (fareyle açılınca hiçbir satır vurgulu başlamaz)
   const [byKey, setByKey] = useState(false);
-  const [confirm, setConfirm] = useState(false);
   const viewAs = canViewAs(viewer, !!impersonator, user);
 
   const items = () => [...(list.current?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? [])];
@@ -48,10 +47,7 @@ export function MemberMenu({
   }, [open, byKey]);
 
   if (!viewAs && !phone && !canManage) return null;
-  const close = () => {
-    setOpen(false);
-    setConfirm(false);
-  };
+  const close = () => setOpen(false);
   const first = user.name.split(" ")[0];
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp" && e.key !== "Home" && e.key !== "End") return;
@@ -97,7 +93,13 @@ export function MemberMenu({
         label={`${first} için işlemler`}
         className="sm:p-1.5"
       >
-        <div ref={list} role="menu" aria-label={`${first} için işlemler`} onKeyDown={onKeyDown} className="flex flex-col">
+        <div
+          ref={list}
+          role="menu"
+          aria-label={`${first} için işlemler`}
+          onKeyDown={onKeyDown}
+          className="flex flex-col"
+        >
           {viewAs && <ViewAsButton user={user} variant="item" className={ROW} />}
           {phone && (
             <a role="menuitem" href={`tel:${phone.replace(/[^\d+]/g, "")}`} onClick={close} className={ROW}>
@@ -123,44 +125,21 @@ export function MemberMenu({
           {canManage && (
             <>
               <div role="separator" className="mx-1 my-1 border-t border-border/70" />
-              {confirm ? (
-                <div className="flex h-10 items-center gap-1 pl-2.5 text-sm">
-                  <span className="flex-1 whitespace-nowrap text-destructive">Çıkarılsın mı?</span>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => setConfirm(false)}
-                    className="h-8 rounded-lg px-2 text-muted-foreground outline-none hover:text-foreground focus-visible:bg-muted"
-                  >
-                    Vazgeç
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    autoFocus
-                    onClick={() => {
-                      close();
-                      onRemove();
-                    }}
-                    className="h-8 rounded-lg bg-destructive px-2.5 font-medium text-destructive-foreground outline-none focus-visible:ring-2 focus-visible:ring-destructive/40"
-                  >
-                    Evet
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => setConfirm(true)}
-                  className={cn(
-                    ROW,
-                    "text-destructive hover:bg-destructive/10 focus-visible:bg-destructive/10 [&>svg]:text-destructive",
-                  )}
-                >
-                  <UserMinus />
-                  Ekipten çıkar
-                </button>
-              )}
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  close();
+                  onRemove();
+                }}
+                className={cn(
+                  ROW,
+                  "text-destructive hover:bg-destructive/10 focus-visible:bg-destructive/10 [&>svg]:text-destructive",
+                )}
+              >
+                <UserMinus />
+                Ekipten çıkar
+              </button>
             </>
           )}
         </div>

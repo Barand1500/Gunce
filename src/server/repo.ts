@@ -555,7 +555,28 @@ export async function getMember(id: string) {
   const show = visibleShow(!limited, prefs);
   const heat = heatFor(user.id, startOfDay(d.now));
   const likes = (await likesReceived(d.reports.filter((r) => r.userId === id), d.users)).get(id) ?? 0;
+  // Devir (ekipten çıkarırken): yalnızca onu yönetebilen bakana — kapsamındaki kişiler ve açık iş yükleri
+  const manages =
+    d.viewer.id !== id && (d.viewer.role === "OWNER" || (d.viewer.role === "MANAGER" && user.role === "EMPLOYEE"));
+  const wl = manages ? workloadOf(scope.tasks, d.now) : {};
+  const branchName = new Map(mockBranches.map((b) => [b.id, b.name]));
+  const handover = manages
+    ? [d.viewer, ...scope.team.filter((u) => u.id !== d.viewer.id)]
+        .filter((u) => u.id !== id)
+        .map((u) => ({
+          id: u.id,
+          name: u.name,
+          avatar: u.avatar,
+          title: u.title,
+          role: u.role,
+          branchId: u.branchId,
+          branch: branchName.get(u.branchId) ?? "",
+          load: wl[u.id] ?? { open: 0, overdue: 0 },
+        }))
+    : null;
   return {
+    /** Ekipten çıkarırken işleri devralabilecekler (yalnızca yöneten bakana; değilse null) */
+    handover,
     now: d.now,
     /** Raporlarına gelen toplam beğeni (Akış'ta herkesin gördüğü kalplerin toplamı) */
     likes,

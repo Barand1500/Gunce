@@ -37,6 +37,7 @@ import { cn } from "@/lib/utils";
 import type { MemberData } from "@/server/repo";
 import { heatFacts, HourHeat, Legend, peakOf, YearHeat } from "./heatmap";
 import { CelebrationSticker } from "./celebration-sticker";
+import { HandoverSheet } from "./handover-sheet";
 import { MemberMenu } from "./member-menu";
 import { ProfileSheet } from "./profile-sheet";
 
@@ -120,8 +121,8 @@ export function MemberView({ data }: { data: MemberData }) {
   const patch = useWorkspace((s) => s.memberPatches[data.user.id]);
   const added = useWorkspace((s) => s.addedMembers);
   const updateMember = useWorkspace((s) => s.updateMember);
-  const removeMember = useWorkspace((s) => s.removeMember);
-  const restoreMember = useWorkspace((s) => s.restoreMember);
+  const handOver = useWorkspace((s) => s.handOver);
+  const [leaving, setLeaving] = useState(false);
   const toast = useWorkspace((s) => s.toast);
   const user = { ...data.user, ...patch };
   // Patron herkesi, şube müdürü çalışanları yönetir; kimse kendini çıkaramaz
@@ -136,11 +137,9 @@ export function MemberView({ data }: { data: MemberData }) {
     .filter((u) => u.id !== user.id)
     .map((u) => u.email.toLocaleLowerCase("tr"));
 
-  const remove = () => {
-    removeMember(user.id);
-    toast(`${user.name} ekipten çıkarıldı`, "info", { label: "Geri al", run: () => restoreMember(user.id) });
-    router.push("/ekip");
-  };
+  // Ekipten çıkarma: önce devir penceresi (açık görevler ve süren projeler sahipsiz kalmasın)
+  const openTasks = tasks.filter((t) => t.status !== "DONE");
+  const liveProjects = projects.filter((p) => p.status !== "DONE");
   const first = user.name.split(" ")[0];
   const sharedProjects = show.projects && projects.length > 0;
   const sharedThanks = thanksOn && show.thanks;
@@ -321,7 +320,7 @@ export function MemberView({ data }: { data: MemberData }) {
                     phone={show.phone ? user.phone : undefined}
                     canManage={canManage}
                     onEdit={() => setEditing(true)}
-                    onRemove={remove}
+                    onRemove={() => setLeaving(true)}
                   />
                   <Link
                     href={`/sohbet?k=dm-${user.id}`}
@@ -565,6 +564,23 @@ export function MemberView({ data }: { data: MemberData }) {
           />
         )}
       </Sheet>
+      {canManage && data.handover && (
+        <HandoverSheet
+          open={leaving}
+          onClose={() => setLeaving(false)}
+          user={user}
+          heirs={data.handover}
+          tasks={openTasks}
+          projects={liveProjects}
+          now={data.now}
+          onConfirm={(plan, { details, toast: text }) => {
+            const undo = handOver(user.id, plan, details);
+            setLeaving(false);
+            toast(text, "info", { label: "Geri al", run: undo });
+            router.push("/ekip");
+          }}
+        />
+      )}
     </div>
   );
 }

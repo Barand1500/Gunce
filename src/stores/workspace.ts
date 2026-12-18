@@ -23,6 +23,12 @@ type Toast = {
   count?: number;
 };
 
+/** Devir planı: her görevin yeni atananları (ilk eleman sorumlu) ve her projenin yeni ekibi */
+export type HandOverPlan = {
+  tasks: { id: string; assigneeIds: string[] }[];
+  projects: { id: string; memberIds: string[] }[];
+};
+
 /** Ekranda aynı anda en fazla bu kadar bildirim durur; fazlası en eskiden düşer */
 const MAX_TOASTS = 3;
 
@@ -64,6 +70,11 @@ type State = {
   updateMember: (id: string, patch: Partial<User>) => void;
   removeMember: (id: string) => void;
   restoreMember: (id: string) => void;
+  /**
+   * Ekipten çıkarırken devir: görevlerin atananları ve projelerin ekibi tek adımda değişir, kişi çıkar.
+   * details işlem geçmişine yazılır. Dönen fonksiyon hepsini önceki hâline getirir (Geri al).
+   */
+  handOver: (id: string, plan: HandOverPlan, details: string[]) => () => void;
   setAvatarPicker: (open: boolean) => void;
   toast: (text: string, tone?: Toast["tone"], action?: Toast["action"]) => void;
   dismiss: (id: number) => void;
@@ -241,11 +252,65 @@ export const useWorkspace = create<State>()(
         set((s) => ({ removedMemberIds: s.removedMemberIds.filter((x) => x !== id) }));
         audit("member.restore", { type: "member", id, name: memberName(get(), id) }, ["Çıkarma geri alındı"]);
       },
+      handOver: (id, plan, details) => {
+        const s0 = get();
+        const taskNext = new Map(
+          plan.tasks.map((t) => [t.id, { assigneeId: t.assigneeIds[0], assigneeIds: t.assigneeIds }]),
+        );
+        const projNext = new Map(plan.projects.map((p) => [p.id, { memberIds: p.memberIds }]));
+        // Geri alma için yalnızca dokunulan kayıtların önceki hâli (yama ya da istemcide eklenen kaydın kendisi)
+        const prevTaskPatch = new Map([...taskNext.keys()].map((k) => [k, s0.taskPatches[k]]));
+        const prevAddedTasks = s0.addedTasks.filter((t) => taskNext.has(t.id));
+        const prevProjPatch = new Map([...projNext.keys()].map((k) => [k, s0.projectPatches[k]]));
+        const prevAddedProjects = s0.addedProjects.filter((p) => projNext.has(p.id));
+        const name = memberName(s0, id);
+
+        set((s) => {
+          const addedT = new Set(s.addedTasks.map((t) => t.id));
+          const addedP = new Set(s.addedProjects.map((p) => p.id));
+          const taskPatches = { ...s.taskPatches };
+          for (const [k, v] of taskNext) if (!addedT.has(k)) taskPatches[k] = { ...taskPatches[k], ...v };
+          const projectPatches = { ...s.projectPatches };
+          for (const [k, v] of projNext) if (!addedP.has(k)) projectPatches[k] = { ...projectPatches[k], ...v };
+          return {
+            addedTasks: s.addedTasks.map((t) => (taskNext.has(t.id) ? { ...t, ...taskNext.get(t.id) } : t)),
+            taskPatches,
+            addedProjects: s.addedProjects.map((p) => (projNext.has(p.id) ? { ...p, ...projNext.get(p.id) } : p)),
+            projectPatches,
+            removedMemberIds: [...new Set([...s.removedMemberIds, id])],
+          };
+        });
+        audit("member.remove", { type: "member", id, name }, ["Ekipten çıkarıldı", ...details]);
+
+        return () => {
+          set((s) => {
+            const restore = <V>(cur: Record<string, V>, prev: Map<string, V | undefined>) => {
+              const out = { ...cur };
+              for (const [k, v] of prev) {
+                if (v) out[k] = v;
+                else delete out[k];
+              }
+              return out;
+            };
+            return {
+              addedTasks: s.addedTasks.map((t) => prevAddedTasks.find((x) => x.id === t.id) ?? t),
+              taskPatches: restore(s.taskPatches, prevTaskPatch),
+              addedProjects: s.addedProjects.map((p) => prevAddedProjects.find((x) => x.id === p.id) ?? p),
+              projectPatches: restore(s.projectPatches, prevProjPatch),
+              removedMemberIds: s.removedMemberIds.filter((x) => x !== id),
+            };
+          });
+          audit("member.restore", { type: "member", id, name }, ["Çıkarma ve devir geri alındı"]);
+        };
+      },
       setAvatarPicker: (avatarPickerOpen) => set({ avatarPickerOpen }),
       toast: (text, tone = "success", action) => {
         const arm = (id: number) => {
           clearTimeout(toastTimers.get(id));
-          toastTimers.set(id, setTimeout(() => get().dismiss(id), action ? 5200 : 3200));
+          toastTimers.set(
+            id,
+            setTimeout(() => get().dismiss(id), action ? 5200 : 3200),
+          );
         };
         // Eylemsiz ve aynı metinli bildirim zaten ekrandaysa: yenisi açılmaz, sayısı artar
         const same = !action && get().toasts.find((t) => !t.action && t.text === text && t.tone === tone);
