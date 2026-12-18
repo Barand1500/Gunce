@@ -8,7 +8,10 @@ import { getModules } from "@/server/modules";
 import { clean, issues } from "./logic";
 import { canAsk, canManage, recipientsOf, type Actor } from "./rules";
 import {
+  addTemplate,
   findSurvey,
+  listTemplates,
+  removeTemplate,
   notify,
   peopleNow,
   removeSurvey,
@@ -340,4 +343,57 @@ export async function surveyCsv(id: unknown): Promise<{ ok: true; csv: string; n
     .replace(/^-|-$/g, "")
     .slice(0, 40);
   return { ok: true, csv, name: `anket-${slug || "sonuclar"}.csv` };
+}
+
+/* ─── Şirketin şablonları (yalnızca patron) ─────────────── */
+
+/** Kaydedilebilecek en fazla şablon (liste sade kalsın) */
+const MAX_TEMPLATES = 30;
+const templateSchema = z.object({
+  title: z.string().trim().min(1, "Şablona bir ad ver").max(LIMITS.title, `Ad en fazla ${LIMITS.title} harf`),
+  line: z.string().trim().max(160, "Kısa açıklama en fazla 160 harf").optional(),
+  intro: z.string().trim().max(LIMITS.intro, `Açıklama en fazla ${LIMITS.intro} harf`).optional(),
+  anonymous: z.boolean(),
+  questions: z.array(question).min(1, "En az bir soru ekle").max(LIMITS.questions, `En fazla ${LIMITS.questions} soru`),
+});
+
+export async function saveTemplate(input: unknown): Promise<{ ok: true; id: string } | Fail> {
+  const a = await actor();
+  if ("error" in a) return fail(a.error);
+  if (a.user.role !== "OWNER") return fail("Şablonu yalnızca patron kaydedebilir");
+  const parsed = templateSchema.safeParse(input);
+  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Geçersiz şablon");
+  const v = parsed.data;
+  const questions = v.questions.map(tidy);
+  // Gönderilecek bir anketle aynı denetim: boş soru, kırık yol, döngü olmasın
+  const bad = issues({ title: v.title, questions }).find((x) => x.level === "error");
+  if (bad) return fail(bad.text);
+  const all = await listTemplates();
+  if (all.length >= MAX_TEMPLATES) return fail(`En fazla ${MAX_TEMPLATES} şablon kaydedilebilir; önce birini sil`);
+  if (all.some((t) => t.title.toLocaleLowerCase("tr") === v.title.toLocaleLowerCase("tr")))
+    return fail("Bu adla bir şablon zaten var");
+  const id = randomUUID();
+  await addTemplate({
+    id,
+    title: v.title,
+    line: v.line ?? "",
+    intro: v.intro ?? "",
+    anonymous: v.anonymous,
+    questions,
+    authorId: a.user.id,
+    createdAt: new Date().toISOString(),
+  });
+  revalidatePath("/anketler/yeni");
+  return { ok: true, id };
+}
+
+export async function deleteTemplate(id: unknown): Promise<{ ok: true } | Fail> {
+  const a = await actor();
+  if ("error" in a) return fail(a.error);
+  if (a.user.role !== "OWNER") return fail("Şablonu yalnızca patron silebilir");
+  const parsed = idStr.safeParse(id);
+  if (!parsed.success) return fail("Geçersiz şablon");
+  if (!(await removeTemplate(parsed.data))) return fail("Şablon bulunamadı");
+  revalidatePath("/anketler/yeni");
+  return { ok: true };
 }

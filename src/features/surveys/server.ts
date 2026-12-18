@@ -8,7 +8,7 @@ import type { PageContext } from "@/server/repo";
 import { activePeople } from "@/features/expenses/server";
 import { nextOf, walk } from "./logic";
 import { canManage, canSee, canSeeResults, recipientsOf, type Actor, type Person } from "./rules";
-import { TEMPLATES } from "./templates";
+import { TEMPLATES, type Template } from "./templates";
 import {
   ANON_MIN,
   END,
@@ -866,6 +866,7 @@ export async function builderData(ctx: PageContext, id?: string) {
   const people = await peopleNow();
   const draft = id ? await findSurvey(id) : null;
   if (id && (!draft || draft.authorId !== viewer.id || draft.status !== "DRAFT")) return null;
+  const saved = await listTemplates();
   const askable = new Set(
     people
       .filter((p) => p.id !== viewer.id && (viewer.role === "OWNER" || p.branchId === viewer.branchId))
@@ -878,9 +879,66 @@ export async function builderData(ctx: PageContext, id?: string) {
     people: lite(ctx).filter((p) => askable.has(p.id)),
     branches: branchList().filter((b) => viewer.role === "OWNER" || b.id === viewer.branchId),
     viewOnly: ctx.scope.viewOnly,
+    /** Şirketin kaydettiği şablonlar (herkes kullanır; yalnızca patron kaydeder ve siler) */
+    saved: saved.map((t) => ({ ...t, by: people.find((p) => p.id === t.authorId)?.name ?? "" })),
   };
 }
 export type BuilderData = NonNullable<Awaited<ReturnType<typeof builderData>>>;
+
+/* ─── Şirketin şablonları ───────────────────────────────── */
+
+/** Patronun kaydettiği şablon: hazır şablonlarla aynı biçim + kim, ne zaman */
+export type SavedTemplate = Template & { authorId: string; createdAt: string };
+
+const tg = globalThis as unknown as { __gunceSurveyTemplates?: SavedTemplate[] };
+const savedMemory = (): SavedTemplate[] => (tg.__gunceSurveyTemplates ??= []);
+
+/** En yeni önce. Şirketteki herkes görür (yalnızca patron ekler/siler — eylemler denetler). */
+export async function listTemplates(): Promise<SavedTemplate[]> {
+  if (isDemo) return [...savedMemory()];
+  const rows = await db().surveyTemplate.findMany({ orderBy: { createdAt: "desc" }, take: 60 });
+  return rows.map((r) => ({
+    id: r.id,
+    title: r.title,
+    line: r.line ?? "",
+    intro: r.intro ?? "",
+    anonymous: r.anonymous,
+    questions: r.questions as Question[],
+    authorId: r.authorId,
+    createdAt: r.createdAt.toISOString(),
+  }));
+}
+
+export async function addTemplate(t: SavedTemplate): Promise<void> {
+  if (isDemo) {
+    savedMemory().unshift(t);
+    return;
+  }
+  await db().surveyTemplate.create({
+    data: {
+      id: t.id,
+      authorId: t.authorId,
+      title: t.title,
+      line: t.line || null,
+      intro: t.intro || null,
+      anonymous: t.anonymous,
+      questions: t.questions,
+      createdAt: new Date(t.createdAt),
+    },
+  });
+}
+
+export async function removeTemplate(id: string): Promise<boolean> {
+  if (isDemo) {
+    const m = savedMemory();
+    const i = m.findIndex((t) => t.id === id);
+    if (i < 0) return false;
+    m.splice(i, 1);
+    return true;
+  }
+  const r = await db().surveyTemplate.deleteMany({ where: { id } });
+  return r.count > 0;
+}
 
 /** Yanıt bekleyen anket sayısı ("Seni bekleyenler") */
 export async function pendingCount(viewer: Actor): Promise<number> {

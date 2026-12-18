@@ -546,3 +546,19 @@ model SurveyRespondent {
   @@index([userId])
   @@map("survey_respondent")
 }
+
+/// Şirketin kendi anket şablonları: patron bir anketi şablon olarak kaydeder, herkes "Anket oluştur"da görür.
+/// Sorular ve koşullu akış survey.questions ile aynı JSON biçiminde.
+model SurveyTemplate {
+  id        String   @id @db.VarChar(36)
+  authorId  String   @db.VarChar(36)
+  title     String   @db.VarChar(120)
+  line      String?  @db.VarChar(160)
+  intro     String?  @db.VarChar(400)
+  anonymous Boolean  @default(false)
+  questions Json
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("survey_template")
+}

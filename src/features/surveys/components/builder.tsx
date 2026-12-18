@@ -6,6 +6,7 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
+  BookmarkPlus,
   Copy,
   Eye,
   GitBranch,
@@ -25,11 +26,12 @@ import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Select, type SelectOption } from "@/components/ui/select";
+import { Sheet } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { cn } from "@/lib/utils";
 import { useWorkspace } from "@/stores/workspace";
-import { saveSurvey } from "../actions";
+import { deleteTemplate, saveSurvey, saveTemplate } from "../actions";
 import { exitsOf, issues as findIssues, type Issue } from "../logic";
 import type { BuilderData } from "../server";
 import { BLANK, TEMPLATES, type Template } from "../templates";
@@ -117,7 +119,7 @@ export function Builder({ data, template }: { data: BuilderData; template?: stri
   const toast = useWorkspace((s) => s.toast);
   const d = data.draft;
   const owner = data.viewer.role === "OWNER";
-  const startTpl = TEMPLATES.find((t) => t.id === template);
+  const startTpl = [...TEMPLATES, ...data.saved].find((t) => t.id === template);
   const [picked, setPicked] = useState(!!d || !!startTpl || template === "bos");
   const [title, setTitle] = useState(d?.title ?? startTpl?.title ?? "");
   const [intro, setIntro] = useState(d?.intro ?? startTpl?.intro ?? "");
@@ -134,6 +136,7 @@ export function Builder({ data, template }: { data: BuilderData; template?: stri
   const [preview, setPreview] = useState(false);
   const [hoverQ, setHoverQ] = useState<string | null>(null);
   const [tried, setTried] = useState(false);
+  const [asTemplate, setAsTemplate] = useState(false);
 
   const all = findIssues({ title, questions });
   const errors = all.filter((x) => x.level === "error");
@@ -227,7 +230,7 @@ export function Builder({ data, template }: { data: BuilderData; template?: stri
     }
   };
 
-  if (!picked) return <TemplatePicker onPick={use} />;
+  if (!picked) return <TemplatePicker saved={data.saved} owner={owner && !data.viewOnly} onPick={use} />;
 
   return (
     <div className="pb-16">
@@ -310,9 +313,27 @@ export function Builder({ data, template }: { data: BuilderData; template?: stri
           busy={busy}
           onPreview={() => setPreview(true)}
           onSave={save}
+          onTemplate={
+            owner
+              ? () => {
+                  setTried(true);
+                  if (errors.length) return toast(errors[0].text, "info");
+                  setAsTemplate(true);
+                }
+              : undefined
+          }
           ro={data.viewOnly}
         />
       </div>
+
+      {owner && (
+        <TemplateSheet
+          open={asTemplate}
+          onClose={() => setAsTemplate(false)}
+          initialTitle={title}
+          payload={{ intro: intro.trim() || undefined, anonymous, questions }}
+        />
+      )}
 
       <Preview
         open={preview}
@@ -326,8 +347,33 @@ export function Builder({ data, template }: { data: BuilderData; template?: stri
 
 /* ─── Şablon seçici ─────────────────────────────────────── */
 
-function TemplatePicker({ onPick }: { onPick: (t: Template | null) => void }) {
-  const reduce = useReducedMotion();
+type Pickable = Template & { by?: string };
+
+/**
+ * İki sütunlu şablon seçici: üstte şirketin kaydettikleri (patron kaydeder, herkes kullanır), altta hazırlar.
+ * "Boş sayfayla başla" başlığın yanında. Patron kaydedilen şablonu satırın sağından siler.
+ */
+function TemplatePicker({
+  saved,
+  owner,
+  onPick,
+}: {
+  saved: Pickable[];
+  owner: boolean;
+  onPick: (t: Template | null) => void;
+}) {
+  const toast = useWorkspace((s) => s.toast);
+  const [mine, setMine] = useState(saved);
+  const [asking, setAsking] = useState<string | null>(null);
+
+  const drop = async (id: string) => {
+    setAsking(null);
+    const r = await deleteTemplate(id).catch(() => null);
+    if (!r?.ok) return toast(r?.error ?? "Bağlantı koptu, tekrar dene", "info");
+    setMine((m) => m.filter((t) => t.id !== id));
+    toast("Şablon silindi", "success");
+  };
+
   return (
     <div className="pb-16">
       <Link
@@ -336,38 +382,218 @@ function TemplatePicker({ onPick }: { onPick: (t: Template | null) => void }) {
       >
         <ArrowLeft className="size-4" /> Anketler
       </Link>
-      <h1 className="mt-4 font-display text-[2rem] leading-tight font-semibold tracking-tight lg:text-[2.5rem]">
-        Ne sormak istiyorsun?
-      </h1>
-      <p className="mt-1 text-sm text-muted-foreground">Boş bir sayfayla başla ya da hazır bir akışı uyarla.</p>
-      <ul className="mt-8 max-w-3xl divide-y divide-border/70 border-y border-border/70">
-        {[null, ...TEMPLATES].map((t, i) => (
-          <motion.li
-            key={t?.id ?? "bos"}
-            initial={reduce ? { opacity: 0 } : { opacity: 0, x: -8 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: i * 0.04 }}
-          >
+      <div className="mt-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+        <div>
+          <h1 className="font-display text-[2rem] leading-tight font-semibold tracking-tight lg:text-[2.5rem]">
+            Ne sormak istiyorsun?
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">Hazır bir akışı uyarla ya da boş bir sayfayla başla.</p>
+        </div>
+        <Button variant="outline" onClick={() => onPick(null)}>
+          <Plus /> Boş sayfayla başla
+        </Button>
+      </div>
+
+      {mine.length > 0 && (
+        <TemplateGroup title="Şirketin şablonları" note="Kaydedilenler herkesin listesinde çıkar.">
+          {mine.map((t, i) => (
+            <TemplateRow
+              key={t.id}
+              t={t}
+              i={i}
+              by={t.by}
+              onPick={() => onPick(t)}
+              asking={asking === t.id}
+              onAsk={owner ? () => setAsking(t.id) : undefined}
+              onCancel={() => setAsking(null)}
+              onDelete={() => drop(t.id)}
+            />
+          ))}
+        </TemplateGroup>
+      )}
+
+      <TemplateGroup title="Hazır şablonlar">
+        {TEMPLATES.map((t, i) => (
+          <TemplateRow key={t.id} t={t} i={i + mine.length} onPick={() => onPick(t)} />
+        ))}
+      </TemplateGroup>
+    </div>
+  );
+}
+
+function TemplateGroup({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
+  return (
+    <section className="mt-10">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+        <h2 className="font-display text-lg font-semibold tracking-tight">{title}</h2>
+        {note && <p className="text-xs text-muted-foreground">{note}</p>}
+      </div>
+      {/* İki sütun; satırlar ince çizgiyle ayrılır (kutu yok) */}
+      <ul className="mt-3 grid border-t border-border/70 lg:grid-cols-2 lg:gap-x-10">{children}</ul>
+    </section>
+  );
+}
+
+function TemplateRow({
+  t,
+  i,
+  by,
+  onPick,
+  asking,
+  onAsk,
+  onCancel,
+  onDelete,
+}: {
+  t: Template;
+  i: number;
+  by?: string;
+  onPick: () => void;
+  asking?: boolean;
+  onAsk?: () => void;
+  onCancel?: () => void;
+  onDelete?: () => void;
+}) {
+  const reduce = useReducedMotion();
+  const branching = t.questions.some((q) => q.rules.length > 0 || q.otherwise !== NEXT);
+  const meta = [`${t.questions.length} soru`, branching && "koşullu", t.anonymous && "isimsiz"]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <motion.li
+      initial={reduce ? { opacity: 0 } : { opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: Math.min(i, 12) * 0.03 }}
+      className="group relative border-b border-border/70"
+    >
+      <button
+        type="button"
+        onClick={onPick}
+        className="flex w-full items-center gap-4 py-4 text-left transition-colors hover:bg-muted/40 sm:px-2"
+      >
+        <MiniFlow questions={t.questions} />
+        <span className="min-w-0 flex-1">
+          <span className="block font-medium">{t.title}</span>
+          <span className="line-clamp-2 block text-sm text-muted-foreground">
+            {t.line || t.intro || "Kendi şablonunuz."}
+          </span>
+          <span className="mt-1 block text-xs text-muted-foreground/80">
+            {meta}
+            {by ? ` · ${by.split(" ")[0]} kaydetti` : ""}
+          </span>
+        </span>
+      </button>
+      {onAsk &&
+        (asking ? (
+          <div className="absolute inset-y-0 right-0 flex items-center gap-1 bg-gradient-to-l from-background from-70% pl-8 text-sm">
+            <span className="text-destructive">Silinsin mi?</span>
             <button
               type="button"
-              onClick={() => onPick(t)}
-              className="group flex w-full items-center gap-4 py-4 text-left transition-colors hover:bg-muted/40 sm:px-2"
+              onClick={onCancel}
+              className="h-8 rounded-lg px-2 text-muted-foreground hover:text-foreground"
             >
-              <MiniFlow questions={t?.questions ?? []} />
-              <span className="min-w-0 flex-1">
-                <span className="block font-medium">{t?.title ?? "Boş anket"}</span>
-                <span className="block text-sm text-muted-foreground">
-                  {t ? t.line : "Soruları ve yolları sen kur."}
-                </span>
-              </span>
-              <span className="hidden shrink-0 text-xs text-muted-foreground sm:block">
-                {t ? `${t.questions.length} soru${t.anonymous ? " · isimsiz" : ""}` : ""}
-              </span>
+              Vazgeç
             </button>
-          </motion.li>
+            <button
+              type="button"
+              onClick={onDelete}
+              className="h-8 rounded-lg bg-destructive px-2.5 font-medium text-destructive-foreground"
+            >
+              Sil
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={onAsk}
+            aria-label={`${t.title} şablonunu sil`}
+            className="absolute top-3 right-1 grid size-8 place-items-center rounded-full text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:bg-muted hover:text-destructive focus-visible:opacity-100 max-lg:opacity-100"
+          >
+            <Trash2 className="size-4" />
+          </button>
         ))}
-      </ul>
-    </div>
+    </motion.li>
+  );
+}
+
+/** Patron: anketi şirketin şablonu olarak kaydeder (ad + tek satırlık açıklama) */
+function TemplateSheet({
+  open,
+  onClose,
+  initialTitle,
+  payload,
+}: {
+  open: boolean;
+  onClose: () => void;
+  initialTitle: string;
+  payload: { intro?: string; anonymous: boolean; questions: Question[] };
+}) {
+  const toast = useWorkspace((s) => s.toast);
+  const [title, setTitle] = useState(initialTitle);
+  const [line, setLine] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // Her açılışta anketin güncel adıyla başlasın
+  const [lastOpen, setLastOpen] = useState(open);
+  if (open !== lastOpen) {
+    setLastOpen(open);
+    if (open) {
+      setTitle(initialTitle);
+      setError(null);
+    }
+  }
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    const r = await saveTemplate({ title: title.trim(), line: line.trim() || undefined, ...payload }).catch(() => null);
+    setBusy(false);
+    if (!r) return setError("Bağlantı koptu, tekrar dene");
+    if (!r.ok) return setError(r.error);
+    onClose();
+    setLine("");
+    toast('Şablon kaydedildi; artık herkes "Anket oluştur"da görür', "success");
+  };
+
+  return (
+    <Sheet open={open} onClose={onClose} title="Şablon olarak kaydet">
+      <form onSubmit={submit} className="space-y-4 px-5 pb-5">
+        <p className="text-sm text-muted-foreground">
+          Sorular ve koşullu yollar şablona girer; kime gideceği ve son gün girmez. Şirketteki herkes bu şablonla anket
+          açabilir.
+        </p>
+        <label className="block space-y-1.5">
+          <span className="text-sm font-medium">Şablonun adı</span>
+          <input
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            maxLength={LIMITS.title}
+            autoFocus
+            className="h-11 w-full rounded-xl border border-input bg-card px-3.5 text-sm outline-none focus:border-primary/60 focus:ring-4 focus:ring-primary/10"
+          />
+        </label>
+        <label className="block space-y-1.5">
+          <span className="text-sm font-medium">
+            Ne işe yarar? <span className="font-normal text-muted-foreground">(isteğe bağlı)</span>
+          </span>
+          <input
+            value={line}
+            onChange={(e) => setLine(e.target.value)}
+            maxLength={160}
+            placeholder="Ör. Çeyrek sonunda ekibin nabzını tutar."
+            className="h-11 w-full rounded-xl border border-input bg-card px-3.5 text-sm outline-none placeholder:text-muted-foreground/60 focus:border-primary/60 focus:ring-4 focus:ring-primary/10"
+          />
+        </label>
+        {error && <p className="text-sm text-destructive">{error}</p>}
+        <div className="flex justify-end gap-2 pt-1">
+          <Button type="button" variant="ghost" onClick={onClose}>
+            Vazgeç
+          </Button>
+          <Button type="submit" disabled={busy || !title.trim()}>
+            <BookmarkPlus /> {busy ? "Kaydediliyor…" : "Kaydet"}
+          </Button>
+        </div>
+      </form>
+    </Sheet>
   );
 }
 
@@ -375,7 +601,8 @@ function TemplatePicker({ onPick }: { onPick: (t: Template | null) => void }) {
 function MiniFlow({ questions }: { questions: Question[] }) {
   const n = Math.max(1, questions.length);
   const W = 88;
-  const x = (i: number) => 8 + (i * (W - 16)) / Math.max(1, n - 1 || 1);
+  // Tek soruluk şablonda nokta ortada dursun
+  const x = (i: number) => (n === 1 ? W / 2 : 8 + (i * (W - 16)) / (n - 1));
   const arcs: { from: number; to: number }[] = [];
   questions.forEach((_, i) => {
     for (const e of exitsOf({ questions }, i)) {
@@ -1024,6 +1251,7 @@ function SendPanel({
   busy,
   onPreview,
   onSave,
+  onTemplate,
   ro,
 }: {
   data: BuilderData;
@@ -1039,6 +1267,8 @@ function SendPanel({
   errors: Issue[];
   busy: "draft" | "send" | null;
   onPreview: () => void;
+  /** Yalnızca patron: anketi şirketin şablonu olarak kaydet */
+  onTemplate?: () => void;
   onSave: (send: boolean) => void;
   ro: boolean;
 }) {
@@ -1221,6 +1451,15 @@ function SendPanel({
               {busy === "draft" ? "Kaydediliyor…" : "Taslak kaydet"}
             </Button>
           </div>
+          {onTemplate && (
+            <button
+              type="button"
+              onClick={onTemplate}
+              className="flex w-full items-center justify-center gap-1.5 pt-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <BookmarkPlus className="size-4" /> Şablon olarak kaydet
+            </button>
+          )}
         </div>
       )}
     </aside>
