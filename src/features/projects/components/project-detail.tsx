@@ -31,6 +31,7 @@ import { Mascot } from "@/features/tour/mascot";
 import { useShell } from "@/components/shell/shell-context";
 import { milestonesFromTemplate, projectHealth, projectProgress, stageRisk, type MilestoneProgress } from "../progress";
 import { DecisionLog } from "@/features/decisions/components/decision-log";
+import { GoalTag } from "@/features/goals/components/goal-tag";
 import { MilestoneEditor, MilestoneTemplates } from "./milestone-editor";
 import { MilestoneTimeline } from "./milestone-timeline";
 import { ProgressExplain } from "./progress-explain";
@@ -202,6 +203,7 @@ export function ProjectDetail({ data }: { data: ProjectData }) {
               <Badge tone={STATUS[p.status].tone}>{STATUS[p.status].label}</Badge>
               {health && <HealthTag health={health} className="text-sm" />}
               {p.client && <span className="text-sm text-muted-foreground">{p.client}</span>}
+              <GoalTag projectId={p.id} />
             </div>
             <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight lg:text-5xl">{p.name}</h1>
             <p className="mt-3 max-w-2xl text-muted-foreground">{p.description}</p>

@@ -19,6 +19,8 @@ import {
   Wallet,
   BookOpen,
   TreePalm,
+  Mountain,
+  Vote,
   X,
 } from "lucide-react";
 import Link from "next/link";
@@ -49,6 +51,8 @@ const ICON = {
   EXPENSE: Wallet,
   HANDBOOK: BookOpen,
   LEAVE: TreePalm,
+  GOAL: Mountain,
+  SURVEY: Vote,
 };
 const TONE = {
   COMMENT: "bg-info/12 text-info",
@@ -63,6 +67,8 @@ const TONE = {
   EXPENSE: "bg-chart-4/14 text-chart-4",
   HANDBOOK: "bg-chart-2/14 text-chart-2",
   LEAVE: "bg-chart-5/14 text-chart-5",
+  GOAL: "bg-chart-3/14 text-chart-3",
+  SURVEY: "bg-chart-4/14 text-chart-4",
 };
 
 /** Sunucu bildirimleri + bakan kişiye gelen teşekkür notları */

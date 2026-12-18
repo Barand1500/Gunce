@@ -440,6 +440,16 @@ export async function getReview() {
  * İzinler: kişinin dilekçeleri, karar bekleyenler, gün kumbaraları ve "kim yok" (sunucuda süzülür:
  * çalışana başkasının izin türü ya da notu gitmez).
  */
+/**
+ * Kendi sunucu dosyası olan sayfalar için ortak bağlam (Hedefler, Anketler): bakan, kapsamı, kişiler, an.
+ * Telefonlar load() içinde zaten süzülmüş gelir.
+ */
+export async function pageContext() {
+  const d = await load();
+  return { viewer: d.viewer, scope: d.scope, users: d.users, now: d.now };
+}
+export type PageContext = Awaited<ReturnType<typeof pageContext>>;
+
 export async function getLeaves(openId?: string) {
   const d = await load();
   const { viewer, scope } = d;

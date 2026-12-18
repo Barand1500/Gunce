@@ -161,7 +161,7 @@ export type DailyReport = {
   likedBy?: string[];
 };
 
-export type NotificationType = "COMMENT" | "APPROVED" | "CHANGES" | "TASK" | "REMINDER" | "THANKS" | "SECURITY" | "REQUEST" | "CALENDAR" | "EXPENSE" | "HANDBOOK" | "LEAVE";
+export type NotificationType = "COMMENT" | "APPROVED" | "CHANGES" | "TASK" | "REMINDER" | "THANKS" | "SECURITY" | "REQUEST" | "CALENDAR" | "EXPENSE" | "HANDBOOK" | "LEAVE" | "GOAL" | "SURVEY";
 export type Notification = {
   id: string;
   type: NotificationType;
@@ -200,7 +200,9 @@ export type ScreenKey =
   | "takvim"
   | "harcamalar"
   | "elkitabi"
-  | "izinler";
+  | "izinler"
+  | "hedefler"
+  | "anketler";
 export type PresenceStatus = "ONLINE" | "IDLE" | "OFFLINE";
 export type Presence = {
   userId: string;

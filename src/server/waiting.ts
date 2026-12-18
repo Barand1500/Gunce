@@ -3,6 +3,7 @@ import { activePeople, listExpenses } from "@/features/expenses/server";
 import { canDecide as canDecideExpense } from "@/features/expenses/rules";
 import { listPages as hbListPages, listSignatures as hbListSignatures } from "@/features/handbook/server";
 import { pendingFor as leavesPendingFor } from "@/features/leave/server";
+import { pendingCount as surveysPending } from "@/features/surveys/server";
 import type { ModuleState } from "@/lib/modules";
 import type { Scope } from "./scope";
 import type { User } from "./types";
@@ -15,10 +16,10 @@ import type { User } from "./types";
  * başkasının ayrıntısı gitmez, yalnızca sayı.
  *
  *   Patron / müdür → onay bekleyen raporlar, incelemedeki görevler, cepten harcamalar, izin dilekçeleri
- *   Herkes        → imzası beklenen El kitabı sayfaları, düzeltme istenen kendi raporları
+ *   Herkes        → imzası beklenen El kitabı sayfaları, düzeltme istenen kendi raporları, yanıt bekleyen anketler
  */
 
-export type WaitingKind = "report" | "expense" | "leave" | "task" | "signature";
+export type WaitingKind = "report" | "expense" | "leave" | "task" | "signature" | "survey";
 export type WaitingItem = {
   kind: WaitingKind;
   count: number;
@@ -32,7 +33,7 @@ export type WaitingItem = {
 export type WaitingCtx = { viewer: User; scope: Scope; modules: ModuleState; now: string };
 
 /** Kalemlerin sabit sırası (en sık iş önce) */
-const ORDER: WaitingKind[] = ["report", "leave", "expense", "task", "signature"];
+const ORDER: WaitingKind[] = ["report", "leave", "expense", "task", "signature", "survey"];
 
 export async function waitingSummary({ viewer, scope, modules, now }: WaitingCtx): Promise<WaitingItem[]> {
   const out: WaitingItem[] = [];
@@ -87,6 +88,12 @@ export async function waitingSummary({ viewer, scope, modules, now }: WaitingCtx
       (p) => p.required && !mine.some((s) => s.pageId === p.id && s.epoch === p.signEpoch),
     ).length;
     if (n) out.push({ kind: "signature", count: n, href: "/el-kitabi", label: "imza", title: "İmzanı bekleyen El kitabı sayfası" });
+  }
+
+  /* Anketler: yanıtını bekleyenler (herkes kendi yanıtı için) */
+  if (modules.anketler && !scope.viewOnly) {
+    const n = await surveysPending({ id: viewer.id, role: viewer.role, branchId: viewer.branchId });
+    if (n) out.push({ kind: "survey", count: n, href: "/anketler", label: "anket", title: "Yanıtını bekleyen anket" });
   }
 
   return out.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));

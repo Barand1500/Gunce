@@ -423,3 +423,126 @@ model ReportLike {
   @@index([userId])
   @@map("report_like")
 }
+
+// ─── Hedefler ───────────────────────────────────────────────
+// Dönem hedefleri (takvim çeyreği "2027-Q1"). branchId boşsa şirket geneli.
+// Projeye bağlı anahtar sonucun ilerlemesi saklanmaz: okunurken projenin görevlerinden hesaplanır.
+
+/// Hedef: başlık, kısa "neden", kapsam (şirket / şube), sorumlu. celebratedAt: tamamlandı bildirimi (bir kez).
+model Goal {
+  id           String        @id @db.VarChar(36)
+  period       String        @db.Char(7)
+  title        String        @db.VarChar(90)
+  why          String?       @db.VarChar(200)
+  branchId     String?       @db.VarChar(36)
+  ownerId      String        @db.VarChar(36)
+  createdById  String        @db.VarChar(36)
+  celebratedAt DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  results      GoalResult[]
+  checkins     GoalCheckin[]
+
+  @@index([period])
+  @@index([branchId, period])
+  @@map("goal")
+}
+
+/// Anahtar sonuç. kind: PROJECT (projectId) | NUMBER (start → target, current, unit) | CHECK (done).
+model GoalResult {
+  id        String   @id @db.VarChar(36)
+  goalId    String   @db.VarChar(36)
+  goal      Goal     @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  order     Int
+  title     String   @db.VarChar(90)
+  kind      String   @db.VarChar(8)
+  ownerId   String?  @db.VarChar(36)
+  projectId String?  @db.VarChar(64)
+  start     Float?
+  target    Float?
+  current   Float?
+  unit      String?  @db.VarChar(16)
+  done      Boolean  @default(false)
+
+  @@index([goalId, order])
+  @@index([ownerId])
+  @@index([projectId])
+  @@map("goal_result")
+}
+
+/// Güncelleme (check-in): yeni değer / yapıldı + gidişat (ON | RISK | OFF) + kısa not. resultId boşsa hedefin geneli.
+model GoalCheckin {
+  id        String   @id @db.VarChar(36)
+  goalId    String   @db.VarChar(36)
+  goal      Goal     @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  resultId  String?  @db.VarChar(36)
+  userId    String   @db.VarChar(36)
+  value     Float?
+  done      Boolean?
+  mood      String   @db.VarChar(4)
+  note      String?  @db.VarChar(280)
+  createdAt DateTime @default(now())
+
+  @@index([goalId, createdAt])
+  @@map("goal_checkin")
+}
+
+// ─── Anketler ───────────────────────────────────────────────
+/// Anket. Sorular ve koşullu akış (if/else) tek parça JSON: [{ id, kind, title, options, rules, otherwise… }]
+/// (bkz. src/features/surveys/types.ts). audience: { kind: ALL } | { kind: BRANCH, branchId } | { kind: PEOPLE, ids }.
+/// closesOn "YYYY-MM-DD" (o gün dahil açık). status: DRAFT | OPEN | CLOSED.
+model Survey {
+  id          String    @id @db.VarChar(36)
+  authorId    String    @db.VarChar(36)
+  title       String    @db.VarChar(120)
+  intro       String?   @db.VarChar(400)
+  audience    Json
+  anonymous   Boolean   @default(false)
+  showResults Boolean   @default(true)
+  closesOn    String?   @db.VarChar(10)
+  status      String    @db.VarChar(8)
+  questions   Json
+  createdAt   DateTime  @default(now())
+  sentAt      DateTime?
+  closedAt    DateTime?
+  remindedAt  DateTime?
+  updatedAt   DateTime  @updatedAt
+
+  responses   SurveyResponse[]
+  respondents SurveyRespondent[]
+
+  @@index([authorId])
+  @@index([status, closesOn])
+  @@map("survey")
+}
+
+/// Anket yanıtı. İsimsiz ankette userId HİÇ yazılmaz (NULL) ve zaman güne yuvarlanır;
+/// kimin yanıtladığı yalnızca survey_respondent tablosunda durur.
+model SurveyResponse {
+  id        String   @id @db.VarChar(36)
+  surveyId  String   @db.VarChar(36)
+  survey    Survey   @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  userId    String?  @db.VarChar(36)
+  /// { soruKimliği: { c?: string[], other?: string, n?: number, t?: string } }
+  answers   Json
+  /// İzlenen yol (soru kimlikleri)
+  path      Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([surveyId, userId])
+  @@index([surveyId])
+  @@map("survey_response")
+}
+
+/// Kim yanıtladı (isimsiz ankette de): ikinci yanıtı ve gereksiz hatırlatmayı önler. Yanıtın kendisine bağlanmaz.
+model SurveyRespondent {
+  surveyId String   @db.VarChar(36)
+  survey   Survey   @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  userId   String   @db.VarChar(36)
+  at       DateTime @default(now())
+
+  @@id([surveyId, userId])
+  @@index([userId])
+  @@map("survey_respondent")
+}
